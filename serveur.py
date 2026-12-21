@@ -5076,7 +5076,7 @@ def presents_soiree(soiree, tables):
             out.setdefault(cle_prenom(nom), {"nom": nom, "ou": "Table " + str(t["numero"]) + (" · " + t["titre"] if t.get("titre") else ""),
                                              "table": t["code"]})
     for a in abonnes_soirees.get(soiree, {}).values():
-        out.setdefault(cle_prenom(a["nom"]), {"nom": a["nom"], "ou": "Bingo" if a.get("page") == "bingo" else "Enquête",
+        out.setdefault(cle_prenom(a["nom"]), {"nom": a["nom"], "ou": {"bingo": "Bingo", "tirage": "Tirage 🎁"}.get(a.get("page"), "Enquête"),
                                               "table": None})
     for k, v in vus.items():
         if maintenant - v["vu"] <= PRESENCE_ACCUEIL:
