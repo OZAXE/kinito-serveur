@@ -41,7 +41,7 @@ def verifier(cond, quoi):
 def inscrits(n, metiers=True):
     e = r.nouvelle("ABCD", NOMS[0], 1000.0)
     for i, nom in enumerate(NOMS[:n]):
-        r.action(e, nom, {"type": "rcp_rejoindre", "metier": ["pompier", "medecin", "chef"][i % 3] if metiers else None}, 1000.0)
+        r.action(e, nom, {"type": "rcp_rejoindre", "metier": ["pompier", "medecin", "chef"][i % 3] if metiers else "dj"}, 1000.0)
     return e
 
 
@@ -98,14 +98,23 @@ def essai_inscriptions():
     verifier(e["p"]["lea"]["photo"] == "data:image/jpeg;base64,AAAA", "petite photo acceptée")
     r.action(e, "Lea", {"type": "rcp_badge", "photo": "javascript:alert(1)"}, 1003.0)
     verifier(e["p"]["lea"]["photo"] == "data:image/jpeg;base64,AAAA", "  une adresse qui n'est pas une image est refusée")
+    ev = r.action(e, "Tom", {"type": "rcp_rejoindre"}, 1003.0)
+    verifier("tom" not in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "pas d'inscription sans métier")
+    ev = r.action(e, "Tom", {"type": "rcp_rejoindre", "metier": "autre"}, 1003.0)
+    verifier("tom" not in e["p"], "  « autre » sans intitulé ne suffit pas")
+    r.action(e, "Tom", {"type": "rcp_rejoindre", "metier": "autre", "libre": "Sommelier"}, 1003.0)
+    verifier("tom" in e["p"] and r.vue_publique(e)["participants"][-1]["metier_ok"], "  « autre » avec son intitulé passe")
+    r.action(e, "Tom", {"type": "rcp_quitter"}, 1003.0)
+    ev = r.action(e, "Max", {"type": "rcp_badge", "metier": "autre", "libre": ""}, 1003.0)
+    verifier(e["p"]["max"]["metier"] == "chef" and ev[0]["msg"]["type"] == "rcp_erreur", "on ne peut pas effacer son métier")
     r.action(e, "Zoe", {"type": "rcp_quitter"}, 1004.0)
     verifier("zoe" not in e["p"] and len(e["ordre"]) == 3, "on peut se retirer avant le tirage")
     ev = r.action(e, "Max", {"type": "rcp_exclure", "nom": "Lea"}, 1004.0)
     verifier("lea" in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "seul l'organisateur retire quelqu'un")
     r.action(e, "Enzo", {"type": "rcp_exclure", "nom": "lea"}, 1004.0)
     verifier("lea" not in e["p"], "  l'organisateur peut retirer quelqu'un")
-    r.action(e, "Lea", {"type": "rcp_rejoindre"}, 1005.0)
-    r.action(e, "Zoe", {"type": "rcp_rejoindre"}, 1005.0)
+    r.action(e, "Lea", {"type": "rcp_rejoindre", "metier": "dj"}, 1005.0)
+    r.action(e, "Zoe", {"type": "rcp_rejoindre", "metier": "dj"}, 1005.0)
     r.action(e, "Enzo", {"type": "rcp_tirer"}, 1006.0)
     ev = r.action(e, "Tom", {"type": "rcp_rejoindre"}, 1007.0)
     verifier("tom" not in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "inscriptions fermées après le tirage")
@@ -117,7 +126,7 @@ def essai_inscriptions():
     verifier(e["phase"] == "tire", "seul l'organisateur annule le tirage")
     r.action(e, "Enzo", {"type": "rcp_annuler"}, 1009.0)
     verifier(e["phase"] == "inscription" and not e["chaine"], "  annuler rouvre les inscriptions")
-    r.action(e, "Tom", {"type": "rcp_rejoindre"}, 1010.0)
+    r.action(e, "Tom", {"type": "rcp_rejoindre", "metier": "pilote"}, 1010.0)
     r.action(e, "Enzo", {"type": "rcp_tirer"}, 1011.0)
     verifier(len(e["chaine"]) == 5 and "tom" in e["chaine"], "  nouveau tirage avec le retardataire")
     r.action(e, "Enzo", {"type": "rcp_hote", "nom": "Max"}, 1012.0)

@@ -81,6 +81,14 @@ def _badge(p, message):
     return True
 
 
+def metier_renseigne(p):
+    """Le metier est obligatoire : un metier du catalogue, ou « autre » avec son intitule."""
+    return p.get("metier") not in (None, "", "autre") or bool(p.get("libre"))
+
+
+SANS_METIER = "Indique ton métier : c'est lui qui habille ton badge (et ton receveur en a besoin pour choisir ton récipient)."
+
+
 def _receveur(etat, cle):
     ch = etat["chaine"]
     if cle not in ch:
@@ -127,6 +135,8 @@ def action(etat, nom, message, maintenant, rng=None):
              "arrive": maintenant, "vu": False}
         if not _badge(p, message):
             p["photo"] = None
+        if not metier_renseigne(p):
+            return _erreur(nom, SANS_METIER)
         etat["p"][k] = p
         etat["ordre"].append(k)
         etat["version"] += 1
@@ -135,8 +145,12 @@ def action(etat, nom, message, maintenant, rng=None):
     if t == "rcp_badge":
         if moi is None:
             return _erreur(nom, "Inscris-toi d'abord au tirage.")
+        avant = dict(moi)
         if not _badge(moi, message):
             return _erreur(nom, "Photo trop lourde ou illisible.")
+        if not metier_renseigne(moi) and metier_renseigne(avant):
+            moi.update(avant)
+            return _erreur(nom, SANS_METIER)
         etat["version"] += 1
         return []
 
@@ -244,7 +258,7 @@ def _retirer(etat, cle):
 def _participant(etat, cle, revele):
     p = etat["p"][cle]
     out = {"nom": p["nom"], "metier": p["metier"], "libre": p["libre"], "photo": p["photo"],
-           "vu": p["vu"], "hote": cle == etat["hote"]}
+           "vu": p["vu"], "hote": cle == etat["hote"], "metier_ok": metier_renseigne(p)}
     if cle in revele:
         out["donne_a"] = etat["p"][revele[cle]]["nom"]
     return out
