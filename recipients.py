@@ -82,11 +82,8 @@ def _badge(p, message):
 
 
 def metier_renseigne(p):
-    """Le metier est obligatoire : un metier du catalogue, ou « autre » avec son intitule."""
+    """Metier indique (facultatif, mais demande) : un metier du catalogue, ou « autre » avec son intitule."""
     return p.get("metier") not in (None, "", "autre") or bool(p.get("libre"))
-
-
-SANS_METIER = "Indique ton métier : c'est lui qui habille ton badge (et ton receveur en a besoin pour choisir ton récipient)."
 
 
 def _receveur(etat, cle):
@@ -135,8 +132,6 @@ def action(etat, nom, message, maintenant, rng=None):
              "arrive": maintenant, "vu": False}
         if not _badge(p, message):
             p["photo"] = None
-        if not metier_renseigne(p):
-            return _erreur(nom, SANS_METIER)
         etat["p"][k] = p
         etat["ordre"].append(k)
         etat["version"] += 1
@@ -145,12 +140,8 @@ def action(etat, nom, message, maintenant, rng=None):
     if t == "rcp_badge":
         if moi is None:
             return _erreur(nom, "Inscris-toi d'abord au tirage.")
-        avant = dict(moi)
         if not _badge(moi, message):
             return _erreur(nom, "Photo trop lourde ou illisible.")
-        if not metier_renseigne(moi) and metier_renseigne(avant):
-            moi.update(avant)
-            return _erreur(nom, SANS_METIER)
         etat["version"] += 1
         return []
 
@@ -255,9 +246,27 @@ def _retirer(etat, cle):
     etat["ordre"] = [c for c in etat["ordre"] if c != cle]
 
 
-def _participant(etat, cle, revele):
+def _devoiles(etat):
+    """Ceux dont le metier est devoile a tous : les deux de chaque paire deja revelee."""
+    revele = paires_revelees(etat)
+    return set(revele) | set(revele.values())
+
+
+def _badge_de(p):
+    return {"metier": p["metier"], "libre": p["libre"], "photo": p["photo"]}
+
+
+def _participant(etat, cle, revele, devoiles):
+    """
+    Les metiers (et la photo, souvent deguisee) restent caches aux autres
+    jusqu a la revelation : chacun ne voit que le sien (vue privee), celui de
+    son receveur, et l organisateur la liste. metier_ok dit seulement s il
+    est indique.
+    """
     p = etat["p"][cle]
-    out = {"nom": p["nom"], "metier": p["metier"], "libre": p["libre"], "photo": p["photo"],
+    visible = cle in devoiles
+    out = {"nom": p["nom"], "metier": p["metier"] if visible else None, "libre": p["libre"] if visible else "",
+           "photo": p["photo"] if visible else None,
            "vu": p["vu"], "hote": cle == etat["hote"], "metier_ok": metier_renseigne(p)}
     if cle in revele:
         out["donne_a"] = etat["p"][revele[cle]]["nom"]
@@ -277,7 +286,7 @@ def vue_publique(etat):
         "phase": etat["phase"],
         "version": etat["version"],
         "hote": etat["p"].get(etat["hote"], {}).get("nom"),
-        "participants": [_participant(etat, c, revele) for c in etat["ordre"]],
+        "participants": [_participant(etat, c, revele, _devoiles(etat)) for c in etat["ordre"]],
         # Paires revelees dans l ordre de la chaine (le soir, a l ecran).
         "revelees": [{"de": etat["p"][d]["nom"], "a": etat["p"][revele[d]]["nom"]} for d in ch if d in revele],
         "revele": etat["revele"],
@@ -302,9 +311,16 @@ def vue_privee(etat, nom):
         "donne_a": etat["p"][r]["nom"] if r else None,
         "donne_a_metier": etat["p"][r]["metier"] if r else None,
         "donne_a_libre": etat["p"][r]["libre"] if r else None,
+        "donne_a_photo": etat["p"][r]["photo"] if r else None,
+        # Son propre badge (cache aux autres dans la vue publique).
+        "badge": _badge_de(etat["p"][k]) if inscrit else None,
+        # L organisateur recoit les metiers de tous (pour preparer les fiches).
+        "metiers": [dict(_badge_de(etat["p"][c]), nom=etat["p"][c]["nom"], metier_ok=metier_renseigne(etat["p"][c]))
+                    for c in etat["ordre"]] if inscrit and k == etat["hote"] else None,
     }
 
 
 def badges(etat):
-    """Les metiers par prenom (sans photo), pour l accueil de la soiree."""
-    return {p["nom"]: {"metier": p["metier"], "libre": p["libre"]} for p in etat["p"].values()}
+    """Les metiers par prenom (sans photo), pour l accueil de la soiree : seulement ceux deja devoiles."""
+    d = _devoiles(etat)
+    return {p["nom"]: {"metier": p["metier"], "libre": p["libre"]} for c, p in etat["p"].items() if c in d}
