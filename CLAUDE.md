@@ -55,6 +55,8 @@ Couches de la soirée (`couches.py`) : Enquête (`enq`, `enquete_couche.py`, pac
 `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`).
 Leurs pages ouvrent `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page.
 Les jeux leur signalent les résultats par un seul point, `signaler(...)`.
+Tirage des récipients du Nouvel An (`rcp`, `recipients_couche.py`, moteur `recipients.py`) : couche sans onglet dans
+les jeux, faite à l'avance et gardée jusqu'au soir (45 jours max).
 Le plafond de gorgées est commun aux couches (`Couche.gorgees_heure`).
 Une couche survit à la libération du salon et au redémarrage (sauvegardée par `stockage.py`).
 
@@ -66,6 +68,7 @@ python tests/bots_essai.py            # bots du mode test (parties complètes co
 python tests/menteur_essai.py
 python tests/bingo_essai.py
 python tests/enquete_essai.py
+python tests/recipients_essai.py
 python tests/casino_essai.py
 python tests/undercover_essai.py
 python tests/telephone_essai.py 300

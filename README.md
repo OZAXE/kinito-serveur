@@ -86,6 +86,29 @@ Elle connaît les joueurs par leur **nom**. Les jeux signalent leurs résultats 
 victoire (BeerBattle, Menteur, Picopoly), fin de jeu (remplacement ou retour au salon).
 Une couche survit à la libération du salon (son code n'est pas redonné) et au redémarrage du serveur.
 
+## Tirage des récipients (Nouvel An, préfixe `rcp_`)
+
+Couche de soirée (`recipients.py` moteur pur, `recipients_couche.py`, chiffres `recipients_config.json`).
+Chacun apporte un récipient à donner à quelqu'un qui boira dedans ; le tirage se fait **à l'avance**,
+sur le code de la soirée, et sert encore le soir même (le code reste pris tant que le tirage existe).
+Le métier du badge est purement visuel, sans effet en jeu.
+
+- Page `tirage.html` du site, connexion `/ws-soiree/{code}/{nom}?page=tirage`.
+- `rcp_creer` (l'organisateur, crée la couche), `rcp_rejoindre`, `rcp_badge`
+  (`metier` : identifiant du catalogue du site, `libre` : libellé ≤ 28 car., `photo` : data URL JPEG/WebP
+  ≤ 14 000 car., `""` pour l'effacer), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
+- Organisateur seulement : `rcp_exclure {nom}` (avant le tirage), `rcp_hote {nom}` (passer la main),
+  `rcp_tirer` (3 à 20 inscrits), `rcp_annuler` (retour aux inscriptions, tirage perdu),
+  `rcp_reveler` (paire suivante), `rcp_tout_reveler`, `rcp_cacher` (révélation remise à zéro, tirage gardé), `rcp_fermer`.
+- Tirage : une seule boucle au hasard (`secrets`) A → B → C → … → A : jamais soi-même, jamais d'échange
+  A ↔ B. La révélation suit la chaîne. Inscriptions fermées après le tirage (l'organisateur annule pour ajouter quelqu'un).
+- Envois : `rcp_etat` public (phase, participants avec badge et `vu`, paires déjà révélées), `rcp_moi`
+  privé (mêmes clés pour tous : `donne_a` = SON receveur seulement), `rcp_paire` à chaque révélation,
+  `rcp_arrivee`, `rcp_tirage_fait`, `rcp_tirage_annule`, `rcp_erreur`.
+- Pas d'onglet dans les jeux (`en_cours` faux). Les métiers sont repris dans `GET /soiree/{code}` (`badges` : prénom → métier).
+- Identité = prénom (comme partout) : un prénom tapé autrement (casse, espaces) retrouve son tirage.
+  Sauvegardé (`stockage.py`) et oublié 45 jours après sa création ou à `rcp_fermer`.
+
 ## Enquête (jeu fil conducteur)
 
 - `enquete.py` : moteur pur (salle d'attente, portraits, réglages, tirage secret, ouverture, fin).
@@ -547,6 +570,7 @@ python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
+python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
 node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôles, onglet par-dessus un jeu

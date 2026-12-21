@@ -99,6 +99,7 @@ from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
 import enquete_couche  # noqa: F401  (enregistre la couche « enq » : l Enquete)
 import bingo_couche  # noqa: F401  (enregistre la couche « bng » : le Bingo de soiree)
+import recipients_couche  # noqa: F401  (enregistre la couche « rcp » : le tirage des recipients)
 
 # =============================================================
 # CREATION DE L APPLICATION FASTAPI
@@ -5117,7 +5118,18 @@ async def info_soiree(code: str, nom: str = "", table: str = "", request: Reques
         tables.append(t)
     return {"existe": True, "code": code, "tables": tables, "couches": sorted(couches.get(code, {})),
             "couches_en_cours": _couches_en_cours(code),
-            "presents": presents_soiree(code, tables)}
+            "presents": presents_soiree(code, tables),
+            "badges": _badges_soiree(code)}
+
+
+def _badges_soiree(soiree):
+    """Metiers choisis au tirage des recipients (couche « rcp »), par prenom : purement visuels."""
+    couche = couches.get(soiree, {}).get("rcp")
+    try:
+        return couche.badges() if couche is not None else {}
+    except Exception:
+        journal.exception("Badges de la soiree %s", soiree)
+        return {}
 
 
 @app.get("/soiree/{code}/rouvrir")
