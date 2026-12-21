@@ -26,6 +26,7 @@ jobs:
           - menteur_essai.py
           - bingo_essai.py
           - enquete_essai.py
+          - recipients_essai.py
           - casino_essai.py
           - undercover_essai.py
           - beerbattle_kinito_essai.py

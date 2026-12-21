@@ -1,0 +1,7 @@
+{
+  "min": 3,
+  "max": 20,
+  "duree_jours": 45,
+  "libre_max": 28,
+  "photo_max": 14000
+}

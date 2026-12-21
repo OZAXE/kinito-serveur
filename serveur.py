@@ -99,6 +99,7 @@ from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
 import enquete_couche  # noqa: F401  (enregistre la couche « enq » : l Enquete)
 import bingo_couche  # noqa: F401  (enregistre la couche « bng » : le Bingo de soiree)
+import recipients_couche  # noqa: F401  (enregistre la couche « rcp » : le tirage des recipients)
 
 # =============================================================
 # CREATION DE L APPLICATION FASTAPI
@@ -5075,7 +5076,7 @@ def presents_soiree(soiree, tables):
             out.setdefault(cle_prenom(nom), {"nom": nom, "ou": "Table " + str(t["numero"]) + (" · " + t["titre"] if t.get("titre") else ""),
                                              "table": t["code"]})
     for a in abonnes_soirees.get(soiree, {}).values():
-        out.setdefault(cle_prenom(a["nom"]), {"nom": a["nom"], "ou": "Bingo" if a.get("page") == "bingo" else "Enquête",
+        out.setdefault(cle_prenom(a["nom"]), {"nom": a["nom"], "ou": {"bingo": "Bingo", "tirage": "Tirage 🎁"}.get(a.get("page"), "Enquête"),
                                               "table": None})
     for k, v in vus.items():
         if maintenant - v["vu"] <= PRESENCE_ACCUEIL:
@@ -5117,7 +5118,18 @@ async def info_soiree(code: str, nom: str = "", table: str = "", request: Reques
         tables.append(t)
     return {"existe": True, "code": code, "tables": tables, "couches": sorted(couches.get(code, {})),
             "couches_en_cours": _couches_en_cours(code),
-            "presents": presents_soiree(code, tables)}
+            "presents": presents_soiree(code, tables),
+            "badges": _badges_soiree(code)}
+
+
+def _badges_soiree(soiree):
+    """Metiers choisis au tirage des recipients (couche « rcp »), par prenom : purement visuels."""
+    couche = couches.get(soiree, {}).get("rcp")
+    try:
+        return couche.badges() if couche is not None else {}
+    except Exception:
+        journal.exception("Badges de la soiree %s", soiree)
+        return {}
 
 
 @app.get("/soiree/{code}/rouvrir")

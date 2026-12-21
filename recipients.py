@@ -1,0 +1,296 @@
+"""
+Tirage des recipients (soiree du Nouvel An) : moteur pur, sans reseau.
+
+Chacun arrive a la soiree avec un recipient (verre, bol, botte...) a donner a
+quelqu un, qui boira dedans. Le tirage se fait A L AVANCE, plusieurs jours
+avant : la liste vit donc sur la soiree (couche « rcp », sauvegardee) et
+survit aux reconnexions, aux changements de telephone et aux redemarrages.
+
+- Inscription : chacun rejoint avec son prenom (la cle est le prenom, comme
+  partout sur le site) et son badge d employe (metier, photo facultative).
+  Le metier est purement visuel.
+- Tirage (l hote) : une seule boucle A -> B -> C -> ... -> A, au hasard
+  (secrets) : personne ne se tire lui-meme, pas d echange A <-> B, et la
+  revelation du soir peut suivre la chaine d un bout a l autre.
+- Secret : chacun ne recoit que SON receveur (vue privee). La vue publique
+  ne dit que qui a deja decouvert son tirage, jusqu a la revelation.
+- Revelation (l hote, le soir) : paire par paire en suivant la chaine.
+
+Evenements renvoyes par action() : [{"a": nom ou None (tous), "msg": {...}}].
+"""
+import json
+import os
+import secrets
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipients_config.json"), encoding="utf-8") as f:
+    CONFIG = json.load(f)
+
+PHASES = ("inscription", "tire", "revele", "fermee")
+
+
+def cle_nom(nom):
+    return " ".join(str(nom).split()).casefold()
+
+
+def _a(nom, msg):
+    return {"a": nom, "msg": msg}
+
+
+def _erreur(nom, texte):
+    return [_a(nom, {"type": "rcp_erreur", "message": texte})]
+
+
+def nouvelle(code, hote, maintenant):
+    return {
+        "code": code,
+        "version": 0,
+        "phase": "inscription",
+        "hote": cle_nom(hote),
+        "cree": maintenant,
+        "expire": maintenant + CONFIG["duree_jours"] * 86400,
+        "p": {},            # cle -> {"nom", "metier", "libre", "photo", "arrive", "vu"}
+        "ordre": [],        # cles dans l ordre d inscription
+        "chaine": [],       # apres le tirage : la boucle, chaine[i] donne a chaine[i+1]
+        "tire_a": None,
+        "revele": 0,        # nombre de paires deja revelees (dans l ordre de la chaine)
+    }
+
+
+def _texte(v, maxi):
+    if not isinstance(v, str):
+        return ""
+    return " ".join(v.split())[:maxi]
+
+
+def _badge(p, message):
+    """Met a jour metier / libelle libre / photo depuis un message (champs absents : inchanges)."""
+    if "metier" in message:
+        m = _texte(message.get("metier"), 24).lower()
+        p["metier"] = m if m and all(c.isalnum() or c in "-_" for c in m) else "autre"
+    if "libre" in message:
+        p["libre"] = _texte(message.get("libre"), CONFIG["libre_max"])
+    if "photo" in message:
+        photo = message.get("photo")
+        if photo is None or photo == "":
+            p["photo"] = None
+        elif (isinstance(photo, str) and len(photo) <= CONFIG["photo_max"]
+              and photo.startswith(("data:image/jpeg;base64,", "data:image/webp;base64,"))):
+            p["photo"] = photo
+        else:
+            return False
+    return True
+
+
+def _receveur(etat, cle):
+    ch = etat["chaine"]
+    if cle not in ch:
+        return None
+    return ch[(ch.index(cle) + 1) % len(ch)]
+
+
+def tirer(etat, rng=None):
+    """Une seule boucle au hasard sur tous les inscrits."""
+    rng = rng or secrets.SystemRandom()
+    cles = list(etat["ordre"])
+    rng.shuffle(cles)
+    etat["chaine"] = cles
+    for c in cles:
+        etat["p"][c]["vu"] = False
+    etat["revele"] = 0
+
+
+def expiree(etat, maintenant):
+    return maintenant >= etat.get("expire", float("inf"))
+
+
+def action(etat, nom, message, maintenant, rng=None):
+    t = message.get("type")
+    k = cle_nom(nom)
+    moi = etat["p"].get(k)
+    est_hote = k == etat["hote"]
+    phase = etat["phase"]
+
+    if phase == "fermee":
+        return _erreur(nom, "Ce tirage est fermé.")
+
+    if t == "rcp_rejoindre":
+        if moi is not None:
+            if not _badge(moi, message):
+                return _erreur(nom, "Photo trop lourde ou illisible.")
+            etat["version"] += 1
+            return []
+        if phase != "inscription":
+            return _erreur(nom, "Le tirage est déjà fait : demande à l'organisateur de le refaire pour t'ajouter.")
+        if len(etat["ordre"]) >= CONFIG["max"]:
+            return _erreur(nom, f"{CONFIG['max']} participants au plus.")
+        p = {"nom": _texte(nom, 16) or "Joueur", "metier": "autre", "libre": "", "photo": None,
+             "arrive": maintenant, "vu": False}
+        if not _badge(p, message):
+            p["photo"] = None
+        etat["p"][k] = p
+        etat["ordre"].append(k)
+        etat["version"] += 1
+        return [_a(None, {"type": "rcp_arrivee", "nom": p["nom"]})]
+
+    if t == "rcp_badge":
+        if moi is None:
+            return _erreur(nom, "Inscris-toi d'abord au tirage.")
+        if not _badge(moi, message):
+            return _erreur(nom, "Photo trop lourde ou illisible.")
+        etat["version"] += 1
+        return []
+
+    if t == "rcp_quitter":
+        if moi is None:
+            return []
+        if phase != "inscription":
+            return _erreur(nom, "Le tirage est fait : seul l'organisateur peut le refaire.")
+        _retirer(etat, k)
+        etat["version"] += 1
+        return []
+
+    if t == "rcp_vu":
+        if moi is None or phase == "inscription" or moi["vu"]:
+            return []
+        moi["vu"] = True
+        etat["version"] += 1
+        return []
+
+    # --- Reserve a l organisateur -------------------------------------
+    if not est_hote:
+        return _erreur(nom, "Seul l'organisateur du tirage peut faire ça.")
+
+    if t == "rcp_exclure":
+        cible = cle_nom(message.get("nom", ""))
+        if cible not in etat["p"]:
+            return []
+        if phase != "inscription":
+            return _erreur(nom, "Annule d'abord le tirage pour retirer quelqu'un.")
+        if cible == etat["hote"]:
+            return _erreur(nom, "Passe d'abord l'organisation à quelqu'un d'autre.")
+        _retirer(etat, cible)
+        etat["version"] += 1
+        return []
+
+    if t == "rcp_hote":
+        cible = cle_nom(message.get("nom", ""))
+        if cible not in etat["p"] or cible == etat["hote"]:
+            return []
+        etat["hote"] = cible
+        etat["version"] += 1
+        return []
+
+    if t == "rcp_tirer":
+        if phase != "inscription":
+            return _erreur(nom, "Le tirage est déjà fait.")
+        if len(etat["ordre"]) < CONFIG["min"]:
+            return _erreur(nom, f"Il faut au moins {CONFIG['min']} participants.")
+        tirer(etat, rng)
+        etat["phase"] = "tire"
+        etat["tire_a"] = maintenant
+        etat["version"] += 1
+        return [_a(None, {"type": "rcp_tirage_fait"})]
+
+    if t == "rcp_annuler":
+        # Retour aux inscriptions (quelqu un arrive ou part) : le tirage est perdu.
+        if phase not in ("tire", "revele"):
+            return []
+        etat["phase"] = "inscription"
+        etat["chaine"] = []
+        etat["tire_a"] = None
+        etat["revele"] = 0
+        for p in etat["p"].values():
+            p["vu"] = False
+        etat["version"] += 1
+        return [_a(None, {"type": "rcp_tirage_annule"})]
+
+    if t in ("rcp_reveler", "rcp_tout_reveler"):
+        if phase == "inscription":
+            return _erreur(nom, "Le tirage n'est pas encore fait.")
+        n = len(etat["chaine"])
+        if etat["revele"] >= n:
+            return []
+        etat["revele"] = n if t == "rcp_tout_reveler" else etat["revele"] + 1
+        if etat["revele"] >= n:
+            etat["phase"] = "revele"
+        etat["version"] += 1
+        i = etat["revele"] - 1
+        de, a = etat["chaine"][i], etat["chaine"][(i + 1) % n]
+        return [_a(None, {"type": "rcp_paire", "de": etat["p"][de]["nom"], "a": etat["p"][a]["nom"],
+                          "rang": etat["revele"], "total": n})]
+
+    if t == "rcp_cacher":
+        # Remet la revelation a zero (repetition avant le soir, ou fausse manip).
+        if phase not in ("tire", "revele"):
+            return []
+        etat["phase"] = "tire"
+        etat["revele"] = 0
+        etat["version"] += 1
+        return []
+
+    if t == "rcp_fermer":
+        etat["phase"] = "fermee"
+        etat["version"] += 1
+        return []
+
+    return []
+
+
+def _retirer(etat, cle):
+    etat["p"].pop(cle, None)
+    etat["ordre"] = [c for c in etat["ordre"] if c != cle]
+
+
+def _participant(etat, cle, revele):
+    p = etat["p"][cle]
+    out = {"nom": p["nom"], "metier": p["metier"], "libre": p["libre"], "photo": p["photo"],
+           "vu": p["vu"], "hote": cle == etat["hote"]}
+    if cle in revele:
+        out["donne_a"] = etat["p"][revele[cle]]["nom"]
+    return out
+
+
+def paires_revelees(etat):
+    ch, n = etat["chaine"], len(etat["chaine"])
+    return {ch[i]: ch[(i + 1) % n] for i in range(min(etat["revele"], n))}
+
+
+def vue_publique(etat):
+    revele = paires_revelees(etat)
+    ch = etat["chaine"]
+    return {
+        "type": "rcp_etat",
+        "phase": etat["phase"],
+        "version": etat["version"],
+        "hote": etat["p"].get(etat["hote"], {}).get("nom"),
+        "participants": [_participant(etat, c, revele) for c in etat["ordre"]],
+        # Paires revelees dans l ordre de la chaine (le soir, a l ecran).
+        "revelees": [{"de": etat["p"][d]["nom"], "a": etat["p"][revele[d]]["nom"]} for d in ch if d in revele],
+        "revele": etat["revele"],
+        "total": len(ch),
+        "tire_a": etat["tire_a"],
+        "min": CONFIG["min"],
+        "max": CONFIG["max"],
+        "expire": etat["expire"],
+    }
+
+
+def vue_privee(etat, nom):
+    """Memes cles pour tous : rien ne permet de deviner le tirage d un autre."""
+    k = cle_nom(nom)
+    inscrit = k in etat["p"]
+    r = _receveur(etat, k) if inscrit and etat["phase"] in ("tire", "revele") else None
+    return {
+        "type": "rcp_moi",
+        "nom": etat["p"][k]["nom"] if inscrit else None,
+        "inscrit": inscrit,
+        "hote": k == etat["hote"],
+        "donne_a": etat["p"][r]["nom"] if r else None,
+        "donne_a_metier": etat["p"][r]["metier"] if r else None,
+        "donne_a_libre": etat["p"][r]["libre"] if r else None,
+    }
+
+
+def badges(etat):
+    """Les metiers par prenom (sans photo), pour l accueil de la soiree."""
+    return {p["nom"]: {"metier": p["metier"], "libre": p["libre"]} for p in etat["p"].values()}
