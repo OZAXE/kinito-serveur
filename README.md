@@ -94,6 +94,8 @@ sur le code de la soirée, et sert encore le soir même (le code reste pris tant
 Le métier du badge est purement visuel, sans effet en jeu.
 
 - Page `tirage.html` du site, connexion `/ws-soiree/{code}/{nom}?page=tirage`.
+- Le métier est **obligatoire** pour s'inscrire (un métier du catalogue, ou `autre` avec son intitulé `libre`) : le receveur
+  en a besoin pour choisir le récipient, et l'organisateur reçoit la liste. `metier_ok` dans chaque participant de `rcp_etat`.
 - `rcp_creer` (l'organisateur, crée la couche), `rcp_rejoindre`, `rcp_badge`
   (`metier` : identifiant du catalogue du site, `libre` : libellé ≤ 28 car., `photo` : data URL JPEG/WebP
   ≤ 14 000 car., `""` pour l'effacer), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
