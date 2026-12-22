@@ -607,8 +607,9 @@ bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai 
 Deux vérifications tournent sur chaque pull request et à chaque arrivée sur `main` :
 - **Hors ligne** (`tests.yml`) : les tests `*_essai.py` ci-dessus (sauf `simulation.py`), un par machine, en parallèle.
   Bloquant : une PR ne se fusionne que si tous sont verts.
-- **Navigateur (pour info)** (`navigateur.yml`) : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié
-  (`table-de-jeu`, `main`). Un échec met cette vérification en rouge et affiche sa cause, sans bloquer la fusion.
+- **Navigateur** (`navigateur.yml`) : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié
+  (`table-de-jeu`, `main`). Un échec met cette vérification en rouge et affiche sa cause.
+  Bloquant aussi : une PR ne se fusionne que si tous sont verts.
 
 Les tests navigateur passent tous par `tests/outils_navigateur.js` : sans carte graphique, dessiner la 3D de plusieurs
 joueurs prenait tout le processeur et les tests échouaient au chrono. La 3D n est donc pas dessinée, sauf pour les captures,
