@@ -72,11 +72,22 @@ function verifier(ok, quoi) { console.log((ok ? '   OK    ' : '   ECHEC ') + quo
   verifier(await texte(enzo, '#profil-classement', 'Enzo \\(toi\\)[\\s\\S]*6 pts[\\s\\S]*2 pts'), 'soirée : 6 au gagnant, 2 aux autres');
   verifier(await texte(enzo, '#profil-classement', 'Tom'), 'Tom, sans profil, est au classement de la soirée');
   await photo(enzo, '3-profil');
-  await enzo.getByRole('button', { name: 'Général' }).click();
+  await enzo.getByRole('button', { name: 'Saison' }).click();
   await enzo.waitForSelector('#profil-classement .bascule button:last-child[aria-pressed="true"]');
-  verifier(await texte(enzo, '#profil-classement', 'Enzo \\(toi\\)') && !/Tom/.test(await enzo.locator('#profil-classement').innerText()), 'général : les profils seulement');
+  verifier(await texte(enzo, '#profil-classement', 'Enzo \\(toi\\)') && !/Tom/.test(await enzo.locator('#profil-classement').innerText()), 'saison : les profils seulement');
+  verifier(/^\S+ (Hiver \d{4}-\d{4}|Printemps \d{4}|Été \d{4}|Automne \d{4}) \(en cours\)$/.test(await enzo.locator('#profil-saison option:checked').innerText()), 'la saison en cours est choisie');
+  await enzo.locator('#profil-saison').focus();
+  const autre = await enzo.locator('#profil-saison option').count() > 1;
+  await fetch(API + '/test/saison/' + 'enzo' + suffixe.toLowerCase());
+  await enzo.evaluate(() => document.activeElement.blur());
+  verifier(autre || await enzo.waitForFunction(() => document.querySelectorAll('#profil-saison option').length > 1, null, { timeout: 25000 }).then(() => true, () => false), 'une saison passée apparaît dans la liste');
+  await enzo.selectOption('#profil-saison', '2025-ete');
+  verifier(await texte(enzo, '#profil-classement', 'Enzo \\(toi\\)[\\s\\S]*42 pts'), "classement d'une saison passée");
+  await photo(enzo, '6-saison-passee');
+  await enzo.locator('#profil-saison').selectOption({ index: 0 });
+  await texte(enzo, '#profil-classement', '6 pts');
   await enzo.locator('#profil-regles summary').click();
-  await photo(enzo, '4-general');
+  await photo(enzo, '4-saison');
 
   console.log('== rejoindre un ami');
   // Enzo est rentré chez lui : il n'a plus de soirée, seulement sa liste d'amis.

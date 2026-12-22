@@ -139,7 +139,9 @@ Facultatif : sans profil, on joue comme avant (et on figure au classement de la 
 - **Jeux sans fin** (Kinito, Buckshot, Casino) : comptes faits toutes les 15 min, ou quand la table s'arrête. Gagne celui
   qui a le moins de manches perdues ou de gorgées par manche, ou le plus gros gain de jetons. Le Casino signale chaque
   coup (`coup`, sans animation).
-- **Classements** : la soirée (toutes ses tables, repart de zéro après 12 h sans partie comptée) et le général (profils).
+- **Classements** : la soirée (toutes ses tables, repart de zéro après 12 h sans partie comptée) et le général (profils), par
+  **saison** : il repart de zéro les 21 décembre, mars, juin et septembre (heure de Paris), les saisons passées restent
+  consultables. Le total affiché sur le profil, lui, est à vie.
   Ces points sont séparés des PE de l'Enquête.
 - **Amis** : on s'ajoute quand on est dans la même soirée (`proches`), l'autre accepte. On voit ensuite où il joue.
 - Routes : `POST /profil/creer`, `GET /profil`, `POST /profil/signe`, `POST /profil/amis`, `POST /profil/quitter`,

@@ -12,6 +12,8 @@
   "_sans_fin": "Jeux sans fin de partie : comptes faits toutes les `bloc` secondes, ou quand la table s arrete. Gagne le plus petit total par manche (Kinito : manches perdues, Buckshot : gorgees) ou le plus gros gain (Casino : jetons).",
   "sans_fin": {"kinito": "defaites", "buckshot": "gorgees", "casino": "jetons"},
   "bloc": 900,
+  "_saisons": "Premier jour (mois, jour) de chaque saison, a minuit heure de Paris. L hiver porte ses deux annees.",
+  "saisons": [["hiver", 12, 21], ["printemps", 3, 21], ["ete", 6, 21], ["automne", 9, 21]],
   "_session": "Secondes sans nouvelles avant qu un autre telephone puisse ouvrir le compte (le telephone d origine le reprend toujours).",
   "session": 180,
   "_origine": "Le telephone d origine perd ce droit s il n a plus ouvert le compte depuis ce delai (telephone perdu, memoire effacee par Safari).",

@@ -9,11 +9,12 @@ import asyncio
 import json
 import os
 import sys
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
-from profils import CONFIG, Profils, Refus, points_partie
+from profils import CONFIG, Profils, Refus, heure_paris, points_partie, saison_de
 from stockage import Sauvegarde, StockageMemoire
 
 Sauvegarde.INTERVALLE = 0.01
@@ -132,6 +133,34 @@ async def essai_points():
     v = p.vue("enzo26", lambda s, n: None)
     verifier([x["points"] for x in v["soirees"]] == [1, 11] and v["points"] == 12 and v["parties"] == 4 and v["victoires"] == 2,
              "historique : deux soirées, total gardé")
+
+
+async def essai_saisons():
+    print("Saisons")
+    t = lambda *a: datetime(*a, tzinfo=timezone.utc).timestamp()
+    attendu = {(2026, 12, 20, 22, 59): "2026-automne", (2026, 12, 20, 23, 0): "2026-hiver", (2027, 1, 1, 0, 0): "2026-hiver",
+               (2027, 3, 20, 22, 59): "2026-hiver", (2027, 3, 20, 23, 0): "2027-printemps",
+               (2027, 6, 20, 21, 59): "2027-printemps", (2027, 6, 20, 22, 0): "2027-ete", (2027, 9, 20, 22, 0): "2027-automne"}
+    for quand, nom in attendu.items():
+        verifier(saison_de(t(*quand)) == nom, f"{quand} UTC : {nom}")
+    verifier([heure_paris(t(2026, *q)).hour for q in ((3, 29, 0, 59), (3, 29, 1, 0), (10, 25, 0, 59), (10, 25, 1, 0))] == [1, 3, 2, 2],
+             "changements d'heure de 2026")
+
+    p, h, stock, s = await neuf()
+    for i, n in (("Enzo26", "Enzo"), ("Lea99", "Léa")):
+        p.creer(i, n)
+        p.signe(i.lower(), n, "ABCD")
+    h.t = t(2027, 3, 20, 22, 0)
+    p.resultat("ABCD", salon(h, ["Enzo", "Léa"], 1200), "tournee", "victoire", ["Enzo"], [], {})
+    h.t += 7200
+    verifier(p.classement_general("enzo26") == [], "nouvelle saison : classement à zéro")
+    p.resultat("ABCD", salon(h, ["Enzo", "Léa"], 300), "menteur", "victoire", ["Léa"], [], {})
+    verifier(points(p.classement_general()) == {"Léa": 3, "Enzo": 1}, "printemps compté à part")
+    verifier(points(p.classement_general(None, "2026-hiver")) == {"Enzo": 6, "Léa": 2}, "l'hiver reste consultable")
+    verifier(points(p.classement_soiree("ABCD")) == {"Enzo": 7, "Léa": 5}, "une soirée à cheval reste entière")
+    verifier(p.saisons() == ["2027-printemps", "2026-hiver"], "liste des saisons, la plus récente d'abord")
+    verifier(p.vue("enzo26", lambda s, n: None)["points"] == 7, "le total du profil n'est pas remis à zéro")
+    verifier(p.classement_general(None, "n'importe quoi") == [], "saison inconnue : vide")
 
 
 async def essai_sans_fin():
@@ -349,7 +378,7 @@ async def essai_routes():
     verifier((await appel("POST", "/profil/creer", brut=b"x" * 5000))[0] == 413, "corps trop gros")
     verifier((await appel("GET", "/profil"))[0] == 404, "sans identifiant")
     st, r = await appel("GET", "/classement?soiree=ROUT")
-    verifier(st == 200 and r == {"soiree": [], "general": None}, "classement sans profil : la soirée seulement")
+    verifier(st == 200 and r["soiree"] == [] and r["general"] is None and r["saison"] in r["saisons"], "classement sans profil : la soirée seulement")
     codes = [(await appel("GET", "/profil", profil=f"inconnu{i}:x", ip="9.9.9.9"))[0] for i in range(40)]
     verifier(codes[0] == 404 and codes[-1] == 429, "deviner les identifiants est freiné")
     verifier((await appel("GET", "/profil", profil=moi, ip="9.9.9.9"))[0] == 200, "sans bloquer les vrais profils du même wifi")
@@ -361,6 +390,7 @@ async def essai_routes():
 async def principal():
     await essai_compte()
     await essai_points()
+    await essai_saisons()
     await essai_sans_fin()
     await essai_amis()
     await essai_sauvegarde()

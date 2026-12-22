@@ -13,6 +13,8 @@ routes sont dans profils_routes.py, et serveur.py signale les resultats.
 - Dans une soiree, tout le monde se connait par son prenom (salons, couches).
   Un profil ouvert annonce son prenom et sa soiree (« signe ») : c est ce lien
   qui dit a quel compte vont les points. Les jeux ne connaissent pas les profils.
+- Le classement general repart de zero a chaque saison ; les saisons passees
+  restent consultables, et le total du profil n est jamais remis a zero.
 - Un joueur sans profil figure au classement de la soiree ; s il cree son profil
   pendant la soiree, ses points le suivent.
 """
@@ -23,6 +25,7 @@ import os
 import re
 import secrets
 import time
+from datetime import datetime, timedelta, timezone
 
 journal = logging.getLogger("profils")
 
@@ -64,6 +67,25 @@ def points_partie(duree, nb_joueurs, nb_gagnants, config=CONFIG):
     if nb_gagnants * 2 > nb_joueurs:
         gagner = max(participer + 1, -(-gagner // config["majorite"]))
     return participer, gagner
+
+
+def heure_paris(t):
+    """
+    Heure de Paris, sans base de fuseaux (absente de Windows) : heure d ete du
+    dernier dimanche de mars au dernier dimanche d octobre, a 1 h UTC.
+    """
+    utc = datetime.fromtimestamp(t, timezone.utc).replace(tzinfo=None)
+    dimanches = [datetime(utc.year, m, 31, 1) for m in (3, 10)]
+    debut, fin = (d - timedelta(days=(d.weekday() + 1) % 7) for d in dimanches)
+    return utc + timedelta(hours=2 if debut <= utc < fin else 1)
+
+
+def saison_de(t, config=CONFIG):
+    """« 2026-hiver » : l annee est celle ou la saison commence (l hiver 2026 finit en mars 2027)."""
+    d = heure_paris(t)
+    debuts = sorted((mois, jour, nom) for nom, mois, jour in config["saisons"])
+    passes = [x for x in debuts if (x[0], x[1]) <= (d.month, d.day)]
+    return f"{d.year}-{passes[-1][2]}" if passes else f"{d.year - 1}-{debuts[-1][2]}"
 
 
 def _bilan():
@@ -156,7 +178,7 @@ class Profils:
         self.comptes[cle] = {
             "identifiant": ident, "pub": pub, "nom": nom, "cree": maintenant,
             "session": _empreinte(jeton), "origine": _empreinte(jeton), "origine_vue": maintenant,
-            "bilan": _bilan(), "soirees": [], "amis": [], "demandes": [],
+            "bilan": _bilan(), "saisons": {}, "soirees": [], "amis": [], "demandes": [],
         }
         self.par_pub[pub] = cle
         self.vus[cle] = {"vu": maintenant, "nom": None, "soiree": None}
@@ -259,6 +281,8 @@ class Profils:
         if compte is None:
             return
         _ajouter(compte["bilan"], jeu, points, parties, victoires)
+        saison = compte["saisons"].setdefault(saison_de(self.horloge(), self.config), _bilan())
+        _ajouter(saison, jeu, points, parties, victoires)
         soir = next((x for x in compte["soirees"] if x["id"] == s["id"]), None)
         if soir is None:
             soir = {"id": s["id"], "code": soiree, "debut": s["debut"], "points": 0, "parties": 0, "victoires": 0}
@@ -483,6 +507,16 @@ class Profils:
             lignes.append(self._ligne(compte["nom"] if compte else ligne["nom"] or "?", ligne, k == f"c:{cle}"))
         return self._classer(lignes)
 
-    def classement_general(self, cle=None):
-        return self._classer([self._ligne(c["nom"], c["bilan"], k == cle)
-                              for k, c in self.comptes.items() if c["bilan"]["parties"]])
+    def saison(self):
+        return saison_de(self.horloge(), self.config)
+
+    def saisons(self):
+        """Celles ou une partie a compte, et la saison en cours, de la plus recente a la plus ancienne."""
+        mois = {nom: m for nom, m, _ in self.config["saisons"]}
+        toutes = {s for c in self.comptes.values() for s in c["saisons"]} | {self.saison()}
+        return sorted(toutes, key=lambda s: (int(s.split("-")[0]), mois[s.split("-")[1]]), reverse=True)
+
+    def classement_general(self, cle=None, saison=None):
+        saison = saison or self.saison()
+        return self._classer([self._ligne(c["nom"], c["saisons"][saison], k == cle)
+                              for k, c in self.comptes.items() if saison in c["saisons"]])

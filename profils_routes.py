@@ -119,13 +119,17 @@ def creer_routes(profils, ip_requete, nettoyer_prenom, soiree_valide, ou):
             return refuser(r)
 
     @routes.get("/classement")
-    async def classement(request: Request, soiree: str = ""):
-        """Le classement de la soiree est ouvert a ceux qui en ont le code ; le general, aux profils."""
+    async def classement(request: Request, soiree: str = "", saison: str = ""):
+        """
+        Le classement de la soiree est ouvert a ceux qui en ont le code ; le general, aux profils.
+        saison : une des `saisons` rendues, celle en cours par defaut.
+        """
         try:
             cle = ouvrir(request)[0] if request.headers.get("x-profil") else None
             code = soiree_valide(soiree)
             return {"soiree": profils.classement_soiree(code, cle) if code else [],
-                    "general": profils.classement_general(cle) if cle else None}
+                    "general": profils.classement_general(cle, saison or None) if cle else None,
+                    "saison": saison or profils.saison(), "saisons": profils.saisons()}
         except Refus as r:
             return refuser(r)
 
