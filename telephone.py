@@ -59,7 +59,7 @@ GOMME = TD_CONFIG["dessin"]["couleurs"]      # indice de couleur de la gomme
 
 _B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 _VAL = {c: i for i, c in enumerate(_B64)}
-_RE_POINTS = re.compile(r"^[A-Za-z0-9_-]+$")
+_RE_POINTS = re.compile(r"[A-Za-z0-9_-]+")
 _RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f​-‏‪-‮⁦-⁩]")
 
 
@@ -133,7 +133,7 @@ def valider_dessin(v):
         c, e, p = _entier(t.get("c")), _entier(t.get("e")), t.get("p")
         if c is None or not 0 <= c <= GOMME or e is None or not 0 <= e < len(d["epaisseurs"]):
             return None
-        if not isinstance(p, str) or not p or len(p) % 4 or not _RE_POINTS.match(p):
+        if not isinstance(p, str) or not p or len(p) % 4 or not _RE_POINTS.fullmatch(p):
             return None
         total += len(p) // 4
         if total > d["points_max"]:
@@ -227,7 +227,7 @@ def _tirer_phrases(etat, n, rng=random):
 def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=None,
                    mode=None, deja=None, rng=random):
     n = len(noms)
-    vitesse = vitesse if vitesse in TD_CONFIG["vitesses"] else TD_CONFIG["vitesse_defaut"]
+    vitesse = vitesse if isinstance(vitesse, str) and vitesse in TD_CONFIG["vitesses"] else TD_CONFIG["vitesse_defaut"]
     source = source if source in TD_CONFIG["sources"] else TD_CONFIG["source_defaut"]
     mode = mode if mode in TD_CONFIG["modes"] else TD_CONFIG["modes"][0]
     if mode == "knockoff":
@@ -443,9 +443,22 @@ def td_galerie(etat):
 # =============================================================
 # ETAPES
 # =============================================================
+def _autre_etape(etat, message):
+    """
+    Un envoi parti juste avant la fin d une etape peut arriver pendant la
+    suivante (reseau lent). En Knock-Off, ou tout est dessin, il etait pris
+    pour la copie de la nouvelle etape. Les vieilles pages n envoient pas
+    `etape` : rien ne change pour elles.
+    """
+    k = _entier(message.get("etape"))
+    return k is not None and k != etat["etape"]
+
+
 def _contribuer(etat, ev, i, message, maintenant):
     if etat["phase"] != "etape":
         return _erreur(i, "Ce n'est pas le moment d'envoyer.")
+    if _autre_etape(etat, message):
+        return []
     if etat["envoyes"][i]:
         return _erreur(i, "Tu as déjà envoyé ta contribution pour cette étape.")
     nature = _nature(etat)
@@ -482,7 +495,7 @@ def _enregistrer(etat, ev, i, contenu, en_retard):
 
 
 def _brouillon(etat, ev, i, message, maintenant):
-    if etat["phase"] != "etape" or etat["envoyes"][i]:
+    if etat["phase"] != "etape" or etat["envoyes"][i] or _autre_etape(etat, message):
         return []
     contenu = _contenu_valide(_nature(etat), message.get("contenu"))
     if contenu is not None:
