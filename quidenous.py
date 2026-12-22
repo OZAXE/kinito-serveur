@@ -82,7 +82,7 @@ def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, de
         manches = None
     if manches not in choix:
         manches = QN_CONFIG["manches"]["defaut"]
-    if paquet not in QN_PAQUETS:
+    if not isinstance(paquet, str) or paquet not in QN_PAQUETS:
         paquet = QN_CONFIG["paquet_defaut"]
 
     # Des cartes pas encore tirees ce soir, si possible.

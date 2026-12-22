@@ -323,11 +323,29 @@ def scenario_speedrun():
     print("  Speedrun : ok")
 
 
+def scenario_envoi_en_retard():
+    """Un envoi de l etape d avant, arrive trop tard, ne compte pas pour l etape suivante."""
+    e = T.td_initialiser(["A", "B", "C"], 0.0, mode="knockoff")
+    t1 = [{"c": 0, "e": 0, "p": enc(1) + enc(1)}]
+    for i in range(3):
+        T.td_action(e, i, {"type": "td_contribuer", "etape": 1, "contenu": t1}, 1.0)
+    assert e["etape"] == 2
+    for genre in ("td_contribuer", "td_brouillon"):
+        T.td_action(e, 0, {"type": genre, "etape": 1, "contenu": t1}, 1.1)
+    assert not e["envoyes"][0] and e["brouillons"][0] is None
+    T.td_action(e, 0, {"type": "td_contribuer", "contenu": t1}, 1.2)      # vieille page : sans etape
+    assert e["envoyes"][0]
+    assert T.valider_dessin([{"c": 0, "e": 0, "p": "AAA\n"}]) is None
+    T.td_initialiser(["A", "B", "C"], 0.0, vitesse=["flash"])             # reglage absurde : defaut
+    print("  Envoi en retard : ok")
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     scenario_simple()
     scenario_knockoff()
     scenario_speedrun()
+    scenario_envoi_en_retard()
     for g in range(nb):
         partie(3 + g % 6, g)
     print(f"  {nb} parties au hasard (3 a 8 joueurs) : ok")
