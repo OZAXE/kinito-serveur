@@ -245,7 +245,9 @@ async function sansDefilement(page) {
   verifier(!!await attendreQue(() => pt.evaluate(() => /3\/3 charges/.test(document.getElementById('dossier').innerText)), 8000), '  il achète 3 charges avec ses PE (le maximum)');
   if (CAPTURES) await pt.screenshot({ path: CAPTURES + '/enquete-console.png' });
   const clic = (page, sel) => attendreQue(() => page.evaluate((s) => { const b = document.querySelector(s); if (b && !b.disabled) { b.click(); return true; } return false; }, sel), 8000);
-  const avecPli = ['Max', servi].find(n => n !== tueur);
+  // Max est le tueur et le témoin l'a servi aussi : personne d'autre n'a de pli. Un second témoin
+  // sert forcément quelqu'un d'autre (jamais deux fois de suite le même).
+  const avecPli = ['Max', servi].find(n => n !== tueur) || (await (await fetch(API + '/test/temoin/' + code)).json()).nom;
   await clic(pt, '#dossier [data-sabotage="ecoute"]');
   await clic(pt, '#dossier [data-cible="' + avecPli + '"]');
   await clic(pt, '#dossier [data-saboter]');
@@ -253,7 +255,7 @@ async function sansDefilement(page) {
   verifier(!!ecoute, '  écoute de ' + avecPli + ' : « ' + (ecoute || '').slice(0, 50) + '… »');
   await pt.evaluate(() => document.querySelector('.voile button').click());
   // Fausse piste en remplacement
-  const victime = enqs.find(n => n !== 'Max' && n !== servi) || enqs.find(n => n !== avecPli) || enqs[0];
+  const victime = enqs.find(n => n !== 'Max' && n !== servi && n !== avecPli) || enqs.find(n => n !== avecPli) || enqs[0];
   await clic(pt, '#dossier [data-sabotage="fausse_piste"]');
   await clic(pt, '#dossier [data-cible="' + victime + '"]');
   await clic(pt, '#dossier [data-categorie]:not([disabled])');
@@ -290,7 +292,7 @@ async function sansDefilement(page) {
   await pt.evaluate(() => [...document.querySelectorAll('#dossier header button')][0].click());
 
   // Événements d'ambiance
-  const pe0 = pages[enqs[0]];
+  const pe0 = pages[victime];      // elle a au moins un indice ouvert dans son archive
   await fetch(API + '/test/evenement/' + code + '/coupure');
   const bande = await attendreQue(() => pe0.evaluate(() => { const b = document.querySelector('.evenement-bande'); return b && document.body.classList.contains('evt-coupure') && b.innerText; }), 10000);
   verifier(!!bande && /courant/i.test(bande), 'coupure : bandeau avec sa règle et son compte à rebours chez tout le monde');
