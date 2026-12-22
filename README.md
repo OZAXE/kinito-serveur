@@ -123,6 +123,14 @@ Le métier du badge est purement visuel, sans effet en jeu.
   `enquetes/*.json` : un pack par univers (ajouter un univers ne touche pas au moteur).
 - Connexion dédiée `/ws-soiree/{code}/{prénom}` : les couches parlent aux joueurs par ici, à côté de
   leur place à une table (la page de l'Enquête s'ouvre par-dessus un jeu sans lui voler sa connexion).
+- Points d'enquête (PE, table `pe` de `enquete_config.json`), gagnés aux jeux comptés à cette vitesse :
+  - Kinito 1 toutes les 3 manches non perdues, Buckshot 1 au moins pénalisé de la manche, Cal 12 et Undercover 1
+    par victoire, BeerBattle 2 par victoire ;
+  - au temps (`palier`) : 1 PE par quart d'heure de partie à **chaque** joueur de la table, plus `bonus_victoire` aux
+    gagnants : 2 à Picopoly, au Casino, à La Tournée et à Royaumes ; 1 au Loup-Garou, à Pichenette FC, au Juste
+    Pinte, à Qui de nous ? et aux auteurs des meilleurs dessins du Gribouillophone (événement `meilleur`, sans
+    perdants ni animation de défaite). Une partie finie ne compte plus
+    (`fini` de la table) : rester sur l'écran de fin ne rapporte rien.
 - Témoin anonyme : toutes les `bonus_toutes` secondes (± `bonus_alea`), un indice offert à un joueur
   tiré au sort, tueur compris, jamais deux fois de suite le même. Hors plafond horaire.
 - Contre-expertise (`enq_expertise`, paiement `pe` ou `gorgee`) : tampon permanent « authentique » ou
@@ -271,8 +279,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `sw_reaction`, `sw_fin`.
 - **Minuteur** : à l'échéance (ou 3 s pour un joueur parti), le serveur finit le tour : combinaison
   gratuite si besoin, redéploiement sûr (pions en main vers les régions les plus exposées), score.
-- Lien avec l'Enquête : la victoire est signalée, mais ne rapporte rien tant que `conquete` n'est pas
-  dans la table des PE de `enquete_config.json` (désactivé par défaut).
+- Lien avec l'Enquête : points au temps de jeu et bonus de victoire (voir « Points d'enquête »).
 
 ## Le Juste Pinte (estimation, préfixe `jp_`)
 

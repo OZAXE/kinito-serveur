@@ -909,7 +909,9 @@ def crediter_pe(etat, nom, n, jeu, raison, config=None):
     p["pe"] += n
     titre = {"kinito": "Kinito", "buckshot": "Buckshot", "menteur": "Cal 12", "beerbattle": "BeerBattle",
              "picolopoly": "Picopoly", "casino": "Casino", "undercover": "Undercover",
-             "conquete": "Royaumes"}.get(jeu, jeu)
+             "conquete": "Royaumes", "telephone": "Gribouillophone", "justepinte": "Le Juste Pinte",
+             "quidenous": "Qui de nous ?", "tournee": "La Tournée", "loupgarou": "Loup-Garou",
+             "pichenette": "Pichenette FC"}.get(jeu, jeu)
     p["derniere_source"] = f"Victoire ({titre})"
     etat["version"] += 1
     return [_a(nom, {"type": "enq_pe", "gain": n, "total": p["pe"], "raison": raison})]
@@ -950,7 +952,7 @@ def evenement_jeu(etat, ev, maintenant, config=None):
             for nom, v in g.items():
                 if v == mini:
                     out += crediter_pe(etat, nom, regle["pe"], jeu, "manche la plus sobre", config)
-    elif regle["type"] == "palier" and ev["type"] == "victoire":
+    elif regle["type"] == "palier" and ev["type"] in ("victoire", "meilleur"):
         for nom in ev["gagnants"]:
             out += crediter_pe(etat, nom, regle.get("bonus_victoire", 0), jeu, "victoire finale", config)
     return out
@@ -958,8 +960,9 @@ def evenement_jeu(etat, ev, maintenant, config=None):
 
 def tic_paliers(etat, tables, maintenant, config=None):
     """
-    Jeux longs (Picopoly, Casino) : 1 PE par palier de temps passe a la
-    table, compte par joueur. Appele regulierement (TIC_PALIERS).
+    Jeux au temps (type « palier ») : 1 PE par palier de temps passe a la
+    table, compte par joueur. Une partie finie ne compte plus : rester sur
+    l ecran de fin ne rapporte rien. Appele regulierement (TIC_PALIERS).
     """
     config = config or CONFIG
     if etat["phase"] != "enquete":
@@ -970,7 +973,7 @@ def tic_paliers(etat, tables, maintenant, config=None):
     for t in tables:
         jeu = t.get("jeu")
         regle = config["pe"].get(jeu)
-        if not regle or regle["type"] != "palier" or jeu not in etat["jeux"]:
+        if not regle or regle["type"] != "palier" or jeu not in etat["jeux"] or t.get("fini"):
             continue
         for nom in t["joueurs"]:
             p = _perso(etat, nom)
