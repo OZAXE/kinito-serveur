@@ -217,7 +217,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   impaires : dessin, paires : description. L'étape finit quand tous les présents ont envoyé, ou à
   l'échéance (+ `delai_grace`) : ce qui manque est rempli par le brouillon, sinon page vide ou « ... ».
 - Messages : `td_contribuer` (`contenu` : texte de 80 caractères au plus, ou dessin ; `auto: true` quand la
-  page envoie seule à zéro, compte comme un retard), `td_brouillon` (gardé pour une coupure, rien n'est
+  page envoie seule à zéro, compte comme un retard ; `etape` : facultatif, l'étape visée, un envoi arrivé
+  pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
   final `album` + `cible`), `td_reaction` (`emoji` parmi la liste de la config, diffusé en `td_reaction`).
@@ -454,7 +455,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     meurt, il devient loup), **Montreur d'Ours** (`montreur` : à l'aube, `grogne` si un voisin vivant est loup),
     **Chevalier à l'Épée Rouillée** (`chevalier` : dévoré, le premier loup vivant à sa gauche, index suivants,
     meurt à l'aube d'après, cause `rouille`), **Bouc Émissaire** (`bouc` : en cas d'égalité, c'est lui qui part),
-    **Ange** (`ange` : gagne seul s'il meurt avant la fin du premier vote), **Chien-Loup** (`chien_loup` : choisit
+    **Ange** (`ange` : gagne seul s'il meurt la nuit 1 ou au premier vote), **Chien-Loup** (`chien_loup` : choisit
     son camp avec `lg_pret` + `camp: "loups"|"village"`, village par défaut), **Sœurs** (`soeur`, 2 cartes) et
     **Frères** (`frere`, 3 cartes) qui se connaissent (`famille`).
   - Solitaires (venus des versions en ligne, seulement sur demande, chacun prend une place hors loups) :
@@ -464,7 +465,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     morsures en direct, `lg_morsure`), **Pyromane** (`pyromane` : chaque nuit il arrose un joueur, `cible`, ou il
     envoie `allumer: true` : tous les arrosés encore en vie brûlent à l'aube, cause `brule` ; `arroses` dans son
     `lg_secret`), **Assassin** (`assassin` : tue un joueur chaque nuit, cause `assassine` ; les loups ne peuvent pas
-    le dévorer). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
+    le dévorer, sauf si, mordu par un vampire, il reste seul face à eux : sinon la partie ne finirait jamais). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
   - **Capitaine** (option `capitaine` de `lg_demarrer`, automatique dès 9 joueurs) : élu au premier jour (phase
     `election`, `lg_voter`, on peut voter pour soi), sa voix compte double, il nomme son successeur en mourant
     (phase `succession`, `lg_tir` avec `cible` ; au hasard sinon).
