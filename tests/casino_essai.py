@@ -94,6 +94,38 @@ def essai_split():
 # -------------------------------------------------------------
 # Invariants
 # -------------------------------------------------------------
+def essai_tous_passent():
+    """Tout le monde passe sans miser (seul a table, par exemple) : un nouveau coup part tout de suite."""
+    for jeu in ("blackjack", "roulette"):
+        # Seul a table.
+        etat = C.cs_initialiser(["Solo"], 0.0)
+        C.cs_action(etat, 0, {"type": "cs_choisir", "jeu": jeu}, 0.0)
+        for k in range(1, 4):
+            manche, version = etat["manche"], etat["version"]
+            C.cs_action(etat, 0, {"type": "cs_pret"}, 10.0 * k)
+            assert etat["phase"] == "mises" and etat["manche"] == manche + 1, (jeu, etat["phase"], etat["manche"])
+            assert etat["t"]["prets"] == [False], jeu
+            assert etat["echeance"] == 10.0 * k + C.CS_DELAI_MISES, jeu
+            assert etat["version"] > version and "Personne n'a misé" in etat["message"], etat["message"]
+        assert etat["jetons"] == [C.CS_JETONS_DEPART] and etat["gorgees"] == [0]
+        # A deux : on attend le second ; s il s en va, le coup repart aussi.
+        etat = C.cs_initialiser(["A", "B"], 0.0)
+        C.cs_action(etat, 0, {"type": "cs_choisir", "jeu": jeu}, 0.0)
+        C.cs_action(etat, 0, {"type": "cs_pret"}, 1.0)
+        assert etat["manche"] == 1 and etat["t"]["prets"] == [True, False]
+        C.cs_joueur_parti(etat, 1, 2.0)
+        assert etat["manche"] == 2 and etat["t"]["prets"] == [False, False]
+        # Le dernier s en va a son tour : rien ne tourne dans le vide.
+        C.cs_joueur_parti(etat, 0, 3.0)
+        assert etat["manche"] == 2
+        # Chrono ecoule sans mise : ceux qui avaient passe peuvent rejouer.
+        etat = C.cs_initialiser(["A", "B"], 0.0)
+        C.cs_action(etat, 0, {"type": "cs_choisir", "jeu": jeu}, 0.0)
+        C.cs_action(etat, 0, {"type": "cs_pret"}, 1.0)
+        C.cs_expirer(etat, etat["echeance"] + 0.01)
+        assert etat["phase"] == "mises" and etat["t"]["prets"] == [False, False]
+
+
 def jetons_en_jeu(etat):
     """Jetons poses sur la table (pas encore rendus ni gagnes)."""
     t = etat["t"]
@@ -252,6 +284,7 @@ def soiree(n, graine):
 
 def main():
     essais_mains()
+    essai_tous_passent()
     totaux = {"roulette": 0, "blackjack": 0, "poker": 0}
     nb = 0
     for n in range(1, 9):
