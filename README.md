@@ -54,6 +54,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
+- Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
+  dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
+  arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
 
 ## Bots du mode test (pseudo Admin01)
 

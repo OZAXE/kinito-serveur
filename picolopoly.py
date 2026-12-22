@@ -379,7 +379,7 @@ def _entier(v):
         if isinstance(v, bool):
             return None
         return int(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):   # OverflowError : Infinity
         return None
 
 
