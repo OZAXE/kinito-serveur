@@ -940,7 +940,12 @@ async def _tournee_instantane(code_salon, joueur, complet, nouveau):
     # qu a lui (page rechargee). Un arrivant en pleine partie regarde.
     if complet:
         await envoyer(joueur, {"type": "tr_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, tr_etat_public(etat, time.time()))
+    if complet:
+        # Un retour concerne toute la table : sans l etat, les autres le
+        # voyaient toujours absent (« Rejouer » restait grise a deux).
+        await tr_publier(code_salon, [])
+    else:
+        await envoyer(joueur, tr_etat_public(etat, time.time()))
     sc = tr_score(etat, joueur["index"])
     if sc is not None:
         await envoyer(joueur, sc)
