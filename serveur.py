@@ -112,6 +112,8 @@ from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
 import bots
+from profils import Profils
+from profils_routes import creer_routes
 from stockage import creer_stockage, Sauvegarde
 from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
@@ -219,7 +221,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINES_AUTORISEES,
     allow_origin_regex=ORIGINES_LOCALES,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -1102,6 +1104,7 @@ def nettoyer(maintenant=None):
             del _verrous_soirees[soiree]
     for limite in (ouvertures_ip, requetes_ip, creations_ip, rates_ip):
         limite.purger()
+    profils.verifier_tables(_table_active)
 
 
 # =============================================================
@@ -1546,6 +1549,39 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
 
 
 # =============================================================
+# PROFILS, POINTS ET AMIS
+# Tout est dans profils.py (moteur) et profils_routes.py (routes HTTP). Ici :
+# ce qu ils ont besoin de savoir des salons. `signaler` leur passe les
+# resultats, comme aux couches.
+# =============================================================
+profils = Profils()
+
+
+def _table_active(table, jeu):
+    salon = salons.get(table)
+    return salon is not None and salon.get("jeu") == jeu and not personne_a_table(salon)
+
+
+def _soiree_ouverte(code):
+    code = normaliser_code(code) if isinstance(code, str) else None
+    return soiree_de(code) if code and soiree_existe(soiree_de(code)) else None
+
+
+def _ou_est(soiree, nom):
+    """La table d un joueur et le jeu qui y tourne ; None si la soiree n existe plus."""
+    if not soiree_existe(soiree):
+        return None
+    for code in tables_de(soiree):
+        salon = salons[code]
+        if any(meme_prenom(j["nom"], nom) and not j.get("parti") for j in salon["joueurs"]):
+            return {"table": code, "jeu": salon.get("jeu") or salon.get("choix")}
+    return {"table": None, "jeu": None}
+
+
+app.include_router(creer_routes(profils, _ip_requete, nettoyer_prenom, _soiree_ouverte, _ou_est))
+
+
+# =============================================================
 # COUCHES PARALLELES (l Enquete...) ET SAUVEGARDE
 # Voir couches.py. Les couches vivent a cote des salons, attachees au code :
 # un salon libere (tout le monde parti un moment) ne les efface pas.
@@ -1761,6 +1797,10 @@ async def signaler(code_salon, jeu, type_evt, gagnants=(), perdants=(), details=
     salon = salons.get(table)
     if salon is not None:
         await annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, details or {})
+    try:
+        profils.resultat(table, salon, jeu, type_evt, gagnants, perdants, details or {})
+    except Exception:
+        journal.exception("Points de la table %s", table)
     if not couches.get(code_salon):
         return
     async with verrou_soiree(code_salon):
@@ -1839,11 +1879,13 @@ async def demarrage(stockage=None):
             _apres_couche(code, couche)
         except Exception:
             journal.exception("Couche sauvegardee illisible : %s", cle)
+    await profils.charger(stock, sauvegarde)
 
 
 async def arret():
     """A l arret (redeploiement) : la derniere sauvegarde part avant de couper."""
     if sauvegarde is not None:
+        profils.tout_solder()       # Kinito, Buckshot, Casino : les comptes en cours
         await sauvegarde.vider()
     if stock is not None:
         await stock.fermer()

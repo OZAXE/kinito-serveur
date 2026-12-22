@@ -23,6 +23,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   jamais planter à cause de la base.
 - `bots.py` : cerveaux des bots du mode test, un par jeu, purs. La place à table et la boucle de jeu des bots sont dans
   `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
+- `profils.py` : profils des joueurs (identifiant unique, points, classements, amis), moteur pur ; chiffres dans
+  `profils_config.json`, routes HTTP dans `profils_routes.py`.
 - `protection.py` : garde-fous (débit, taille, connexions par IP).
 
 ## Une soirée, ses tables
@@ -100,6 +102,31 @@ de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) e
 `recipients_couche.py`, moteur `recipients.py`), sans onglet dans les jeux. Leurs pages ouvrent
 `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
 (`Couche.gorgees_heure`).
+
+## Profils, points, classements et amis
+
+Facultatif : sans profil, on joue comme avant (et on figure au classement de la soirée sous son prénom).
+
+- **Identifiant** `#Enzo26` choisi une fois (3 à 16 lettres sans accent, chiffres ou `_`, majuscules indifférentes), nom
+  modifiable. Pas de code secret (choix d'Enzo) : l'identifiant ouvre le compte. Il n'est donc **jamais envoyé aux
+  autres joueurs**, qui se désignent par un numéro public (`pub`).
+- **Un seul téléphone à la fois**, le premier garde la place ; elle se libère avec « Se déconnecter » ou après `session`
+  secondes sans nouvelles (180). Exception (choix d'Enzo) : le téléphone qui a créé le profil le reprend toujours. S'il ne
+  l'a pas ouvert depuis une semaine (téléphone perdu, mémoire effacée par Safari), le suivant prend ce rôle.
+- **À qui vont les points** : la page donne toutes les 30 s son prénom et sa soirée (`/profil/signe`), le serveur relie
+  (soirée, prénom) au compte. Les jeux n'en savent rien : `signaler` suffit, un nouveau jeu est compté sans rien ajouter.
+- **Barème** selon la durée réelle (participer / gagner) : moins de 10 min 1 / 3, 25 min 2 / 6, 50 min 4 / 10, au-delà
+  6 / 16. Si plus de la moitié de la table gagne, « gagner » vaut moitié moins. Rien sous une minute, seul à table, ou
+  avec un bot. Les règles affichées par le site (`commun/profil.js`) recopient ces chiffres.
+- **Jeux sans fin** (Kinito, Buckshot, Casino) : comptes faits toutes les 15 min, ou quand la table s'arrête. Gagne celui
+  qui a le moins de manches perdues ou de gorgées par manche, ou le plus gros gain de jetons. Le Casino signale chaque
+  coup (`coup`, sans animation).
+- **Classements** : la soirée (toutes ses tables, repart de zéro après 12 h sans partie comptée) et le général (profils).
+  Ces points sont séparés des PE de l'Enquête.
+- **Amis** : on s'ajoute quand on est dans la même soirée (`proches`), l'autre accepte. On voit ensuite où il joue.
+- Routes : `POST /profil/creer`, `GET /profil`, `POST /profil/signe`, `POST /profil/amis`, `POST /profil/quitter`,
+  `GET /classement?soiree=ABCD`. Le téléphone s'identifie par l'en-tête `X-Profil: identifiant:jeton`.
+- Base : clés `compte:<identifiant>` et `scores:<soirée>`. Base injoignable : profils fermés, rien n'est écrasé.
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -600,6 +627,7 @@ python tests/bots_essai.py [jeu ...]        # bots du mode test : parties compl�
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
 python tests/bingo_essai.py
+python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
@@ -607,6 +635,7 @@ node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôle
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
+node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
