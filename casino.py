@@ -676,6 +676,7 @@ def _bj_splitter(etat, ev, i, message, maintenant):
     seconde["cartes"].append(t["paquet"].pop())
     t["mains"][i].insert(h + 1, seconde)
     ev.append(_tous({"type": "cs_bj_split", "joueur": i}))
+    etat["message"] = etat["noms"][i] + " sépare sa main."
     if as_:
         # Des As separes : une seule carte chacun, on reste.
         m["statut"] = seconde["statut"] = "reste"
@@ -684,7 +685,6 @@ def _bj_splitter(etat, ev, i, message, maintenant):
         if cs_valeur_bj(seconde["cartes"])[0] == 21:
             seconde["statut"] = "reste"
         _bj_fin_main(etat, ev, i, maintenant)
-    etat["message"] = etat["noms"][i] + " sépare sa main."
     return ev
 
 
