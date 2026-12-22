@@ -397,13 +397,17 @@ def _a_mise(etat, j):
 
 
 def _peut_lancer(etat, ev, maintenant):
-    """Tous les presents sont prets et quelqu un a mise : on lance."""
+    """Tous les presents sont prets : on lance, ou on repart si personne n a mise."""
     t = etat["t"]
     presents = _presents(etat)
     if not presents or not all(t["prets"][j] for j in presents):
         return False
     if not any(_a_mise(etat, j) for j in range(etat["nb_joueurs"])):
-        return False
+        # Tout le monde passe (seul a table, par exemple) : rien a lancer, on
+        # ouvre le coup suivant tout de suite au lieu de laisser la table figee.
+        _nouveau_coup(etat, ev, maintenant)
+        etat["message"] = "Personne n'a misé : nouveau coup, misez !"
+        return True
     _lancer(etat, ev, maintenant)
     return True
 
@@ -1180,7 +1184,9 @@ def cs_expirer(etat, maintenant):
         if any(_a_mise(etat, j) for j in range(etat["nb_joueurs"])):
             _lancer(etat, ev, maintenant)
         else:
-            # Personne n a mise : on attend encore (sans rien jouer).
+            # Personne n a mise : on attend encore (sans rien jouer), et ceux
+            # qui avaient passe retrouvent le choix.
+            etat["t"]["prets"] = [False] * etat["nb_joueurs"]
             etat["echeance"] = maintenant + CS_DELAI_MISES
             etat["message"] = "Personne n'a misé. Faites vos jeux, ou retournez au hall."
     elif phase == "resultat":
