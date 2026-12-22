@@ -157,6 +157,42 @@ def essai_non_fuite():
     verifier([p["vu"] for p in pub["participants"]].count(True) == 1, "on sait qui a découvert son tirage, pas ce qu'il a tiré")
 
 
+def essai_renommer():
+    print("Changer de prénom")
+    e = inscrits(5)
+    r.action(e, "Enzo", {"type": "rcp_tirer"}, 1001.0)
+    avant = paires(e)
+    recoit_lea = [d for d, a in avant.items() if a == "Lea"][0]
+    ev = r.action(e, "Lea", {"type": "rcp_renommer", "nom": "Léa la boss"}, 1002.0)
+    verifier(ev[0]["a"] == "Lea" and ev[0]["msg"]["type"] == "rcp_renomme" and ev[0]["msg"]["nom"] == "Léa la boss", "Léa change de prénom")
+    verifier(r.vue_privee(e, "Léa la boss")["donne_a"] == avant["Lea"] and r.vue_privee(e, "Lea")["donne_a"] is None,
+             "  elle garde son receveur sous le nouveau prénom")
+    verifier(r.vue_privee(e, recoit_lea)["donne_a"] == "Léa la boss", "  son donneur la voit sous le nouveau prénom")
+    verifier(e["p"]["léa la boss"]["metier"] == "medecin" and len(e["ordre"]) == 5, "  badge gardé, pas de doublon")
+    ev = r.action(e, "Max", {"type": "rcp_renommer", "nom": "léa LA boss"}, 1003.0)
+    verifier(ev[0]["msg"]["type"] == "rcp_erreur" and "max" in e["p"], "un prénom déjà pris est refusé")
+    r.action(e, "Enzo", {"type": "rcp_renommer", "nom": "Enzo C"}, 1004.0)
+    verifier(e["hote"] == "enzo c", "l'organisateur qui change de prénom reste organisateur")
+    r.action(e, "Max", {"type": "rcp_renommer", "nom": "MAX"}, 1005.0)
+    verifier(e["p"]["max"]["nom"] == "MAX", "changer seulement la casse marche aussi")
+    ev = r.action(e, "Zoe", {"type": "rcp_renommer", "qui": "Tom", "nom": "Thomas"}, 1006.0)
+    verifier(ev[0]["msg"]["type"] == "rcp_erreur" and "tom" in e["p"], "un participant ne renomme pas les autres")
+    dest_tom = r.vue_privee(e, "Tom")["donne_a"]
+    ev = r.action(e, "Enzo C", {"type": "rcp_renommer", "qui": "tom", "nom": "Thomas"}, 1007.0)
+    verifier("thomas" in e["p"] and "tom" not in e["p"] and r.vue_privee(e, "Thomas")["donne_a"] == dest_tom,
+             "l'organisateur renomme Tom en Thomas : même place, même receveur")
+    verifier(ev[0]["a"] == "Tom" and ev[0]["msg"]["nom"] == "Thomas", "  le téléphone de Tom est prévenu")
+    verifier(r.vue_privee(e, "Tom")["renomme_en"] == "Thomas" and r.vue_privee(e, "Thomas")["renomme_en"] is None,
+             "  un téléphone qui revient avec « Tom » apprend qu'il s'appelle Thomas")
+    r.action(e, "Thomas", {"type": "rcp_renommer", "nom": "Tomtom"}, 1008.0)
+    verifier(r.vue_privee(e, "Tom")["renomme_en"] == "Tomtom", "  même après deux changements")
+    formes = {tuple(sorted(r.vue_privee(e, x).keys())) for x in ["Tom", "Tomtom", "Inconnu", "Enzo C"]}
+    verifier(len(formes) == 1, "  vues privées toujours de même forme")
+    for i in range(5):
+        r.action(e, "Enzo C", {"type": "rcp_reveler"}, 1010.0 + i)
+    verifier(e["phase"] == "revele" and "Léa la boss" in json.dumps(r.vue_publique(e)["revelees"], ensure_ascii=False), "la révélation suit avec les nouveaux prénoms")
+
+
 def essai_revelation():
     print("Révélation")
     e = inscrits(5)
@@ -245,6 +281,7 @@ async def essai_couche():
 essai_tirage()
 essai_inscriptions()
 essai_non_fuite()
+essai_renommer()
 essai_revelation()
 asyncio.run(essai_couche())
 print()

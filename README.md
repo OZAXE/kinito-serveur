@@ -98,7 +98,7 @@ Le métier du badge est purement visuel, sans effet en jeu.
   en a besoin pour choisir le récipient, et l'organisateur reçoit la liste. `metier_ok` (faux si non indiqué) dans chaque participant de `rcp_etat`.
 - `rcp_creer` (l'organisateur, crée la couche), `rcp_rejoindre`, `rcp_badge`
   (`metier` : identifiant du catalogue du site, `libre` : libellé ≤ 28 car., `photo` : data URL JPEG/WebP
-  ≤ 14 000 car., `""` pour l'effacer), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
+  ≤ 14 000 car., `""` pour l'effacer), `rcp_renommer {nom, qui?}` (changer son prénom, ou celui de `qui` pour l'organisateur : même place, même receveur, refusé si déjà pris ; `rcp_renomme` à l'ancien prénom, et `renomme_en` dans `rcp_moi` d'un téléphone qui revient avec l'ancien), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
 - Organisateur seulement : `rcp_exclure {nom}` (avant le tirage), `rcp_hote {nom}` (passer la main),
   `rcp_tirer` (3 à 20 inscrits), `rcp_annuler` (retour aux inscriptions, tirage perdu),
   `rcp_reveler` (paire suivante), `rcp_tout_reveler`, `rcp_cacher` (révélation remise à zéro, tirage gardé), `rcp_fermer`.
