@@ -202,11 +202,70 @@ async def essai_seul():
     serveur.arreter_minuteurs(salon)
 
 
+async def essai_tous_partis():
+    print("Toute la table se coupe, le joueur attendu ne revient pas")
+    noms = ["Lea", "Tom", "Zoe"]
+
+    async def couper_et_revenir(code, salon, j, dernier, reviennent):
+        for nom in [n for n in noms if n != dernier] + [dernier]:
+            await partir(code, salon, j[nom])
+        ws = {}
+        for nom in reviennent:
+            ws[nom], _ = await revenir(code, salon, nom)
+        return ws
+
+    for phase in ("placement", "jeu"):
+        code = "BB" + phase[:2].upper()
+        salon, _, j = await asseoir(code, noms)
+        await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+        e = salon["etat"]
+        if phase == "jeu":
+            bb_preparer(salon)
+        ws = await couper_et_revenir(code, salon, j, "Lea", ["Tom", "Zoe"])
+        attendu = e["joueur_en_placement"] if e["phase"] == "placement" else e["joueur_courant"]
+        verifier(attendu in (1, 2), f"BeerBattle ({phase}) : la main passe a un present")
+        verifier(ws["Tom"].de_type("bb_etat")[-1]["partis"] == [True, False, False],
+                 "  celui deja revenu voit l autre revenir")
+        serveur.arreter_minuteurs(salon)
+
+    for phase in ("composition", "objets"):
+        code = "BT" + phase[:2].upper()
+        salon, _, j = await asseoir(code, noms)
+        await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+        e = salon["etat"]
+        chargeur = noms[e["chargeur"]]
+        if phase == "objets":
+            await serveur.traiter_message(code, j[chargeur], {"type": "bt_composer", "total": 6, "reel": 3})
+        verifier(e["phase"] == phase, f"Buckshot : phase {phase}")
+        await couper_et_revenir(code, salon, j, chargeur, [n for n in noms if n != chargeur])
+        attendu = e["chargeur"] if phase == "composition" else e["courant"]
+        verifier(noms[attendu] != chargeur, f"Buckshot ({phase}) : la main passe a un present")
+
+    # Tous menottes : la main ne s arrete pas sur la place vide.
+    e["menottes"] = [True, True, True]
+    e["courant"] = 1
+    from jeux import buckshot
+    buckshot.bt_prochain(e, {2})
+    verifier(e["courant"] in (0, 1), "Buckshot : tous menottes, un absent : la main va a un present")
+
+    # Il ne reste qu un elimine a table : la partie s arrete, on peut en relancer une.
+    code = "ELIM"
+    salon, ws, j = await asseoir(code, noms)
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    bb_preparer(salon)["elimine"][1] = True
+    await partir(code, salon, j["Zoe"])
+    await partir(code, salon, j["Lea"])
+    await asyncio.sleep(0.4)
+    verifier(salon["etat"]["phase"] == "fini" and salon["etat"]["gagnant_nom"] == "Personne",
+             "BeerBattle : seul un elimine reste a table, la partie s arrete sans vainqueur")
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
     await essai_cartes()
     await essai_seul()
+    await essai_tous_partis()
 
 
 if __name__ == "__main__":

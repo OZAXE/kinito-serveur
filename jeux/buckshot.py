@@ -176,7 +176,9 @@ def bt_prochain(etat, absents=()):
     places vides : donner la main a un absent figerait la table.
     """
     n = etat["nb_joueurs"]
-    for _ in range(n + 1):
+    # Deux tours de table : au premier, tous les presents peuvent sauter (tous
+    # menottes) ; la main ne doit alors pas s arreter sur une place vide.
+    for _ in range(2 * n + 1):
         etat["courant"] = (etat["courant"] + 1) % n
         if etat["courant"] in absents:
             continue
@@ -356,13 +358,36 @@ async def bt_joueur_parti(code_salon, index):
     if len(absents) >= etat["nb_joueurs"]:
         return      # plus personne : le salon va etre libere
 
-    nom = salon["joueurs"][index]["nom"]
-    if etat["phase"] == "composition" and etat["chargeur"] == index:
-        etat["chargeur"] = bt_le_plus_vide(etat, absents)
-        etat["message"] = nom + " est parti : " + salon["joueurs"][etat["chargeur"]]["nom"] + " charge à sa place."
-    elif etat["phase"] == "objets" and etat["courant"] == index:
-        bt_prochain(etat, absents)
-        etat["message"] = nom + " est parti : la main passe."
-    else:
+    message = bt_debloquer(salon)
+    if message is None:
         return
+    etat["message"] = salon["joueurs"][index]["nom"] + " est parti : " + message
     await diffuser(code_salon, bt_etat_public(salon))
+
+
+def bt_debloquer(salon):
+    """
+    Si la table attend un absent (pour charger ou pour tirer), la main passe a
+    un present. Rend le texte a afficher, ou None si personne n est bloque.
+    Sert au depart d un joueur, mais aussi a chaque retour : quand toute la
+    table se coupait en meme temps, la main restait au dernier parti, et les
+    autres revenaient devant une partie qui l attendait pour toujours.
+    """
+    etat = salon["etat"]
+    absents = bt_absents(salon)
+    if len(absents) >= etat["nb_joueurs"]:
+        return None      # plus personne : on verra au premier retour
+    if etat["phase"] == "composition" and etat["chargeur"] in absents:
+        etat["chargeur"] = bt_le_plus_vide(etat, absents)
+        return salon["joueurs"][etat["chargeur"]]["nom"] + " charge à sa place."
+    if etat["phase"] == "objets" and etat["courant"] in absents:
+        bt_prochain(etat, absents)
+        return "la main passe."
+    return None
+
+
+def bt_revenu(salon):
+    """Un joueur revient ou s assoit : la table n attend plus un absent."""
+    message = bt_debloquer(salon)
+    if message is not None:
+        salon["etat"]["message"] = "La partie reprend : " + message

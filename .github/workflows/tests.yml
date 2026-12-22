@@ -31,6 +31,7 @@ jobs:
           - casino_essai.py
           - undercover_essai.py
           - beerbattle_kinito_essai.py
+          - chaos_essai.py --g 5
           - telephone_essai.py 300
           - conquete_essai.py 300
           - justepinte_essai.py 300

@@ -89,11 +89,11 @@ from jeux.kinito import (
 from jeux.beerbattle import (
     BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_attaquer, bb_dame, bb_demarrer,
     bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_placer, bb_poser_arme,
-    bb_programmer_seul, bb_ramasser,
+    bb_programmer_seul, bb_ramasser, bb_revenu,
 )
 from jeux.buckshot import (
     BT_JOUEURS_MAX, bt_composer, bt_demarrer, bt_etat_public, bt_jouer_objet, bt_joueur_parti,
-    bt_tirer,
+    bt_revenu, bt_tirer,
 )
 from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_publier, pp_rearmer_si_attendu, pp_traiter,
@@ -657,6 +657,7 @@ def _buckshot_arrivee(salon, joueur):
         etat_courant["menottes"].append(False)
         etat_courant["dernier_reel"].append(0)
         etat_courant["message"] = joueur["nom"] + " rejoint la partie."
+        bt_revenu(salon)      # la main etait peut-etre restee a un absent
 
 
 def _picolopoly_arrivee(salon, joueur):
@@ -678,6 +679,16 @@ def _casino_arrivee(salon, joueur):
         cs_ajouter_joueur(etat_courant, joueur["nom"])
 
 
+# Jeux dont l etat est renvoye a toute la table quand un absent revient.
+ETATS_AU_RETOUR = {
+    "buckshot": bt_etat_public,
+    "beerbattle": bb_etat_public,
+    "menteur": lambda salon: mt_etat_public(salon["etat"], time.time()),
+    "conquete": lambda salon: sw_etat_public(salon["etat"], time.time()),
+    "pichenette": lambda salon: pf_etat_public(salon["etat"], time.time()),
+}
+
+
 async def revenir(code_salon, salon, joueur, annoncer=True):
     """Le joueur reprend sa place (apres une coupure ou un silence)."""
     etait_parti = joueur.get("parti")
@@ -696,6 +707,15 @@ async def revenir(code_salon, salon, joueur, annoncer=True):
         # autres restaient sur « Il ne reste plus assez de joueurs », le
         # revenant note parti, et personne n avait la main.
         await diffuser(code_salon, construire_etat_public(code_salon))
+    elif salon.get("jeu") in ETATS_AU_RETOUR:
+        # Pareil ici : le tour a pu passer a un present (bt_debloquer,
+        # bb_debloquer), le minuteur etre rallonge, et le revenant n est plus
+        # absent. Pas a lui : il recoit tout juste apres, une fois sa page
+        # dans la partie.
+        etat_public = ETATS_AU_RETOUR[salon["jeu"]](salon)
+        for j in salon["joueurs"]:
+            if j is not joueur:
+                await envoyer(j, etat_public)
     if annoncer:
         await diffuser(code_salon, {
             "type": "joueur_rejoint",
@@ -1220,8 +1240,19 @@ async def _bb_traiter(code_salon, joueur, m):
 
 
 def _bb_revenu(code_salon, salon, idx):
-    # Un joueur revient : le dernier present n est plus seul (delai annule).
-    bb_programmer_seul(code_salon)
+    bb_revenu(code_salon, salon)
+
+
+def _bb_arrivee(salon, joueur):
+    # Un spectateur s assoit devant une partie que tous ses joueurs ont
+    # quittee : le delai qui l arrete se met en route.
+    code = next((c for c, s in salons.items() if s is salon), None)
+    if code is not None:
+        bb_programmer_seul(code)
+
+
+def _bt_revenu(code_salon, salon, idx):
+    bt_revenu(salon)
 
 
 async def _bt_traiter(code_salon, joueur, m):
@@ -1382,13 +1413,13 @@ JEUX = {
     "beerbattle": Jeu(
         "beerbattle", "BeerBattle", "beerbattle-3d-jeu.html", "bb_demarrer", _prefixe("bb_"),
         lambda code, m: bb_demarrer(code, salons, diffuser), _bb_traiter, _beerbattle_instantane,
-        joueur_parti=bb_joueur_parti, joueur_revenu=_bb_revenu,
+        joueur_parti=bb_joueur_parti, joueur_revenu=_bb_revenu, arrivee=_bb_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fini", minuteurs=("bb_seul",),
         min_joueurs=3, max_joueurs=BB_JOUEURS_MAX),
     "buckshot": Jeu(
         "buckshot", "Buckshot", "buckshot-3d-jeu.html", "bt_demarrer", _prefixe("bt_"),
         lambda code, m: bt_demarrer(code, salons, diffuser), _bt_traiter, _buckshot_instantane,
-        joueur_parti=bt_joueur_parti, arrivee=_buckshot_arrivee,
+        joueur_parti=bt_joueur_parti, joueur_revenu=_bt_revenu, arrivee=_buckshot_arrivee,
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
     "picolopoly": Jeu(
         "picolopoly", "Picopoly", "picolopoly-3d-jeu.html", "pp_demarrer", _prefixe("pp_"),
