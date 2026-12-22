@@ -400,11 +400,40 @@ async def essai_changer_de_jeu_apres_abandon():
     serveur.salons.clear()
 
 
+async def essai_retours_en_partie():
+    print("Retour en partie : les autres le voient, et le minuteur repart toujours")
+    await serveur.demarrage(StockageMemoire())
+    for jeu, depart in (("undercover", "uc_demarrer"), ("justepinte", "jp_demarrer"), ("quidenous", "qn_demarrer"),
+                        ("telephone", "td_demarrer"), ("loupgarou", "lg_demarrer")):
+        code = (await serveur.creer_salon())["code"]
+        assis = [await entrer(code, n) for n in ("Lea", "Max", "Zoe", "Tom")]
+        await envoyer(code, assis[0][0], {"type": depart})
+        salon = serveur.salons[code]
+        cle = serveur.JEUX[jeu].minuteurs[0]
+        async with serveur.verrou(salon):
+            await serveur.depart(code, *assis[1])
+        assis[0][1].recus.clear()
+        assis[1] = await entrer(code, "Max")
+        etats = [m for m in assis[0][1].recus if m["type"].endswith("_etat")]
+        verifier(etats and etats[-1]["partis"] == [False] * 4, f"  {jeu} : Lea voit Max revenu")
+        # Tout le monde part, le minuteur s arrete ; un nouveau venu entre et regarde.
+        async with serveur.verrou(salon):
+            for j, ws in assis:
+                await serveur.depart(code, j, ws)
+        salon[cle].cancel()
+        salon[cle] = None
+        await entrer(code, "Nina")
+        verifier(salon[cle] is not None and not salon[cle].done(), f"  {jeu} : une spectatrice arrive, la partie repart")
+        serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def principal():
     await essai_changement_de_jeu()
     await essai_couches()
     await essai_tables()
     await essai_changer_de_jeu_apres_abandon()
+    await essai_retours_en_partie()
     url = os.environ.get("TEST_DATABASE_URL")
     if url:
         await essai_postgres(url)

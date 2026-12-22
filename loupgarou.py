@@ -64,7 +64,8 @@ Roles solitaires (venus des versions en ligne, seulement sur demande) :
     (`allumer: true`) : tous les arroses encore en vie brulent a l aube.
     Gagne seul.
   - assassin : chaque nuit, il tue un joueur. Les loups ne peuvent pas le
-    devorer. Gagne seul.
+    devorer (sauf si, mordu par un vampire, il reste seul face a eux : sinon la
+    partie ne finirait jamais). Gagne seul.
   Le Salvateur protege aussi des morsures et de l Assassin (pas du feu).
 Capitaine (option) : elu au premier jour, sa voix compte double, il designe
 son successeur en mourant.
@@ -629,7 +630,8 @@ def _mourir(etat, j, cause, morts):
             if etat["vivants"][v] and _est_loup(etat, v):
                 etat["rouille"] = v
                 break
-    if role == "ange" and etat["jour"] <= 1 and cause != "chagrin":
+    # Premier tour : nuit 1 ou premier vote (la nuit 2 commence avant que « jour » ne change).
+    if role == "ange" and etat["nuit"] <= 1 and cause != "chagrin":
         etat["ange_gagne"] = True
     if etat["capitaine"] == j:
         etat["succession"] = j
@@ -765,6 +767,15 @@ def _fin_nuit(etat, ev, maintenant, alea):
         _aube(etat, ev, maintenant, alea)
 
 
+def _duel_sans_issue(etat, assassin):
+    """
+    Un Assassin mordu (il ne tue plus) seul face aux loups : sa morsure echoue
+    sur eux, eux ne peuvent pas le devorer et le vote est a egalite. La partie
+    ne finissait jamais : dans ce seul cas, les loups peuvent le devorer.
+    """
+    return etat["vampires"][assassin] and all(_est_loup(etat, j) for j in _vivants(etat) if j != assassin)
+
+
 def _aube(etat, ev, maintenant, alea):
     morts = []
     victime = etat["victime"]
@@ -775,7 +786,7 @@ def _aube(etat, ev, maintenant, alea):
     if victime is not None and not potion.get("soin"):
         if etat["roles"][victime] == "ancien" and etat["ancien_vie"]:
             etat["ancien_vie"] = False           # il resiste, en silence
-        elif etat["roles"][victime] == "assassin":
+        elif etat["roles"][victime] == "assassin" and not _duel_sans_issue(etat, victime):
             pass                                 # les loups ne peuvent rien contre l Assassin
         else:
             _mourir(etat, victime, "devore", morts)
@@ -1407,5 +1418,5 @@ def lg_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] in ("nuit", "debat", "election", "role") and index in _attendus(etat):
+    if etat["phase"] in ("nuit", "debat", "election", "role", "tir", "succession") and index in _attendus(etat):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])
