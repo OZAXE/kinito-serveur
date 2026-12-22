@@ -154,6 +154,48 @@ def action(etat, nom, message, maintenant, rng=None):
         etat["version"] += 1
         return []
 
+    if t == "rcp_renommer":
+        # Changer un prenom sans casser le tirage : la meme place (badge,
+        # receveur, organisation) passe sous le nouveau prenom. Chacun peut
+        # changer le sien ; l organisateur peut changer celui de n importe qui
+        # (« qui »). L ancien prenom est retenu : un telephone qui revient avec
+        # lui apprend son nouveau prenom (vue privee, renomme_en).
+        qui = message.get("qui")
+        if qui is not None and cle_nom(qui) != k:
+            if not est_hote:
+                return _erreur(nom, "Seul l'organisateur peut changer le prénom de quelqu'un d'autre.")
+            kc = cle_nom(qui)
+        else:
+            kc = k
+        cible = etat["p"].get(kc)
+        if cible is None:
+            return _erreur(nom, "Inscris-toi d'abord au tirage." if kc == k else "Ce participant n'est pas dans le tirage.")
+        nouveau = _texte(message.get("nom"), 16)
+        kn = cle_nom(nouveau)
+        if not nouveau or any(ord(c) < 32 for c in nouveau):
+            return _erreur(nom, "Prénom vide ou illisible.")
+        if kn != kc and kn in etat["p"]:
+            return _erreur(nom, f"« {nouveau} » est déjà pris dans ce tirage.")
+        ancien_nom = cible["nom"]
+        cible["nom"] = nouveau
+        if kn != kc:
+            etat["p"][kn] = etat["p"].pop(kc)
+            etat["ordre"] = [kn if c == kc else c for c in etat["ordre"]]
+            etat["chaine"] = [kn if c == kc else c for c in etat["chaine"]]
+            if etat["hote"] == kc:
+                etat["hote"] = kn
+            anciens = etat.setdefault("anciens", {})
+            for a, v in list(anciens.items()):
+                if v == kc:
+                    anciens[a] = kn
+            anciens[kc] = kn
+            anciens.pop(kn, None)
+        etat["version"] += 1
+        evts = [_a(ancien_nom, {"type": "rcp_renomme", "nom": nouveau, "ancien": ancien_nom, "par": None if kc == k else moi["nom"]})]
+        if kc != k:
+            evts.append(_a(nom, {"type": "rcp_info", "message": f"{ancien_nom} s'appelle maintenant {nouveau}."}))
+        return evts
+
     if t == "rcp_vu":
         if moi is None or phase == "inscription" or moi["vu"]:
             return []
@@ -302,11 +344,14 @@ def vue_privee(etat, nom):
     """Memes cles pour tous : rien ne permet de deviner le tirage d un autre."""
     k = cle_nom(nom)
     inscrit = k in etat["p"]
+    nouveau = etat.get("anciens", {}).get(k) if not inscrit else None
     r = _receveur(etat, k) if inscrit and etat["phase"] in ("tire", "revele") else None
     return {
         "type": "rcp_moi",
         "nom": etat["p"][k]["nom"] if inscrit else None,
         "inscrit": inscrit,
+        # Prenom change entre-temps (par soi-meme ailleurs, ou par l organisateur).
+        "renomme_en": etat["p"][nouveau]["nom"] if nouveau in etat["p"] else None,
         "hote": k == etat["hote"],
         "donne_a": etat["p"][r]["nom"] if r else None,
         "donne_a_metier": etat["p"][r]["metier"] if r else None,
