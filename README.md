@@ -599,6 +599,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 # Pour les tests de soirée et d enquête (scènes 3D lourdes sans carte graphique) :
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
+node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
 ```
 
