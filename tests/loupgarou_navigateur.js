@@ -182,8 +182,20 @@ async function attendreQue(test, delai, quoi) {
   // Un mort voit tous les rôles.
   await attendreQue(() => pages[B].evaluate(() => /fantôme/.test(document.getElementById('panneau').innerText)), 30000, 'le Braconnier mort est un fantôme');
   verifier((await panneau(pages[B])).includes('🐺 ' + noms[L]), 'un fantôme voit le loup');
+  // Changer d'avis : un vote enregistré, même identique au précédent, referme le mode « Changer ».
+  for (const cible of [H, H, L]) {
+    const change = pages[C].getByRole('button', { name: /Changer/ });
+    if (await change.count()) await change.click();
+    await tuile(pages[C], cible);
+    await cliquer(pages[C], /^Voter$/);
+    await attendreQue(() => pages[C].evaluate(nom => {
+      const t = document.getElementById('panneau').innerText;
+      return /Tu votes contre/.test(t) && t.includes(nom) && /Changer/.test(t);
+    }, noms[cible]), 10000, 'vote contre ' + noms[cible] + ' affiché');
+  }
+  verifier(true, 'changer son vote (même pour le même joueur) referme le formulaire');
   try {
-    await Promise.all(vivants.map(async k => {
+    await Promise.all(vivants.filter(k => k !== C).map(async k => {
       await tuile(pages[k], k === L ? C : L);
       await cliquer(pages[k], /^Voter$/);
     }));
