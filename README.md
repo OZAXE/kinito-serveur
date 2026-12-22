@@ -417,7 +417,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     **Infect Père des Loups** (`infect` : une fois par partie, `infecter: true` dans son `lg_nuit` ; la victime
     rejoint la meute au lieu de mourir, garde sa carte et le sait par `lg_converti`), **Loup Blanc**
     (`loup_blanc` : chasse avec la meute mais gagne seul ; les nuits paires, ou chaque nuit quand il ne reste que
-    des loups, `solo` = un loup à dévorer).
+    des loups, `solo` = un loup à dévorer ; dans ce dernier cas `solo` suffit, sans `cible`, et les autres loups
+    n'ont rien à faire).
   - Village : **Simple Villageois** (`villageois`), **Voyante** (voit la carte d'un joueur par nuit, `lg_vision`),
     **Salvateur** (protège un joueur des loups, lui compris, jamais le même deux nuits de suite), **Sorcière**
     (potion de vie pour la victime des loups, potion de mort, une fois chacune), **Chasseur** (à sa mort, il abat
