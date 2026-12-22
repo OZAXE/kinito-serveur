@@ -7,6 +7,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `serveur.py` : réseau, salons, et **registre des jeux** (`JEUX`). Chaque jeu y est déclaré une fois
   (message de démarrage, actions, reprise après coupure, départ, retour, arrivée en cours de partie,
   minuteurs, nombre de joueurs). Ajouter un jeu = ajouter une entrée.
+- `jeux/<jeu>.py` : la partie en ligne de chaque jeu (actions reçues, minuteurs, messages envoyés).
+  `jeux/table.py` : ce qu'ils partagent (salons en mémoire, envois). Aucun n'importe `serveur.py`.
 - Moteurs de règles purs, testables hors ligne : `picolopoly.py`, `menteur.py`, `casino.py`, `undercover.py`
   (mots dans `undercover_mots.py` : familles « classique » et « trash »), `telephone.py` (Gribouillophone :
   chiffres dans `telephone_config.json`, phrases de départ dans `telephone_phrases.py`), `conquete.py` (Royaumes : chiffres
