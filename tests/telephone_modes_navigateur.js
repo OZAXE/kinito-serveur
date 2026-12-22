@@ -65,7 +65,12 @@ async function partie(navigateur, mode, erreurs) {
     if ((await texte(pages[0])).includes('Fin de la partie')) break;
     for (const [i, p] of pages.entries()) {
       const t = await texte(p);
-      const st = await p.evaluate(() => ({ phase: etat && etat.phase, etape: etat && etat.etape, hote: etat && etat.hote === MOI }));
+      const st = await p.evaluate(() => {
+        // Page d'avant gribouilleEssai : l'état était une variable globale.
+        const essai = window.gribouilleEssai || { etat: () => etat, moi: () => MOI };
+        const e = essai.etat();
+        return { phase: e && e.phase, etape: e && e.etape, hote: e && e.hote === essai.moi() };
+      });
       const cle = `${st.phase}:${st.etape}:${i}`;
       if (t.includes('Mémorise ce dessin')) {
         if (!vus.vision) { vus.vision = true; await capture(p, '2-memorise'); }
