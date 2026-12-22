@@ -163,7 +163,7 @@ async def essai_changement_de_jeu():
         verifier({"type": "salon_jeu", "jeu": nom, "titre": serveur.JEUX[nom].titre,
                   "page": serveur.JEUX[nom].page} in wa.recus, f"  annonce salon_jeu pour {nom}")
         verifier(not [k for j in serveur.JEUX.values() for k in j.minuteurs
-                      if k != f"{serveur.JEUX[nom].minuteurs[0] if serveur.JEUX[nom].minuteurs else ''}"
+                      if k not in serveur.JEUX[nom].minuteurs
                       and salon.get(k) is not None and not salon[k].done()],
                  "  aucun minuteur de l ancien jeu ne tourne encore")
 

@@ -4,7 +4,9 @@ BeerBattle en ligne : actions recues, minuteurs et messages. Les regles sont ici
 import asyncio
 import random
 
-from jeux.table import diffuser, envoyer, envoyer_indices, salons, signaler, verrou
+from jeux.table import (
+    diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
+)
 
 
 # =============================================================
@@ -292,9 +294,8 @@ async def bb_deplacer(code_salon, salons, diffuser, joueur, ligne, colonne, via_
  
     etat["positions"][joueur["index"]] = {"ligne": ligne, "colonne": colonne}
     # Si deplacement via carte, on la retire de la main
-    if via_carte and index_carte is not None:
-        if 0 <= index_carte < len(etat["mains"][joueur["index"]]):
-            etat["mains"][joueur["index"]].pop(index_carte)
+    if via_carte and bb_carte_main(etat, joueur["index"], index_carte) is not None:
+        etat["mains"][joueur["index"]].pop(index_carte)
     etat["action_faite"] = True
     await diffuser(code_salon, bb_etat_public(salon))
     await bb_envoyer_mains(code_salon, salons)
@@ -565,14 +566,16 @@ def bb_case_valide(ligne, colonne, taille=BB_TAILLE):
             and 0 <= ligne < taille and 0 <= colonne < taille)
 
 
-def bb_avancer_placement(salon):
+def bb_avancer_placement(salon, inactif=None):
     """
     Au placement, un absent ne choisira jamais sa case : on le place d office
-    sur une case libre au hasard, pour que la partie puisse commencer.
+    sur une case libre au hasard, pour que la partie puisse commencer. Pareil
+    pour le joueur inactif (present, mais qui n a rien fait).
     """
     etat = salon["etat"]
     absents = bb_absents(salon)
-    while etat["joueur_en_placement"] < etat["nb_joueurs"] and etat["joueur_en_placement"] in absents:
+    while (etat["joueur_en_placement"] < etat["nb_joueurs"]
+           and (etat["joueur_en_placement"] in absents or etat["joueur_en_placement"] == inactif)):
         i = etat["joueur_en_placement"]
         t = bb_taille(etat)
         libres = [(l, c) for l in range(t) for c in range(t)
@@ -601,24 +604,77 @@ async def bb_joueur_parti(code_salon, index):
     if index >= etat["nb_joueurs"]:
         return      # un spectateur ne tenait aucune place
     absents = bb_absents(salon)
+    bb_programmer_seul(code_salon)
     if len(absents) >= etat["nb_joueurs"]:
         return      # plus personne : on attend un retour
-    bb_programmer_seul(code_salon)
-    nom = salon["joueurs"][index]["nom"]
-    if etat["phase"] == "placement" and etat["joueur_en_placement"] == index:
-        bb_avancer_placement(salon)
-        etat["message"] = nom + " est parti : il est placé d'office."
-    elif etat["phase"] == "jeu" and etat["joueur_courant"] == index:
-        bb_joueur_suivant(etat, absents)
-        etat["action_faite"] = False
-        etat["message"] = nom + " est parti : son tour passe."
-    else:
-        await diffuser(code_salon, bb_etat_public(salon))
-        return
+    message = bb_debloquer(salon)
+    if message is not None:
+        etat["message"] = salon["joueurs"][index]["nom"] + " est parti : " + message
     await diffuser(code_salon, bb_etat_public(salon))
+    if message is None:
+        return
     await bb_envoyer_mains(code_salon, salons)
  
  
+def bb_debloquer(salon):
+    """
+    Si la table attend un absent (pour se placer ou jouer), elle passe au
+    present suivant. Rend le texte a afficher, ou None si rien ne bloquait.
+    Sert au depart d un joueur, mais aussi a chaque retour : quand toute la
+    table se coupait en meme temps, le tour restait au dernier parti, et les
+    autres revenaient devant une partie qui l attendait pour toujours.
+    """
+    etat = salon["etat"]
+    absents = bb_absents(salon)
+    en_lice = [i for i in range(etat["nb_joueurs"]) if not etat["elimine"][i] and i not in absents]
+    if not en_lice:
+        return None      # personne ne peut jouer : on verra au premier retour
+    if etat["phase"] == "placement" and etat["joueur_en_placement"] in absents:
+        bb_avancer_placement(salon)
+        return "il est placé d'office."
+    if etat["phase"] == "jeu" and etat["joueur_courant"] in absents:
+        bb_joueur_suivant(etat, absents)
+        etat["action_faite"] = False
+        return "son tour passe."
+    return None
+
+
+def bb_attendu(salon):
+    """Index du seul joueur qui peut faire avancer la partie, ou None (voir jeux/inactif.py)."""
+    etat = salon["etat"]
+    if etat["phase"] == "placement":
+        index = etat["joueur_en_placement"]
+    elif etat["phase"] == "jeu":
+        index = etat["joueur_courant"]
+    else:
+        return None
+    return None if index in bb_absents(salon) or etat["elimine"][index] else index
+
+
+async def bb_passer_inactif(code_salon, index):
+    """Le joueur attendu n a rien fait : il est place au hasard, ou son tour passe."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    nom = salon["joueurs"][index]["nom"]
+    if etat["phase"] == "placement":
+        bb_avancer_placement(salon, inactif=index)
+        etat["message"] = nom + " n'a pas joué : pion placé au hasard."
+    else:
+        bb_joueur_suivant(etat, bb_absents(salon))
+        etat["action_faite"] = False
+        etat["message"] = nom + " n'a pas joué : son tour passe."
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+
+
+def bb_revenu(code_salon, salon):
+    """Un joueur revient : la table n attend plus un absent, et le delai du seul present est revu."""
+    message = bb_debloquer(salon)
+    if message is not None:
+        salon["etat"]["message"] = "La partie reprend : " + message
+    bb_programmer_seul(code_salon)
+
+
 async def bb_verifier_victoire(code_salon, salons, diffuser):
     """Verifie s il ne reste qu un joueur."""
     salon = salons[code_salon]
@@ -645,7 +701,9 @@ async def bb_declarer_vainqueur(code_salon, salon, gagnant):
 # La victoire ne compte que les elimines : si tous les autres joueurs encore
 # en lice quittent la table, le dernier present jouait seul sans fin. S il le
 # reste BB_DELAI_SEUL secondes, il gagne. Pas tout de suite : une simple
-# coupure de reseau ferait perdre les autres.
+# coupure de reseau ferait perdre les autres. Meme delai quand il ne reste a
+# table que des elimines ou des spectateurs : la partie se termine sans
+# vainqueur, sinon ils ne pouvaient ni jouer ni en relancer une.
 BB_DELAI_SEUL = 120
 
 
@@ -658,6 +716,14 @@ def bb_seul_present(salon):
     return presents[0] if len(presents) == 1 and len(en_lice) >= 2 else None
 
 
+def bb_sans_joueur(salon):
+    """Des gens a table (elimines, spectateurs), mais plus aucun joueur en lice : rien ne peut avancer."""
+    absents = bb_absents(salon)
+    etat = salon["etat"]
+    return (not personne_a_table(salon)
+            and all(i in absents for i in range(etat["nb_joueurs"]) if not etat["elimine"][i]))
+
+
 def annuler_bb_seul(salon):
     t = salon.get("bb_seul")
     if t is not None and not t.done() and t is not asyncio.current_task():
@@ -666,12 +732,12 @@ def annuler_bb_seul(salon):
 
 
 def bb_programmer_seul(code_salon):
-    """(Re)arme le delai si un seul joueur en lice reste present, sinon l annule."""
+    """(Re)arme le delai si un seul joueur en lice (ou aucun) reste present, sinon l annule."""
     salon = salons.get(code_salon)
     if not salon or salon.get("jeu") != "beerbattle" or not salon.get("etat"):
         return
     annuler_bb_seul(salon)
-    if salon["etat"]["phase"] != "fini" and bb_seul_present(salon) is not None:
+    if salon["etat"]["phase"] != "fini" and (bb_seul_present(salon) is not None or bb_sans_joueur(salon)):
         salon["bb_seul"] = asyncio.ensure_future(bb_minuteur_seul(code_salon, salon, salon["etat"]))
 
 
@@ -686,9 +752,10 @@ async def bb_minuteur_seul(code_salon, salon, etat):
         if salon.get("etat") is not etat or salon.get("jeu") != "beerbattle" or etat["phase"] == "fini":
             return
         gagnant = bb_seul_present(salon)
-        if gagnant is None:
+        if gagnant is None and not bb_sans_joueur(salon):
             return
-        etat["message"] = salon["joueurs"][gagnant]["nom"] + " est le dernier à table : il gagne."
+        etat["message"] = (salon["joueurs"][gagnant]["nom"] + " est le dernier à table : il gagne."
+                           if gagnant is not None else "Tous les joueurs en lice sont partis : partie arrêtée.")
         await bb_declarer_vainqueur(code_salon, salon, gagnant)
         await diffuser(code_salon, bb_etat_public(salon))
  

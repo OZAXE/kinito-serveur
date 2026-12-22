@@ -450,16 +450,44 @@ async def kinito_joueur_parti(code_salon, index):
         return
 
     if attendu:
-        etat["joueur_courant"] = joueur_suivant(etat, index)
-        etat["premiere_annonce"] = True
-        etat["annonce_precedente"] = 0
-        etat["score_reel"] = 0
-        etat["score_annonce"] = 0
-        etat["phase"] = "lancer"
+        kinito_repartir_apres(etat, index)
         etat["message"] = "Un joueur est parti : la manche repart."
     elif etat["joueur_courant"] == index:
         etat["joueur_courant"] = joueur_suivant(etat, index)
 
+    await diffuser(code_salon, construire_etat_public(code_salon))
+
+
+def kinito_repartir_apres(etat, index):
+    """La manche en cours est abandonnee : une nouvelle repart du present qui suit index."""
+    etat["joueur_courant"] = joueur_suivant(etat, index)
+    etat["premiere_annonce"] = True
+    etat["annonce_precedente"] = 0
+    etat["score_reel"] = 0
+    etat["score_annonce"] = 0
+    etat["phase"] = "lancer"
+
+
+def kinito_attendu(salon):
+    """
+    Index du seul joueur qui peut faire avancer la partie, ou None (voir
+    jeux/inactif.py). Au resultat, tout le monde a le bouton Nouvelle manche.
+    """
+    etat = salon["etat"]
+    if etat["phase"] in ("lancer", "annonce"):
+        index = etat["joueur_courant"]
+    elif etat["phase"] == "reaction":
+        index = joueur_suivant(etat, etat["joueur_courant"])
+    else:
+        return None
+    return None if etat["partis"][index] else index
+
+
+async def kinito_passer_inactif(code_salon, index):
+    """Le joueur attendu n a rien fait : son tour passe, la manche repart du suivant."""
+    salon = salons[code_salon]
+    kinito_repartir_apres(salon["etat"], index)
+    salon["etat"]["message"] = salon["joueurs"][index]["nom"] + " n'a pas joué : la manche repart."
     await diffuser(code_salon, construire_etat_public(code_salon))
 
 

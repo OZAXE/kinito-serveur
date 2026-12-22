@@ -58,6 +58,18 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
   arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
 
+### Joueur inactif (Kinito, Buckshot, BeerBattle)
+
+Ces trois jeux n'ont pas de chrono. Un joueur présent que la table attend et qui ne fait rien pendant 90 s
+(`DELAI_INACTIF`, `jeux/inactif.py`) perd son tour : au Kinito la manche repart du suivant, au Buckshot un autre
+charge ou tire, au BeerBattle son pion est placé au hasard ou son tour passe. Le délai repart à chacun de ses gestes,
+pas à ceux des autres.
+
+| Message (serveur) | Contenu |
+|---|---|
+| `tour_bientot_passe` | `secondes` : au joueur attendu seul, 20 s avant |
+| `tour_passe` | `nom`, `index` : à tous, juste avant l'état |
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -601,6 +613,8 @@ python tests/tournee_essai.py 300        # La Tournée : plateaux, chemins, reto
 python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, absents, faillites) : invariants du plateau
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
+python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
+python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
 python tests/bingo_essai.py
@@ -613,6 +627,7 @@ node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01)
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
+node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
