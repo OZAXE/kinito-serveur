@@ -1022,9 +1022,19 @@ def _envoyer_score(etat, ev, i, message, maintenant):
     if isinstance(g, int) and not isinstance(g, bool) and g > 0:
         etat.setdefault("gorgees_jeu", {})[str(i)] = min(g, m.get("gorgees_max", 0))
     ev.append(_prive(i, {"type": "tr_score_recu", "index": i, "score": etat["scores"][str(i)]}))
-    if all(str(j) in etat["scores"] for j in _presents(etat)):
-        _classer_minijeu(etat, ev, maintenant)
+    if not _attendus(etat):
+        fin = _fin_attente_coupes(etat)
+        if fin > maintenant:
+            etat["echeance"] = fin
+        else:
+            _classer_minijeu(etat, ev, maintenant)
     return ev
+
+
+def _fin_attente_coupes(etat):
+    """Jusqu a quand attendre ceux que le reseau a coupes pendant ce mini-jeu, sans score (0 : personne)."""
+    depuis = [t for j, t in etat["coupures"].items() if j not in etat["scores"]]
+    return min(max(depuis) + _M["attente_coupure"], etat["fin_minijeu"]) if depuis else 0
 
 
 def _suivant(etat, ev, i, message, maintenant):
@@ -1090,7 +1100,8 @@ def _armer(etat, maintenant):
         etat["echeance"] = maintenant + (_D["boutique"] if _attendus(etat) else _D["absent"])
     elif phase == "minijeu":
         m = etat["minijeu"]
-        etat["echeance"] = maintenant + m["consignes"] + m["duree"] + _M["marge"]
+        etat["echeance"] = etat["fin_minijeu"] = maintenant + m["consignes"] + m["duree"] + _M["marge"]
+        etat["coupures"] = {}
     elif phase == "resultats":
         etat["echeance"] = maintenant + (_D["resultats"] if _attendus(etat) else _D["absent"])
     else:
@@ -1141,7 +1152,13 @@ def tr_joueur_parti(etat, index, maintenant):
         return
     etat["partis"][index] = True
     etat["version"] += 1
-    if etat["phase"] in ("des", "boutique", "minijeu", "resultats") and not _attendus(etat):
+    if etat["phase"] == "minijeu":
+        etat["coupures"][str(index)] = maintenant
+        if not _attendus(etat):
+            # Souvent une simple coupure : son score a encore le temps d arriver.
+            etat["echeance"] = min(etat["echeance"], max(maintenant + _D["absent"], _fin_attente_coupes(etat)))
+        return
+    if etat["phase"] in ("des", "boutique", "resultats") and not _attendus(etat):
         etat["echeance"] = min(etat["echeance"] or maintenant, maintenant + _D["absent"])
 
 
@@ -1152,3 +1169,7 @@ def tr_joueur_revenu(etat, index, maintenant):
     etat["version"] += 1
     if etat["phase"] == "des" and str(index) not in etat["des"]:
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])
+    elif etat["phase"] == "minijeu":
+        etat["coupures"].pop(str(index), None)
+        if str(index) not in etat["scores"]:
+            etat["echeance"] = etat["fin_minijeu"]      # il est revenu : il a tout son temps pour finir
