@@ -253,7 +253,7 @@ def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None):
         tours = None
     if tours not in TR_CONFIG["tours"]["choix"]:
         tours = TR_CONFIG["tours"]["defaut"]
-    if plateau not in TR_PLATEAUX:
+    if not isinstance(plateau, str) or plateau not in TR_PLATEAUX:
         plateau = deja.get("plateau") if deja.get("plateau") in TR_PLATEAUX else TR_PLATEAU_DEFAUT
     p = TR_PLATEAUX[plateau]
     etat = {
@@ -750,7 +750,10 @@ def _evenement_plateau(etat, rng):
     if p["videur"]:
         pas_videur = rng.randint(p["videur"]["pas_min"], p["videur"]["pas_max"])
     ep = p["evenements_plateau"]
-    if ep and (etat["tour"] - 1) % ep["tous_les"] == 0:
+    # Tous les joueurs assis sont partis et un spectateur garde la table
+    # ouverte : personne a qui appliquer l evenement (le partage et le coup de
+    # pouce plantaient, et le minuteur mort figeait la partie).
+    if ep and _presents(etat) and (etat["tour"] - 1) % ep["tous_les"] == 0:
         ev = _EV_PLATEAU[rng.choice(ep["liste"])]
         e = {"tour": etat["tour"], "id": ev["id"], "texte": ev["texte"]}
         if "pieces_tous" in ev:
@@ -880,7 +883,7 @@ def _lancer(etat, ev, i, message, maintenant):
         return []
     # 1 ou 2 des, au choix du joueur a chaque tour ; une page d avant n envoie rien : un de.
     base = message.get("des")
-    base = base if base in (1, 2) and not isinstance(base, bool) else 1
+    base = 2 if isinstance(base, (int, float)) and not isinstance(base, bool) and base == 2 else 1
     total, detail = _rouler(etat, i, base=base)
     _poser_de(etat, ev, i, total, detail)
     if _pret_a_partir(etat):
