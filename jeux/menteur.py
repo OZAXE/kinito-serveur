@@ -1,0 +1,120 @@
+"""
+Cal 12 (menteur) en ligne : actions recues, minuteurs et messages.
+Les regles sont dans menteur.py, a la racine.
+"""
+import asyncio
+import time
+
+from menteur import (
+    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_etat_public, mt_expirer, mt_initialiser,
+    mt_main, mt_prochaine_echeance,
+)
+from jeux.table import (
+    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
+    verrou,
+)
+
+
+# =============================================================
+# MENTEUR (bluff aux cartes + roulette des shots)
+# Les regles sont dans menteur.py. Ici : le reseau, les mains privees, et le
+# minuteur qui joue a la place d un joueur absent ou trop lent, et enchaine
+# les manches apres chaque retournement.
+# =============================================================
+
+async def mt_demarrer(code_salon, mode=None):
+    salon = salons[code_salon]
+    etat = salon.get("etat")
+    # Lancement depuis la salle d attente, ou relance d une partie finie
+    # (meme depuis un autre jeu du salon fini) : un double clic ne relance pas.
+    if etat is not None and not (salon.get("jeu") == "menteur" and etat.get("phase") == "fin"):
+        return
+    salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
+    nb = len(salon["joueurs"])
+    if nb < MT_JOUEURS_MIN:
+        await diffuser(code_salon, {"type": "erreur", "message": "Cal 12 demande au moins 2 joueurs."})
+        return
+    if nb > MT_JOUEURS_MAX:
+        await diffuser(code_salon, {"type": "erreur", "message": "Cal 12 se joue à 8 joueurs maximum."})
+        return
+    for i, j in enumerate(salon["joueurs"]):
+        j["index"] = i
+    salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode)
+    salon["jeu"] = "menteur"
+    await diffuser(code_salon, {"type": "mt_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    await envoyer_indices(code_salon)
+    await mt_publier(code_salon, [])
+
+
+async def mt_publier(code_salon, evenements):
+    """Evenements du moteur, puis l etat a tous et sa main a chacun."""
+    salon = salons.get(code_salon)
+    if not salon or salon.get("jeu") != "menteur" or not salon.get("etat"):
+        return
+    etat = salon["etat"]
+    for e in evenements:
+        if e["a"] is None:
+            await diffuser(code_salon, e["msg"])
+        else:
+            await bt_envoyer_prive(salon, e["a"], e["msg"])
+    await diffuser(code_salon, mt_etat_public(etat, time.time()))
+    for joueur in salon["joueurs"]:
+        if not joueur.get("parti"):
+            main = mt_main(etat, joueur["index"])
+            if main is not None:
+                await envoyer(joueur, main)
+    mt_programmer(code_salon)
+    if etat.get("phase") == "fin" and not etat.get("fin_signalee"):
+        etat["fin_signalee"] = True
+        g = etat.get("gagnant")
+        noms = [j["nom"] for j in salon["joueurs"]]
+        await signaler(code_salon, "menteur", "victoire",
+                       gagnants=[noms[g]] if g is not None and g < len(noms) else [])
+
+
+def mt_programmer(code_salon):
+    salon = salons.get(code_salon)
+    if not salon:
+        return
+    ancien = salon.get("mt_minuteur")
+    if ancien is not None and not ancien.done():
+        ancien.cancel()
+    etat = salon.get("etat")
+    echeance = mt_prochaine_echeance(etat) if etat and salon.get("jeu") == "menteur" else None
+    salon["mt_minuteur"] = None if echeance is None else asyncio.create_task(
+        mt_minuteur(code_salon, salon, echeance))
+
+
+async def mt_minuteur(code_salon, salon, echeance):
+    await asyncio.sleep(max(0.0, echeance - time.time()) + 0.05)
+    if salons.get(code_salon) is not salon or salon.get("jeu") != "menteur":
+        return
+    moi = asyncio.current_task()
+    async with verrou(salon):
+        if salon.get("mt_minuteur") is not moi:
+            return
+        salon["mt_minuteur"] = None
+        etat = salon["etat"]
+        # Plus personne a table : on ne joue pas toute la partie a leur place.
+        if personne_a_table(salon):
+            return
+        version = etat["version"]
+        evenements = mt_expirer(etat, time.time())
+        if etat["version"] != version:
+            await mt_publier(code_salon, evenements)
+        else:
+            mt_programmer(code_salon)
+
+
+async def mt_traiter(code_salon, joueur, message):
+    salon = salons[code_salon]
+    etat = salon.get("etat")
+    if salon.get("jeu") != "menteur" or etat is None:
+        return
+    version = etat["version"]
+    evenements = mt_action(etat, joueur["index"], message, time.time())
+    if etat["version"] != version:
+        await mt_publier(code_salon, evenements)
+    else:
+        for e in evenements:
+            await bt_envoyer_prive(salon, e["a"], e["msg"])

@@ -43,6 +43,8 @@ import websockets
 import casino
 import menteur
 import picolopoly
+import jeux.kinito
+import jeux.picolopoly
 import serveur
 import telephone
 import undercover
@@ -99,7 +101,7 @@ def _armer_trace(etat, maintenant=None):
 
 
 picolopoly.pp_armer = _armer_trace
-serveur.pp_armer = _armer_trace
+jeux.picolopoly.pp_armer = _armer_trace
 
 PORT = int(os.environ.get("BANC_PORT", "18765"))
 BLOCAGE = 12          # secondes sans aucun progres = blocage
@@ -330,7 +332,7 @@ class Robot:
             if premiere:
                 choix = score if score in possibles else self.banc.rng.choice(possibles)
             else:
-                plus_forts = [s for s in possibles if serveur.rang(s) >= serveur.rang(prec)]
+                plus_forts = [s for s in possibles if jeux.kinito.rang(s) >= jeux.kinito.rang(prec)]
                 if score in plus_forts:
                     choix = score
                 elif plus_forts and self.banc.rng.random() < 0.8:
