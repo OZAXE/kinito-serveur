@@ -11,7 +11,7 @@ from telephone import (
 )
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer, envoyer_indices, meme_prenom, personne_a_table, salons,
-    verrou,
+    signaler, verrou,
 )
 
 
@@ -90,6 +90,13 @@ async def td_publier(code_salon, evenements):
     salon["td_phase"] = etat["phase"]
     salon["td_deja"] = etat["deja"]
     td_programmer(code_salon)
+    if etat["phase"] == "fin" and not etat.get("fin_signalee"):
+        etat["fin_signalee"] = True
+        noms = [j["nom"] for j in salon["joueurs"]]
+        auteurs = {etat["albums"][a][k]["auteur"] for a, k in (etat.get("final") or {}).get("meilleurs", [])}
+        # « meilleur » et pas « victoire » : personne ne perd, donc pas d animation de defaite.
+        await signaler(code_salon, "telephone", "meilleur",
+                       gagnants=[noms[i] for i in sorted(auteurs - {None}) if i < len(noms)])
 
 
 def td_programmer(code_salon):

@@ -1566,9 +1566,16 @@ def _noms_presents(soiree):
     return noms
 
 
+def _partie_finie(salon):
+    """Vrai si le jeu de la table est termine (ecran de fin, avant « Rejouer »)."""
+    jeu = JEUX.get(salon.get("jeu"))
+    return bool(jeu and salon.get("etat") is not None and jeu.peut_relancer(salon["etat"]))
+
+
 def _tables(soiree):
     return [{"code": c, "numero": numero_table(c), "jeu": salons[c].get("jeu"),
              "attente": salons[c].get("choix") if salons[c].get("etat") is None else None,
+             "fini": _partie_finie(salons[c]),
              "joueurs": [j["nom"] for j in salons[c]["joueurs"] if not j.get("parti")]}
             for c in tables_de(soiree)]
 
@@ -2166,7 +2173,7 @@ async def info_salon(code: str, request: Request = None):
         # Depuis combien de secondes le jeu tourne, et s il est fini : la
         # confirmation de remplacement le dit (« en cours depuis 32 min »).
         "depuis": round(time.time() - salon["debut_jeu"]) if salon.get("etat") is not None and salon.get("debut_jeu") else None,
-        "fini": bool(jeu and salon.get("etat") is not None and jeu.peut_relancer(salon["etat"])),
+        "fini": _partie_finie(salon),
         "couches": sorted(couches.get(soiree_de(code), {})),
         "bots": [j["nom"] for j in salon["joueurs"] if j.get("bot") and not j.get("parti")],
         "bots_jeux": sorted(bots.CERVEAUX),
