@@ -449,6 +449,32 @@ async def essai_base_en_panne_au_demarrage():
         serveur.abonnes_soirees.clear()
 
 
+async def essai_reprendre_la_main():
+    print("Bingo et Enquete : creation annoncee a tous, et un inscrit remplace l hote absent")
+    for prefixe in ("bng", "enq"):
+        serveur.couches.clear()
+        serveur.abonnes_soirees.clear()
+        code, pages = "MAIN", {n: FauxWS() for n in ("Lea", "Max", "Zoe")}
+        for nom, ws in pages.items():
+            await serveur.abonner(code, nom, ws)
+        await serveur.couche_action(code, "Lea", {"type": prefixe + "_creer"})
+        verifier(all(prefixe + "_etat" in ws.types() for ws in pages.values()), f"{prefixe} : les pages deja ouvertes voient la creation")
+        etat = serveur.couches[code][prefixe].etat
+        # A l Enquete, on s inscrit en choisissant son portrait.
+        inscription = {"type": "bng_rejoindre"} if prefixe == "bng" else {"type": "enq_portrait", "portrait": moteur_enquete.PACKS[etat["univers"]]["portraits"][1]["id"]}
+        await serveur.couche_action(code, "Max", inscription)
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea" and prefixe + "_erreur" in pages["Max"].types(), "  refuse tant que l hote est la")
+        serveur.desabonner(code, next(e for e in serveur.abonnes_soirees[code].values() if e["nom"] == "Lea"))
+        await serveur.couche_action(code, "Paul", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea", "  refuse a qui n est pas inscrit")
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Max", "  accorde a un inscrit une fois l hote parti")
+        verifier([m for m in pages["Zoe"].recus if m["type"] == prefixe + "_etat"][-1]["hote"] == "Max", "  et annonce a tous")
+    serveur.couches.clear()
+    serveur.abonnes_soirees.clear()
+
+
 async def essai_changer_de_jeu_apres_abandon():
     print("Changer de jeu quand tout le monde a quitte la partie")
     await serveur.demarrage(StockageMemoire())
@@ -479,30 +505,40 @@ async def essai_changer_de_jeu_apres_abandon():
     serveur.salons.clear()
 
 
-async def essai_reprendre_la_main():
-    print("Bingo et Enquete : creation annoncee a tous, et un inscrit remplace l hote absent")
-    for prefixe in ("bng", "enq"):
-        serveur.couches.clear()
-        serveur.abonnes_soirees.clear()
-        code, pages = "MAIN", {n: FauxWS() for n in ("Lea", "Max", "Zoe")}
-        for nom, ws in pages.items():
-            await serveur.abonner(code, nom, ws)
-        await serveur.couche_action(code, "Lea", {"type": prefixe + "_creer"})
-        verifier(all(prefixe + "_etat" in ws.types() for ws in pages.values()), f"{prefixe} : les pages deja ouvertes voient la creation")
-        etat = serveur.couches[code][prefixe].etat
-        # A l Enquete, on s inscrit en choisissant son portrait.
-        inscription = {"type": "bng_rejoindre"} if prefixe == "bng" else {"type": "enq_portrait", "portrait": moteur_enquete.PACKS[etat["univers"]]["portraits"][1]["id"]}
-        await serveur.couche_action(code, "Max", inscription)
-        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
-        verifier(etat["hote"] == "Lea" and prefixe + "_erreur" in pages["Max"].types(), "  refuse tant que l hote est la")
-        serveur.desabonner(code, next(e for e in serveur.abonnes_soirees[code].values() if e["nom"] == "Lea"))
-        await serveur.couche_action(code, "Paul", {"type": prefixe + "_main"})
-        verifier(etat["hote"] == "Lea", "  refuse a qui n est pas inscrit")
-        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
-        verifier(etat["hote"] == "Max", "  accorde a un inscrit une fois l hote parti")
-        verifier([m for m in pages["Zoe"].recus if m["type"] == prefixe + "_etat"][-1]["hote"] == "Max", "  et annonce a tous")
-    serveur.couches.clear()
-    serveur.abonnes_soirees.clear()
+async def essai_places_et_retours():
+    print("Places des spectateurs et retours en pleine partie (Casino, Picopoly, La Tournee)")
+    # Table pleine, deux spectateurs dont un repart : le suivant prend la place qui se libere.
+    for jeu, attend in (("casino", False), ("picolopoly", True)):
+        await serveur.demarrage(StockageMemoire())
+        code = (await serveur.creer_salon())["code"]
+        assis = [await entrer(code, "P%d" % k) for k in range(8)]
+        await envoyer(code, assis[0][0], {"type": "cs_demarrer" if jeu == "casino" else "pp_demarrer"})
+        salon = serveur.salons[code]
+        verifier(salon["jeu"] == jeu, jeu + " demarre a 8")
+        (neuf, w9), (dix, wd) = [await entrer(code, n) for n in ("Neuf", "Dix")]
+        verifier(salon["etat"]["nb_joueurs"] == 8, "  a 8 presents, les suivants regardent")
+        async with serveur.verrou(salon):
+            await serveur.depart(code, neuf, w9)
+            await serveur.depart(code, assis[3][0], assis[3][1])
+        if attend:      # Picopoly : la place se prend a l arrivee suivante
+            await entrer(code, "Onze")
+        verifier(salon["etat"]["noms"][8:] == ["Dix"] and dix["index"] == 8, "  une place se libere : le premier qui attend s assoit")
+        serveur.salons.clear()
+    # Un retour (page rechargee) se voit chez les autres, sinon « Rejouer » et le poker restaient bloques a deux.
+    for jeu, debut, etat in (("casino", "cs_demarrer", "cs_etat"), ("tournee", "tr_demarrer", "tr_etat")):
+        await serveur.demarrage(StockageMemoire())
+        code = (await serveur.creer_salon())["code"]
+        (lea, wl), (maxi, wm) = [await entrer(code, n) for n in ("Lea", "Max")]
+        await envoyer(code, lea, {"type": debut})
+        salon = serveur.salons[code]
+        async with serveur.verrou(salon):
+            await serveur.depart(code, maxi, wm)
+        vus = [m["partis"] for m in wl.recus if m.get("type") == etat]
+        verifier(vus[-1][1], jeu + " : Lea voit Max partir")
+        await entrer(code, "Max")
+        vus = [m["partis"] for m in wl.recus if m.get("type") == etat]
+        verifier(not vus[-1][1], "  Max revient : Lea le revoit a table")
+        serveur.salons.clear()
 
 
 async def essai_retours_en_partie():
@@ -536,10 +572,11 @@ async def essai_retours_en_partie():
 async def principal():
     await essai_changement_de_jeu()
     await essai_couches()
-    await essai_tables()
-    await essai_changer_de_jeu_apres_abandon()
     await essai_base_en_panne_au_demarrage()
     await essai_reprendre_la_main()
+    await essai_tables()
+    await essai_changer_de_jeu_apres_abandon()
+    await essai_places_et_retours()
     await essai_retours_en_partie()
     url = os.environ.get("TEST_DATABASE_URL")
     if url:

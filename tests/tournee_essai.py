@@ -468,6 +468,25 @@ def scenario_deux_des():
     assert e["phase"] != "des" or len(e["des_detail"]["3"]) == 1
 
 
+def scenario_messages_tordus():
+    """Nombre de des ou plateau absurdes, et evenement de plateau quand tout le monde est parti."""
+    for des in (2.0, 1.0, "2", None, float("inf"), [2]):
+        e = T.tr_initialiser(["A", "B"], 0, tours=5, plateau="pub")
+        T.tr_action(e, 0, {"type": "tr_lancer", "des": des}, 1)
+        assert e["des"].get("0", 0) >= 1, des
+    assert T.tr_initialiser(["A", "B"], 0, tours=5, plateau=["pub"])["plateau"] in T.TR_PLATEAUX
+    e = T.tr_initialiser(["A", "B"], 0, tours=5, plateau="cave")
+    e["partis"] = [True, True]
+    vieux = T.TR_PLATEAUX["cave"]["evenements_plateau"]
+    try:
+        for quoi in vieux["liste"]:
+            T.TR_PLATEAUX["cave"]["evenements_plateau"] = {"tous_les": 1, "liste": [quoi]}
+            e["tour"] = 3
+            T._evenement_plateau(e, random.Random(1))
+    finally:
+        T.TR_PLATEAUX["cave"]["evenements_plateau"] = vieux
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     verifier_config()
@@ -476,6 +495,7 @@ def main():
     scenario_peage()
     scenario_objets()
     scenario_deux_des()
+    scenario_messages_tordus()
     scenario_boutique()
     scenario_retournements()
     scenario_variete()

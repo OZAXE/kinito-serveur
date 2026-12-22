@@ -10,7 +10,9 @@
 //   2. phrase, dessin AU DOIGT (événements tactiles du pointeur), description ;
 //   3. chacun ne voit que la contribution précédente de son album ;
 //   4. révélation pilotée par l'hôte, vote « meilleur moment », vote final ;
-//   5. fin de partie avec le bilan des gorgées ; aucune erreur JavaScript.
+//   5. fin de partie avec le bilan des gorgées ; aucune erreur JavaScript ;
+//   6. une autre partie avec des coupures : le retour d'un joueur ne ferme pas le clavier des autres,
+//      un dessin survit à une coupure, un envoi perdu dans la coupure rend la main.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +30,86 @@ async function attendreQue(test, delai, quoi) {
     await attendre(200);
   }
   throw new Error('délai dépassé : ' + quoi);
+}
+
+// Une partie où la connexion lâche aux pires moments.
+async function partieAvecCoupures(navigateur, erreurs) {
+  const code = (await (await fetch(API + '/creer-salon')).json()).code;
+  const pages = [];
+  for (const nom of ['Lea', 'Max', 'Zoe']) {
+    const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(n => {
+      localStorage.setItem('shield.nom', JSON.stringify(n));
+      // window.perdreEnvois : les contributions partent dans le vide, comme sur un réseau qui lâche.
+      const envoyer = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (x) {
+        if (window.perdreEnvois && /td_contribuer/.test(x)) return;
+        return envoyer.call(this, x);
+      };
+    }, nom);
+    const p = await ctx.newPage();
+    p.on('pageerror', e => erreurs.push(nom + ' (coupures) : ' + e.message));
+    await p.goto(SITE + 'telephone-jeu.html?salon=' + code);
+    pages.push(p);
+  }
+  const [lea, max] = pages;
+  const couperLea = () => fetch(`${API}/test/couper/${code}/Lea`);
+  await lea.getByText('Zoe').first().waitFor({ timeout: 20000 });
+  await lea.getByRole('button', { name: 'Flash' }).click();
+  await lea.getByRole('button', { name: 'Lancer la partie' }).click();
+
+  // Max recharge sa page pendant que Léa tape : elle continue sur sa lancée.
+  const champ = lea.locator('#champ-texte');
+  await champ.click();
+  await lea.keyboard.type('un debut de phr');
+  await max.reload();
+  await max.locator('#champ-texte').waitFor();
+  await attendre(500);
+  await lea.keyboard.type('ase');
+  if (await champ.inputValue() !== 'un debut de phrase') throw new Error('le retour de Max a fermé le clavier de Léa : « ' + await champ.inputValue() + ' »');
+  for (const p of pages) {
+    await p.locator('#champ-texte').fill('une phrase');
+    await p.getByRole('button', { name: 'Valider' }).click();
+  }
+
+  // Un trait avant la coupure, un trait pendant : les deux restent après la reconnexion.
+  const toile = lea.locator('canvas.toile');
+  await toile.waitFor();
+  await attendre(300);
+  const trait = async x => {
+    const boite = await toile.boundingBox();
+    await lea.mouse.move(boite.x + x, boite.y + 40);
+    await lea.mouse.down();
+    await lea.mouse.move(boite.x + x + 40, boite.y + 90, { steps: 6 });
+    await lea.mouse.up();
+  };
+  const encre = () => lea.evaluate(() => {
+    const c = document.querySelector('canvas.toile');
+    if (!c) return -1;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 120) n++;
+    return n;
+  });
+  await trait(40);
+  const avant = await encre();
+  await couperLea();
+  await trait(200);
+  await attendre(3500);
+  const apres = await encre();
+  if (avant <= 0 || apres <= avant) throw new Error(`dessin perdu dans la coupure (encre ${avant} puis ${apres})`);
+
+  // La validation se perd : après la reconnexion, le dessin est toujours là et se revalide.
+  const valider = lea.getByRole('button', { name: 'Valider mon dessin' });
+  await lea.evaluate(() => { window.perdreEnvois = true; });
+  await valider.click();
+  await couperLea();
+  await valider.waitFor({ timeout: 15000 });
+  if (await encre() <= avant) throw new Error('dessin effacé après un envoi perdu');
+  await lea.evaluate(() => { window.perdreEnvois = false; });
+  await valider.click();
+  await lea.getByText('En attente des autres').waitFor({ timeout: 10000 });
+  console.log('OK : clavier, dessin et envoi survivent aux coupures');
 }
 
 (async () => {
@@ -141,6 +223,7 @@ async function attendreQue(test, delai, quoi) {
   const fin = await texte(pages[1]);
   if (!fin.includes('Gorgées de la partie') || !fin.includes('Meilleur moment')) throw new Error('bilan incomplet');
 
+  await partieAvecCoupures(navigateur, erreurs);
   if (erreurs.length) throw new Error('erreurs JavaScript :\n' + erreurs.join('\n'));
   console.log('OK : partie complète à 3 joueurs');
   await navigateur.close();

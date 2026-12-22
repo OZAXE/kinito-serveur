@@ -277,7 +277,14 @@ def essai_leviers():
     print("leviers : OK")
 
 
+def essai_nombres_tordus():
+    """Un nombre infini ou absent dans un message ne fait pas planter la partie."""
+    assert [pp._entier(v) for v in (float("inf"), float("nan"), None, "x", [1])] == [pp._entier(None)] * 5
+    print("nombres tordus : OK")
+
+
 def main():
+    essai_nombres_tordus()
     essai_roulette()
     essai_leviers()
     nb_parties = int(sys.argv[1]) if len(sys.argv) > 1 else 300

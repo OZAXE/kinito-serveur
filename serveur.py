@@ -662,23 +662,38 @@ def _buckshot_arrivee(salon, joueur):
         etat_courant["message"] = joueur["nom"] + " rejoint la partie."
 
 
+def asseoir_spectateurs(salon, places, ajouter):
+    """
+    Assoit ceux qui attendent debout, dans l ordre d arrivee, tant qu il reste
+    une place. Les spectateurs repartis entre-temps sont retires et les suivants
+    renumerotes : sinon un seul spectateur (meme parti) decalait les index, et
+    plus aucun arrivant ne pouvait s asseoir de la soiree.
+    Renvoie True si quelqu un s est assis.
+    """
+    etat = salon["etat"]
+    nb = etat["nb_joueurs"]
+    debout = [j for j in salon["joueurs"][nb:] if not j.get("parti")]
+    salon["joueurs"][nb:] = debout
+    for k, j in enumerate(debout):
+        j["index"] = nb + k
+    libres = places - sum(1 for j in salon["joueurs"][:nb] if not j.get("parti"))
+    assis = debout[:max(0, libres)]
+    for j in assis:
+        ajouter(etat, j["nom"])
+    return bool(assis)
+
+
 def _picolopoly_arrivee(salon, joueur):
     # Picolopoly : une partie dure une heure, on fait une place a
     # l arrivant (argent de depart, case Depart) tant qu on reste a 8.
-    etat_courant = salon["etat"]
-    presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-    if (presents <= PP_JOUEURS_MAX and etat_courant["phase"] != "fin"
-            and joueur["index"] == etat_courant["nb_joueurs"]):
-        pp_ajouter_joueur(etat_courant, joueur["nom"])
+    if salon["etat"]["phase"] != "fin":
+        asseoir_spectateurs(salon, PP_JOUEURS_MAX, pp_ajouter_joueur)
 
 
 def _casino_arrivee(salon, joueur):
     # Casino : on s assoit a tout moment avec ses jetons de depart, et on
     # joue des le coup suivant.
-    etat_courant = salon["etat"]
-    presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-    if presents <= CS_JOUEURS_MAX and joueur["index"] == etat_courant["nb_joueurs"]:
-        cs_ajouter_joueur(etat_courant, joueur["nom"])
+    asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
 
 
 def relancer_minuteur(code_salon, salon):
@@ -967,7 +982,12 @@ async def _tournee_instantane(code_salon, joueur, complet, nouveau):
     # qu a lui (page rechargee). Un arrivant en pleine partie regarde.
     if complet:
         await envoyer(joueur, {"type": "tr_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, tr_etat_public(etat, time.time()))
+    if complet:
+        # Un retour concerne toute la table : sans l etat, les autres le
+        # voyaient toujours absent (« Rejouer » restait grise a deux).
+        await tr_publier(code_salon, [])
+    else:
+        await envoyer(joueur, tr_etat_public(etat, time.time()))
     sc = tr_score(etat, joueur["index"])
     if sc is not None:
         await envoyer(joueur, sc)
@@ -978,10 +998,12 @@ async def _casino_instantane(code_salon, joueur, complet, nouveau):
     etat = salon["etat"]
     idx = joueur["index"]
     noms = [j["nom"] for j in salon["joueurs"]]
-    # Un arrivant agrandit la table : tout le monde doit le voir.
+    # Une arrivee ou un retour concerne toute la table. Sans l etat, les autres
+    # voyaient toujours le revenant absent : seul au hall, le poker restait
+    # bloque (« Il faut etre 2 au moins ») alors qu ils etaient deux.
     if complet:
         await envoyer(joueur, {"type": "cs_demarree", "joueurs": noms})
-    if nouveau:
+    if complet or nouveau:
         await cs_publier(code_salon, [])
     else:
         await envoyer(joueur, cs_etat_public(etat, time.time()))
@@ -1382,6 +1404,9 @@ async def _cs_parti(code_salon, index):
     etat = salons[code_salon]["etat"]
     if index < etat["nb_joueurs"]:
         evenements = cs_joueur_parti(etat, index, time.time())
+        # Une place se libere : le premier spectateur s assoit.
+        if asseoir_spectateurs(salons[code_salon], CS_JOUEURS_MAX, cs_ajouter_joueur):
+            await envoyer_indices(code_salon)
         await cs_publier(code_salon, evenements)
 
 
