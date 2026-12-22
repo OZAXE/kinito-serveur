@@ -17,6 +17,7 @@
 //      fin, « Rejouer » relance ;
 //   5. aucune erreur JavaScript.
 const { chromium } = require('playwright');
+const { equiper, fermerResultat } = require('./outils_navigateur');
 const fs = require('fs');
 const path = require('path');
 
@@ -45,17 +46,7 @@ async function attendreQue(test, delai, quoi) {
     const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
     navigateurs.push(navigateur);
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 100); });
-    // Sans accès aux CDN (machine d essai fermée) : CDN_LOCAL=<dossier> sert three
-    // (CDN_LOCAL/three/package/...) et qrious depuis des paquets npm décompressés.
-    if (process.env.CDN_LOCAL) {
-      await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
-        const m = r.request().url().match(/three@[^/]+\/(.*)$/);
-        r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'three/package', m[1]), contentType: 'application/javascript' });
-      });
-      await ctx.route(/qrious\.min\.js$/, (r) => r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'qrious/package/dist/qrious.min.js'), contentType: 'application/javascript' }));
-      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-    }
+    await equiper(ctx, { dessiner: !!CAPTURES });
     const p = await ctx.newPage();
     p.setDefaultNavigationTimeout(120000);
     p.setDefaultTimeout(60000);
@@ -230,8 +221,7 @@ async function attendreQue(test, delai, quoi) {
   verifier(minijeuxVus.size >= 2, 'mini-jeux joués : ' + [...minijeuxVus].join(', '));
   await attendreQue(async () => (await etat(code)).phase === 'fin', 40000, 'fin');
   await A.waitForFunction(() => /gagne/.test(document.getElementById('panneau').innerText), null, { timeout: 60000 }).catch(() => {});
-  await A.evaluate(() => document.querySelectorAll('body > div').forEach(d => { if (/Touche pour fermer/.test(d.innerText)) d.click(); }));
-  await attendre(1500);
+  await fermerResultat(A);
   const fin = await A.locator('#panneau').innerText();
   verifier(/gagne/.test(fin) && /🏆/.test(fin), 'classement final affiché');
   await capture(A, '5-fin');

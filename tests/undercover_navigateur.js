@@ -16,6 +16,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { equiper } = require('./outils_navigateur');
 
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
@@ -48,8 +49,7 @@ async function attendreQue(test, delai, quoi) {
     const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
     navigateurs.push(navigateur);
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-    // Sans carte graphique, cinq scènes 3D à 60 images/s s'étouffent : 10 suffisent au test.
-    await ctx.addInitScript(() => { window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 100); });
+    await equiper(ctx, { dessiner: !!CAPTURES });
     const p = await ctx.newPage();
     p.setDefaultNavigationTimeout(120000);
     p.setDefaultTimeout(60000);
