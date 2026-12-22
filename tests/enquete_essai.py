@@ -43,6 +43,27 @@ def partie(n, graine=1, vitesse=None):
     return e
 
 
+def essai_jeux_au_temps():
+    """Les jeux payes au temps : 1 PE par quart d heure a toute la table, puis un bonus aux gagnants."""
+    for jeu, bonus in (("tournee", 2), ("conquete", 2), ("loupgarou", 1), ("pichenette", 1), ("justepinte", 1),
+                       ("quidenous", 1), ("telephone", 1)):
+        e, t = en_cours(5, 2)
+        noms = [j["nom"] for j in e["joueurs"]]
+        pe = lambda n: e["perso"][m.cle_nom(n)]["pe"]
+        table = {"code": "ABCD", "jeu": jeu, "joueurs": noms[:4], "fini": False}
+        for i in range(16):
+            m.tic_paliers(e, [table], t + 60 * i)
+        verifier([pe(n) for n in noms] == [1, 1, 1, 1, 0], f"{jeu} : 1 PE par quart d'heure à toute la table")
+        m.evenement_jeu(e, {"jeu": jeu, "type": "meilleur" if jeu == "telephone" else "victoire",
+                            "joueurs": noms[:4], "gagnants": noms[:1],
+                            "perdants": noms[1:4], "details": {}}, t + 900)
+        verifier(pe(noms[0]) == 1 + bonus and pe(noms[1]) == 1, f"  bonus de victoire : {bonus}")
+        table["fini"] = True
+        for i in range(16, 48):
+            m.tic_paliers(e, [table], t + 60 * i)
+        verifier(pe(noms[1]) == 1, "  rester sur l'écran de fin ne rapporte rien")
+
+
 def essai_salle_attente():
     print("Salle d'attente")
     e = m.nouvelle_partie("ABCD", "Lea", 1000.0)
@@ -57,7 +78,7 @@ def essai_salle_attente():
     ev = m.action(e, "Max", {"type": "enq_config", "vitesse": "flash"}, 1000.0)
     verifier(e["version"] == v and ev[0]["msg"]["type"] == "enq_erreur", "seul l'hôte règle l'enquête")
     m.action(e, "Lea", {"type": "enq_config", "vitesse": "flash"}, 1000.0)
-    verifier(e["vitesse"] == "flash" and e["jeux"] == ["kinito", "menteur", "buckshot"], "Flash : jeux rapides seulement")
+    verifier(e["vitesse"] == "flash" and e["jeux"] == ["kinito", "menteur", "buckshot", "pichenette", "justepinte", "quidenous"], "Flash : jeux rapides seulement")
     m.action(e, "Lea", {"type": "enq_config", "jeux": ["kinito", "casino"]}, 1000.0)
     verifier(e["jeux"] == ["kinito"], "  un jeu non autorisé par la vitesse est écarté")
     ev = m.action(e, "Lea", {"type": "enq_config", "duree": 60}, 1000.0)
@@ -178,6 +199,7 @@ def essai_points_et_indices():
     verifier(p("Zoe")["pe"] == 1, "Casino : 1 PE par quart d'heure passé à la table")
     m.evenement_jeu(e, {"jeu": "picolopoly", "type": "victoire", "joueurs": noms, "gagnants": ["Zoe"], "perdants": [], "details": {}}, t)
     verifier(p("Zoe")["pe"] == 3, "Picopoly : bonus de victoire finale")
+    essai_jeux_au_temps()
     e2, t2 = en_cours(5, 2, "flash")
     m.evenement_jeu(e2, {"jeu": "picolopoly", "type": "victoire", "joueurs": noms, "gagnants": ["Zoe"], "perdants": [], "details": {}}, t2)
     verifier(e2["perso"][m.cle_nom("Zoe")]["pe"] == 0, "un jeu non compté par l'hôte ne rapporte rien")

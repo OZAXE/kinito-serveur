@@ -20,7 +20,7 @@ Regles du contrat :
 - elle ne fait jamais planter un jeu : le serveur attrape ses erreurs.
 
 Evenement signale par un jeu (dict) :
-  {"jeu": "kinito", "type": "manche" | "victoire" | "fin_jeu", "table": "ABCD-2",
+  {"jeu": "kinito", "type": "manche" | "victoire" | "meilleur" | "fin_jeu", "table": "ABCD-2",
    "joueurs": [noms presents a cette table], "gagnants": [noms], "perdants": [noms],
    "details": {...propre au jeu}}
 """
@@ -38,7 +38,7 @@ class Contexte:
         self.envoyer_nom = envoyer_nom      # async (nom, message) -> a la connexion soiree de ce joueur
         self.abonnes = abonnes              # () -> [noms ayant une connexion soiree ouverte]
         self.noms_presents = noms_presents  # () -> [noms assis a une table, toutes tables]
-        self.tables = tables                # () -> [{"code", "numero", "jeu", "joueurs"}]
+        self.tables = tables                # () -> [{"code", "numero", "jeu", "fini", "joueurs"}]
         self.sauvegarder = sauvegarder      # () -> marque la couche a sauvegarder
         self.maintenant = maintenant        # () -> horodatage (secondes)
         # Ce que les couches partagent entre elles (Enquete, Bingo...) :

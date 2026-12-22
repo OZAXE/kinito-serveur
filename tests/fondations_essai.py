@@ -303,6 +303,20 @@ async def essai_tables():
     r = [m for m in wl.recus if m.get("type") == "table_resultat"]
     verifier(r and r[-1]["perdants"] == ["Lea"] and r[-1]["gorgees"] == {"Lea": 3}, "manche de Kinito perdue : Lea, 3 gorgees")
 
+    # Meilleur dessin du Gribouillophone : un gagnant, aucun perdant.
+    wz.recus.clear()
+    await serveur.signaler(t2, "telephone", "meilleur", gagnants=["Zoe"])
+    verifier("table_resultat" not in wz.types(), "meilleur dessin : pas d animation de defaite")
+
+    # Une partie finie se voit dans les tables (l Enquete n y compte plus le temps de jeu).
+    etat = {"phase": "jeu"}
+    faux = {"jeu": "tournee", "etat": etat}
+    verifier(not serveur._partie_finie(faux), "partie en cours : pas finie")
+    etat["phase"] = "fin"
+    verifier(serveur._partie_finie(faux) and not serveur._partie_finie({"jeu": None, "etat": None}),
+             "  ecran de fin : finie ; salle d attente : non")
+    verifier(all(t["fini"] is False for t in serveur._tables(code)), "  Kinito et Casino en cours ne sont pas finis")
+
     # Les couches couvrent toute la soiree.
     await envoyer(t2, zoe, {"type": "tst_lancer"})
     couche = serveur.couches.get(code, {}).get("tst")
