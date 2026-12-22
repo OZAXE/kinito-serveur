@@ -2,6 +2,7 @@
 // Prérequis : serveur d'essai (tests/serveur_essai.py) et site sur le port 8765.
 // Usage : node tests/solo_navigateur.js [dossier_captures]
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const CAPTURES = process.argv[2];
@@ -19,6 +20,7 @@ const clic = (page, texte) => attendreQue(() => page.evaluate((t) => { const b =
   const code = (await (await fetch(API + '/creer-salon')).json()).code;
   const nav = await chromium.launch();
   const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: CAPTURES ? 2 : 1, hasTouch: true });
+  await equiper(ctx, { dessiner: !!CAPTURES });
   await ctx.addInitScript(([c]) => {
     localStorage.setItem('shield.nom', JSON.stringify('Lea'));
     localStorage.setItem('shield.soiree', JSON.stringify({ code: c, table: c, serveur: 'local', vu: Date.now() }));

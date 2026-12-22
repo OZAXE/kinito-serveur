@@ -16,6 +16,7 @@
 //      du village et les gorgées ; « Rejouer » relance ;
 //   6. aucune erreur JavaScript.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 const fs = require('fs');
 const path = require('path');
 
@@ -41,18 +42,10 @@ async function attendreQue(test, delai, quoi) {
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const nouvelle = async (nom, leger) => {
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 150); });
+    await equiper(ctx, { dessiner: !!CAPTURES });
     // Six scènes 3D sans carte graphique : les cinq autres en version légère (Alice garde
     // la version complète pour les captures).
     if (leger) await ctx.addInitScript(() => { localStorage.setItem('shield.leger', 'true'); });
-    if (process.env.CDN_LOCAL) {
-      await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
-        const m = r.request().url().match(/three@[^/]+\/(.*)$/);
-        r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'three/package', m[1]), contentType: 'application/javascript' });
-      });
-      await ctx.route(/qrious\.min\.js$/, (r) => r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'qrious/package/dist/qrious.min.js'), contentType: 'application/javascript' }));
-      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-    }
     const p = await ctx.newPage();
     p.setDefaultNavigationTimeout(120000);
     p.setDefaultTimeout(60000);

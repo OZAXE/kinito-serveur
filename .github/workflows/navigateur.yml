@@ -1,0 +1,43 @@
+# Tests navigateur sur le site publié, à part des tests « Hors ligne » (tests.yml).
+# Pour info : un échec met CETTE vérification en rouge, mais la fusion ne l'attend pas (voir CLAUDE.md).
+name: Navigateur (pour info)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: navigateur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  navigateur:
+    name: Navigateur (${{ matrix.test }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [presents_navigateur, mode_test_navigateur, menteur_annonces_navigateur, solo_navigateur,
+               undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
+               justepinte_navigateur, quidenous_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur, navigateur, soiree_navigateur, enquete_navigateur]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Site publié (table-de-jeu, main)
+        uses: actions/checkout@v5
+        with:
+          repository: OZAXE/table-de-jeu
+          ref: main
+          path: site
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: bash tests/ci_navigateur.sh site ${{ matrix.test }}

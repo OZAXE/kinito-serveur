@@ -82,4 +82,5 @@ python tests/picolopoly_essai.py 300
 python tests/non_fuite_essai.py 300   # rien ne trahit le tueur de l'Enquête
 ```
 Les tests navigateur (`node tests/*_navigateur.js`, avec `tests/serveur_essai.py`) et les bancs
-(`banc_reconnexions.py`, `fuzz_serveur.py`, `securite_essai.py`) sont décrits dans le README.
+(`banc_reconnexions.py`, `fuzz_serveur.py`, `securite_essai.py`) sont décrits dans le README. Un nouveau test navigateur
+appelle `equiper(ctx)` (`tests/outils_navigateur.js`), sinon la 3D sans carte graphique le fait échouer au chrono.

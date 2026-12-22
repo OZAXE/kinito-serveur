@@ -5,8 +5,10 @@
 // Pour chaque jeu : Admin01 ouvre la page, ajoute deux bots par le panneau
 // de l'onglet 🧪, ils s'assoient à la table (côté serveur), Admin01 lance la
 // partie, et les bots jouent tout seuls (jeux qui ont un cerveau de bot).
+// La scène 3D est ensuite dessinée pour de vrai (les autres tests s'en passent, voir outils_navigateur.js).
 // On vérifie aussi qu'un prénom ordinaire n'a pas l'onglet.
 const { chromium } = require('playwright');
+const { equiper, dessinerPourDeVrai } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const PAGES = {
@@ -40,14 +42,7 @@ const cliquerTexte = (cadre, re) => cadre.evaluate((src) => {
 
 async function contexte(nav, nom, code) {
   const ctx = await nav.newContext({ viewport: { width: 900, height: 800 } });
-  // Sans accès aux CDN : CDN_LOCAL=<dossier> (paquets npm three et qrious décompressés).
-  if (process.env.CDN_LOCAL) {
-    const path = require('path');
-    await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => r.fulfill({
-      path: path.join(process.env.CDN_LOCAL, 'three/package', r.request().url().match(/three@[^/]+\/(.*)$/)[1]), contentType: 'application/javascript' }));
-    await ctx.route(/qrious\.min\.js$/, (r) => r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'qrious/package/dist/qrious.min.js'), contentType: 'application/javascript' }));
-    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  }
+  await equiper(ctx);
   await ctx.addInitScript(([n, c]) => {
     if (!sessionStorage.getItem('init')) {
       sessionStorage.setItem('init', '1');
@@ -66,6 +61,8 @@ async function tester(nav, jeu) {
   p.setDefaultTimeout(60000);
   const erreurs = [];
   p.on('pageerror', e => erreurs.push('Admin01 : ' + e.message));
+  // three signale un matériau cassé dans la console, sans lever d'erreur.
+  p.on('console', m => { if (m.type() === 'error' && /THREE\./.test(m.text())) erreurs.push('3D : ' + m.text().slice(0, 300)); });
   ctx.on('page', q => q.on('pageerror', e => erreurs.push(e.message)));
   await p.goto(SITE + PAGES[jeu] + '?salon=' + code, { timeout: 120000 });
   const onglet = await attendreQue(() => p.evaluate(() => !!document.getElementById('onglet-test')), 30000);
@@ -98,6 +95,10 @@ async function tester(nav, jeu) {
       return false;
     }, 60000);
     verifier(!!joue, '  les bots jouent tout seuls');
+  }
+  if (jeu !== 'telephone') {
+    const couleurs = await dessinerPourDeVrai(p);
+    verifier(couleurs > 20, '  la scène 3D se dessine vraiment (' + couleurs + ' couleurs)');
   }
   if (jeu === JEUX[0] && JEUX.length > 1) {
     // La table change de jeu : les bots restent assis.
