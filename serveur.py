@@ -98,6 +98,7 @@ from jeux.buckshot import (
 from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
 )
+from jeux.inactif import suivre_inactif
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
@@ -687,6 +688,7 @@ def relancer_minuteur(code_salon, salon):
     n en fait pas partie (spectateur, nouveau venu), rien ne le relancait : il
     regardait une partie figee. A appeler a chaque arrivee.
     """
+    suivre_inactif(code_salon)
     jeu = JEUX.get(salon.get("jeu"))
     if salon.get("etat") is None or jeu is None or jeu.programmer is None:
         return
@@ -1034,6 +1036,7 @@ async def depart(code_salon, joueur, ws):
         jeu = JEUX.get(salon.get("jeu"))
         if jeu is not None and jeu.joueur_parti is not None:
             await jeu.joueur_parti(code_salon, index_parti)
+        suivre_inactif(code_salon)
 
     # Plus personne de connecte : le salon sera libere s il le reste.
     if personne_a_table(salon):
@@ -1174,6 +1177,7 @@ async def traiter_message(code_salon, joueur, message):
         if jeu.possede(type_msg):
             if salon.get("etat") is not None and salon.get("jeu") == nom:
                 await jeu.traiter(code_salon, joueur, message)
+                suivre_inactif(code_salon, joueur)
             return
 
 
@@ -1425,17 +1429,19 @@ JEUX = {
         lambda t: t in ACTIONS_KINITO,
         demarrer_kinito, _kinito_traiter, _kinito_instantane,
         joueur_parti=kinito_joueur_parti, joueur_revenu=_kinito_revenu, arrivee=_kinito_arrivee,
+        minuteurs=("inactif",),
         min_joueurs=2, max_joueurs=99),
     "beerbattle": Jeu(
         "beerbattle", "BeerBattle", "beerbattle-3d-jeu.html", "bb_demarrer", _prefixe("bb_"),
         lambda code, m: bb_demarrer(code, salons, diffuser), _bb_traiter, _beerbattle_instantane,
         joueur_parti=bb_joueur_parti, joueur_revenu=_bb_revenu, arrivee=_bb_arrivee,
-        peut_relancer=lambda etat: etat.get("phase") == "fini", minuteurs=("bb_seul",),
+        peut_relancer=lambda etat: etat.get("phase") == "fini", minuteurs=("bb_seul", "inactif"),
         min_joueurs=3, max_joueurs=BB_JOUEURS_MAX),
     "buckshot": Jeu(
         "buckshot", "Buckshot", "buckshot-3d-jeu.html", "bt_demarrer", _prefixe("bt_"),
         lambda code, m: bt_demarrer(code, salons, diffuser), _bt_traiter, _buckshot_instantane,
         joueur_parti=bt_joueur_parti, joueur_revenu=_bt_revenu, arrivee=_buckshot_arrivee,
+        minuteurs=("inactif",),
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
     "picolopoly": Jeu(
         "picolopoly", "Picopoly", "picolopoly-3d-jeu.html", "pp_demarrer", _prefixe("pp_"),
@@ -1598,6 +1604,7 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
     await jeu.demarrer(code_salon, message)
     if salon.get("etat") is not None and salon.get("etat") is not avant and salon.get("jeu") == nom:
         salon["debut_jeu"] = time.time()
+        suivre_inactif(code_salon)
         # Les pages des AUTRES jeux ne comprennent pas le message de debut de
         # ce jeu : celui-ci leur dit lequel tourne et ou le rejoindre.
         await diffuser(code_salon, {"type": "salon_jeu", "jeu": nom, "titre": jeu.titre, "page": jeu.page})

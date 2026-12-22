@@ -566,14 +566,16 @@ def bb_case_valide(ligne, colonne, taille=BB_TAILLE):
             and 0 <= ligne < taille and 0 <= colonne < taille)
 
 
-def bb_avancer_placement(salon):
+def bb_avancer_placement(salon, inactif=None):
     """
     Au placement, un absent ne choisira jamais sa case : on le place d office
-    sur une case libre au hasard, pour que la partie puisse commencer.
+    sur une case libre au hasard, pour que la partie puisse commencer. Pareil
+    pour le joueur inactif (present, mais qui n a rien fait).
     """
     etat = salon["etat"]
     absents = bb_absents(salon)
-    while etat["joueur_en_placement"] < etat["nb_joueurs"] and etat["joueur_en_placement"] in absents:
+    while (etat["joueur_en_placement"] < etat["nb_joueurs"]
+           and (etat["joueur_en_placement"] in absents or etat["joueur_en_placement"] == inactif)):
         i = etat["joueur_en_placement"]
         t = bb_taille(etat)
         libres = [(l, c) for l in range(t) for c in range(t)
@@ -635,6 +637,34 @@ def bb_debloquer(salon):
         etat["action_faite"] = False
         return "son tour passe."
     return None
+
+
+def bb_attendu(salon):
+    """Index du seul joueur qui peut faire avancer la partie, ou None (voir jeux/inactif.py)."""
+    etat = salon["etat"]
+    if etat["phase"] == "placement":
+        index = etat["joueur_en_placement"]
+    elif etat["phase"] == "jeu":
+        index = etat["joueur_courant"]
+    else:
+        return None
+    return None if index in bb_absents(salon) or etat["elimine"][index] else index
+
+
+async def bb_passer_inactif(code_salon, index):
+    """Le joueur attendu n a rien fait : il est place au hasard, ou son tour passe."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    nom = salon["joueurs"][index]["nom"]
+    if etat["phase"] == "placement":
+        bb_avancer_placement(salon, inactif=index)
+        etat["message"] = nom + " n'a pas joué : pion placé au hasard."
+    else:
+        bb_joueur_suivant(etat, bb_absents(salon))
+        etat["action_faite"] = False
+        etat["message"] = nom + " n'a pas joué : son tour passe."
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
 
 
 def bb_revenu(code_salon, salon):

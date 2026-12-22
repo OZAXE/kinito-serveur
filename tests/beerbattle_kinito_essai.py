@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
-from jeux import beerbattle
+from jeux import beerbattle, inactif
 
 echecs = []
 
@@ -260,12 +260,81 @@ async def essai_tous_partis():
              "BeerBattle : seul un elimine reste a table, la partie s arrete sans vainqueur")
 
 
+async def essai_inactif():
+    print("Un joueur present ne fait rien : son tour passe")
+    delais = inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF
+    inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF = 0.4, 0.2
+    noms = ["Lea", "Tom", "Zoe"]
+
+    async def lancer(code, demarrage):
+        salon, ws, j = await asseoir(code, noms)
+        await serveur.traiter_message(code, j["Lea"], {"type": demarrage})
+        return salon, ws, j, salon["etat"]
+
+    try:
+        salon, ws, j, e = await lancer("INKI", "demarrer")
+        await asyncio.sleep(0.3)
+        verifier(bool(ws["Lea"].de_type("tour_bientot_passe")) and not ws["Tom"].de_type("tour_bientot_passe"),
+                 "Kinito : Lea est prevenue, elle seule")
+        await asyncio.sleep(0.2)
+        verifier(e["joueur_courant"] == 1 and e["phase"] == "lancer", "  puis la main passe a Tom")
+        verifier(ws["Zoe"].de_type("tour_passe")[-1]["nom"] == "Lea", "  tout le monde sait pourquoi")
+        e.update(phase="reaction", joueur_courant=0, score_reel=41, score_annonce=42)
+        inactif.suivre_inactif("INKI")
+        await asyncio.sleep(0.5)
+        verifier(e["phase"] == "lancer" and e["joueur_courant"] == 2, "  Tom ne reagit pas : la manche repart de Zoe")
+        e["phase"] = "resultat"
+        inactif.suivre_inactif("INKI")
+        verifier(salon["inactif"] is None, "  au resultat, la table n attend personne en particulier")
+        serveur.arreter_minuteurs(salon)
+
+        salon, ws, j, e = await lancer("INBT", "bt_demarrer")
+        premier = e["chargeur"]
+        await asyncio.sleep(0.5)
+        verifier(e["phase"] == "composition" and e["chargeur"] == (premier + 1) % 3, "Buckshot : un autre charge")
+        await asyncio.sleep(0.4)
+        verifier(e["chargeur"] == (premier + 2) % 3, "  deux inactifs : le troisieme a son tour")
+        ch = e["chargeur"]
+        await serveur.traiter_message("INBT", j[noms[ch]], {"type": "bt_composer", "total": 6, "reel": 3})
+        await asyncio.sleep(0.25)
+        # Un geste d un autre ne donne pas de temps en plus au joueur attendu.
+        await serveur.traiter_message("INBT", j[noms[premier]], {"type": "bt_jouer_objet", "cible": premier})
+        await asyncio.sleep(0.25)
+        verifier(e["courant"] != ch, "  il ne tire pas : la main passe")
+        serveur.arreter_minuteurs(salon)
+
+        salon, ws, j, e = await lancer("INBB", "bb_demarrer")
+        await asyncio.sleep(0.5)
+        verifier(e["positions"][0] is not None and e["joueur_en_placement"] == 1,
+                 "BeerBattle : pion place au hasard, au suivant")
+        bb_preparer(salon)
+        inactif.suivre_inactif("INBB")
+        await asyncio.sleep(0.25)
+        await serveur.traiter_message("INBB", j["Lea"], {"type": "bb_ne_rien_faire"})
+        await asyncio.sleep(0.25)
+        verifier(e["joueur_courant"] == 0 and e["action_faite"], "  Lea agit : elle retrouve tout son temps")
+        await asyncio.sleep(0.25)
+        verifier(e["joueur_courant"] == 1 and not e["action_faite"], "  elle ne finit pas : son tour passe")
+        for nom in noms:
+            await partir("INBB", salon, j[nom])
+        await asyncio.sleep(0.5)
+        fige = json.dumps(e)
+        await asyncio.sleep(0.5)
+        verifier(json.dumps(e) == fige, "  plus personne a table : rien ne se joue")
+        await revenir("INBB", salon, "Tom")
+        verifier(salon["inactif"] is not None and not salon["inactif"].done(), "  un retour : le delai repart")
+        serveur.arreter_minuteurs(salon)
+    finally:
+        inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF = delais
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
     await essai_cartes()
     await essai_seul()
     await essai_tous_partis()
+    await essai_inactif()
 
 
 if __name__ == "__main__":

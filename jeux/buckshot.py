@@ -391,3 +391,28 @@ def bt_revenu(salon):
     message = bt_debloquer(salon)
     if message is not None:
         salon["etat"]["message"] = "La partie reprend : " + message
+
+
+def bt_attendu(salon):
+    """Index du seul joueur qui peut faire avancer la partie, ou None (voir jeux/inactif.py)."""
+    etat = salon["etat"]
+    index = etat["chargeur"] if etat["phase"] == "composition" else etat["courant"]
+    return None if index in bt_absents(salon) else index
+
+
+async def bt_passer_inactif(code_salon, index):
+    """Le joueur attendu n a rien fait : un autre charge a sa place, ou la main passe."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    absents = bt_absents(salon)
+    nom = salon["joueurs"][index]["nom"]
+    if etat["phase"] == "composition":
+        # Le present suivant, et non le verre le plus vide : entre deux joueurs
+        # inactifs, le chargement ne reviendrait jamais au troisieme.
+        n = etat["nb_joueurs"]
+        etat["chargeur"] = next(((index + k) % n for k in range(1, n) if (index + k) % n not in absents), index)
+        etat["message"] = nom + " n'a pas joué : " + salon["joueurs"][etat["chargeur"]]["nom"] + " charge à sa place."
+    else:
+        bt_prochain(etat, absents)
+        etat["message"] = nom + " n'a pas joué : la main passe."
+    await diffuser(code_salon, bt_etat_public(salon))

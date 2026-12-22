@@ -48,6 +48,18 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 
+### Joueur inactif (Kinito, Buckshot, BeerBattle)
+
+Ces trois jeux n'ont pas de chrono. Un joueur présent que la table attend et qui ne fait rien pendant 90 s
+(`DELAI_INACTIF`, `jeux/inactif.py`) perd son tour : au Kinito la manche repart du suivant, au Buckshot un autre
+charge ou tire, au BeerBattle son pion est placé au hasard ou son tour passe. Le délai repart à chacun de ses gestes,
+pas à ceux des autres.
+
+| Message (serveur) | Contenu |
+|---|---|
+| `tour_bientot_passe` | `secondes` : au joueur attendu seul, 20 s avant |
+| `tour_passe` | `nom`, `index` : à tous, juste avant l'état |
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)

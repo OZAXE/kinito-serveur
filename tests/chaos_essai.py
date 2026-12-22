@@ -394,7 +394,7 @@ class Monde:
                 sig = x
                 t_sig = H.t
             presents = sum(1 for j in serveur.salons[s.code]["joueurs"] if not j["parti"])
-            if g.minuteurs and s.jeu != "beerbattle" and e and presents and not s.fini():
+            if g.minuteurs and s.jeu not in ("kinito", "buckshot", "beerbattle") and e and presents and not s.fini():
                 if not s.minuteur():
                     s.sansm = getattr(s, "sansm", 0) + 1
                     ok = (s.jeu == "casino" and e["phase"] == "hall") or s.a.ok_sans(e)
