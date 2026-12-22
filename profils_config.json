@@ -1,0 +1,27 @@
+{
+  "_bareme": "Points d une partie finie selon sa duree reelle (en secondes) : participer (tous les presents) ou gagner (a la place, pas en plus).",
+  "bareme": [
+    {"jusqu_a": 600,  "participer": 1, "gagner": 3},
+    {"jusqu_a": 1500, "participer": 2, "gagner": 6},
+    {"jusqu_a": 3000, "participer": 4, "gagner": 10},
+    {"jusqu_a": null, "participer": 6, "gagner": 16}
+  ],
+  "_majorite": "Quand plus de la moitie de la table gagne, « gagner » est divise par ce nombre (arrondi au-dessus, toujours plus que participer).",
+  "majorite": 2,
+  "duree_min": 60,
+  "_sans_fin": "Jeux sans fin de partie : comptes faits toutes les `bloc` secondes, ou quand la table s arrete. Gagne le plus petit total par manche (Kinito : manches perdues, Buckshot : gorgees) ou le plus gros gain (Casino : jetons).",
+  "sans_fin": {"kinito": "defaites", "buckshot": "gorgees", "casino": "jetons"},
+  "bloc": 900,
+  "_saisons": "Premier jour (mois, jour) de chaque saison, a minuit heure de Paris. L hiver porte ses deux annees.",
+  "saisons": [["hiver", 12, 21], ["printemps", 3, 21], ["ete", 6, 21], ["automne", 9, 21]],
+  "_session": "Secondes sans nouvelles avant qu un autre telephone puisse ouvrir le compte (le telephone d origine le reprend toujours).",
+  "session": 180,
+  "_origine": "Le telephone d origine perd ce droit s il n a plus ouvert le compte depuis ce delai (telephone perdu, memoire effacee par Safari).",
+  "origine": 604800,
+  "en_ligne": 75,
+  "_soiree": "Une soiree sans partie comptee depuis ce delai est finie : le meme code recommence un classement a zero.",
+  "soiree": 43200,
+  "soirees_gardees": 100,
+  "comptes_max": 5000,
+  "amis_max": 100
+}

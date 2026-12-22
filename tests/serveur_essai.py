@@ -62,6 +62,23 @@ async def jouer_comme_bot(code: str, nom: str):
     return {"joue": action and action.get("type")}
 
 
+@serveur.app.get("/test/partie/{code}")
+async def partie_finie(code: str, noms: str, gagnant: str, duree: float):
+    """Compte une partie finie sans la jouer (tests/profils_navigateur.js)."""
+    import time
+    liste = noms.split(",")
+    salon = {"joueurs": [{"nom": n, "index": i} for i, n in enumerate(liste)],
+             "etat": {"nb_joueurs": len(liste)}, "debut_jeu": time.time() - duree}
+    return serveur.profils.resultat(code, salon, "tournee", "victoire", [gagnant], [], {})
+
+
+@serveur.app.get("/test/saison/{cle}")
+async def saison_passee(cle: str):
+    """Donne a ce profil des points d une saison passee (tests/profils_navigateur.js)."""
+    serveur.profils.comptes[cle]["saisons"]["2025-ete"] = {"points": 42, "parties": 9, "victoires": 5, "jeux": {}}
+    return {"ok": True}
+
+
 @serveur.app.get("/test/etat/{code}")
 async def etat(code: str):
     salon = serveur.salons.get(code)

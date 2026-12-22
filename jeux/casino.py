@@ -10,7 +10,7 @@ from casino import (
     cs_main_poker, cs_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, verrou,
+    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
 
 
@@ -66,6 +66,11 @@ async def cs_publier(code_salon, evenements):
             if main is not None:
                 await envoyer(joueur, main)
     cs_programmer(code_salon)
+    bilan = etat["bilan"]
+    if bilan is not None and bilan["num"] != etat.get("bilan_signale"):
+        etat["bilan_signale"] = bilan["num"]
+        await signaler(code_salon, "casino", "coup", details={
+            "jetons": {etat["noms"][x["joueur"]]: x["delta"] for x in bilan["lignes"]}})
 
 
 def cs_programmer(code_salon):
