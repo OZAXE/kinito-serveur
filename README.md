@@ -582,7 +582,7 @@ python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
 node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôles, onglet par-dessus un jeu
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
-node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots dans chaque jeu
+node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
@@ -593,7 +593,7 @@ node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète �
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
 node tests/tournee_navigateur.js [captures]    # La Tournée : 5 tours à 3 navigateurs, dés, plateau, mini-jeux au doigt, classement, Rejouer
-# Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés> (tests justepinte, quidenous et mode test)
+# Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés>, pour tous les tests navigateur
 python tests/banc_reconnexions.py --jeu tous --duree 20   # les sept jeux, coupures et retours au hasard
 python tests/fuzz_serveur.py --duree 8      # messages de travers a chaque jeu : aucune exception serveur
 python tests/securite_essai.py              # attaques : taille, debit, codes, places, origines, limites par IP
@@ -606,11 +606,16 @@ bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai 
 
 ### Vérifications automatiques (GitHub Actions)
 
-`.github/workflows/tests.yml` tourne sur chaque pull request et à chaque arrivée sur `main` :
-- **Hors ligne** : les tests `*_essai.py` ci-dessus (sauf `simulation.py`), un par machine, en parallèle.
+Deux vérifications tournent sur chaque pull request et à chaque arrivée sur `main` :
+- **Hors ligne** (`tests.yml`) : les tests `*_essai.py` ci-dessus (sauf `simulation.py`), un par machine, en parallèle.
   Bloquant : une PR ne se fusionne que si tous sont verts.
-- **Navigateur** : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié (`table-de-jeu`, `main`). Pour info pour
-  l instant (`continue-on-error`) : un échec s affiche sans bloquer la fusion.
+- **Navigateur (pour info)** (`navigateur.yml`) : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié
+  (`table-de-jeu`, `main`). Un échec met cette vérification en rouge et affiche sa cause, sans bloquer la fusion.
+
+Les tests navigateur passent tous par `tests/outils_navigateur.js` : sans carte graphique, dessiner la 3D de plusieurs
+joueurs prenait tout le processeur et les tests échouaient au chrono. La 3D n est donc pas dessinée, sauf pour les captures,
+la maison de l Enquête et le mode test, qui vérifie dans chaque jeu que la scène se dessine. Un nouveau test navigateur doit
+appeler `equiper(ctx)` et être ajouté à `ci_navigateur.sh` et aux deux `.github/workflows` (serveur et site).
 
 Le site (`table-de-jeu`) a la même vérification navigateur, jouée sur ses PR contre ce dépôt (`main`) :
 `tests/ci_navigateur.sh` doit donc rester ici, avec la liste des tests navigateur à jour.

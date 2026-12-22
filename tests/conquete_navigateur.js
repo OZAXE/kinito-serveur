@@ -4,6 +4,7 @@
 // le site servi sur http://localhost:8765 (python -m http.server 8765 dans table-de-jeu).
 // Usage : node tests/conquete_navigateur.js [captures]
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 
 const SITE = process.env.SITE || 'http://localhost:8765';
 const CAPTURES = process.argv.includes('captures');
@@ -24,6 +25,7 @@ async function main() {
     // Taille d'un téléphone, mais 1 pixel par point et version légère : trois
     // scènes 3D sans carte graphique, sinon la machine de test s'essouffle.
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await equiper(ctx, { dessiner: !!CAPTURES });
     await ctx.addInitScript(n => {
       localStorage.setItem('shield.nom', JSON.stringify(n));
       localStorage.setItem('shield.leger', 'true');

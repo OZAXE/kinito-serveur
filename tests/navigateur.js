@@ -17,6 +17,7 @@
 //      ecran affiche « Tu joues sur un autre écran » et ne se bat pas pour elle
 //   5. aucune erreur JavaScript
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
@@ -47,6 +48,7 @@ async function tester(navigateur, jeu) {
   const erreurs = [];
   const nouvelle = async () => {
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
+    await equiper(ctx);
     await ctx.addInitScript(SCRIPT_MUET);
     const p = await ctx.newPage();
     // Sans carte graphique, chaque scène 3D ouverte ralentit les suivantes.

@@ -13,6 +13,7 @@
 //     « Le groupe joue à Casino » et le rejoint.
 //  5. Aucune erreur JavaScript.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
@@ -58,16 +59,7 @@ async function ouvrirJeu(page, jeu) {
   const dialogues = [];
   async function joueur(nom) {
     const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
-    // Sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm décompressés>.
-    if (process.env.CDN_LOCAL) {
-      const path = require('path');
-      await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
-        const m = r.request().url().match(/three@[^/]+\/(.*)$/);
-        r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'three/package', m[1]), contentType: 'application/javascript' });
-      });
-      await ctx.route(/qrious\.min\.js$/, (r) => r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'qrious/package/dist/qrious.min.js'), contentType: 'application/javascript' }));
-      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-    }
+    await equiper(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', e => erreurs.push(nom + ' : ' + e.message));
     page.on('dialog', d => { dialogues.push(nom + ' : ' + d.message()); d.accept(); });
@@ -194,6 +186,7 @@ async function ouvrirJeu(page, jeu) {
   const qr = await attendreQue(() => lea.evaluate(() => { const c = document.querySelector('.qr-soiree canvas'); return c && c.width > 100; }), 10000);
   verifier(!!qr, "l'accueil affiche le QR code de la soirée");
   const ctxNouveau = await nav.newContext({ viewport: { width: 390, height: 844 } });
+  await equiper(ctxNouveau);
   const nouveau = await ctxNouveau.newPage();
   nouveau.on('pageerror', e => erreurs.push('Nouveau : ' + e.message));
   await nouveau.goto(SITE + 'index.html?soiree=' + code);

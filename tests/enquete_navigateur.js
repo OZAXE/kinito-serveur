@@ -9,6 +9,7 @@
 //  5. Accusation ratée (verdict, délai), puis accusation juste : fin, plan du crime, récap.
 //  6. L'onglet 🔍 d'un jeu ouvre l'enquête par-dessus, sans couper la partie.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const CAPTURES = process.argv[2];
@@ -72,6 +73,7 @@ async function sansDefilement(page) {
   const pages = {};
   for (const nom of noms) {
     const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: CAPTURES ? 2 : 1 });
+    await equiper(ctx, { dessiner: nom === 'Max' || !!CAPTURES });   // la maison de Max est comparée en image
     await ctx.addInitScript(([n, c]) => {
       localStorage.setItem('shield.nom', JSON.stringify(n));
       localStorage.setItem('shield.regles_vues', '1');   // règles déjà vues (testées dans solo_navigateur.js)

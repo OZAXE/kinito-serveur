@@ -14,6 +14,7 @@
 //   4. l'élection du Capitaine au premier jour, puis le débat à voix double ;
 //   5. aucune erreur JavaScript.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 const fs = require('fs');
 const path = require('path');
 
@@ -81,17 +82,9 @@ function robot(code, nom, alice) {
   const erreurs = [];
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-  await ctx.addInitScript(() => { window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 120); });
+  await equiper(ctx, { dessiner: !!CAPTURES });
   // Vingt sièges en 3D sans carte graphique : version légère, sinon la page prend des minutes de retard.
   await ctx.addInitScript(() => { localStorage.setItem('shield.leger', 'true'); });
-  if (process.env.CDN_LOCAL) {
-    await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
-      const m = r.request().url().match(/three@[^/]+\/(.*)$/);
-      r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'three/package', m[1]), contentType: 'application/javascript' });
-    });
-    await ctx.route(/qrious\.min\.js$/, (r) => r.fulfill({ path: path.join(process.env.CDN_LOCAL, 'qrious/package/dist/qrious.min.js'), contentType: 'application/javascript' }));
-    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  }
   const A = await ctx.newPage();
   A.setDefaultNavigationTimeout(120000);
   A.on('pageerror', e => erreurs.push(e.message));
