@@ -424,7 +424,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     **Infect Père des Loups** (`infect` : une fois par partie, `infecter: true` dans son `lg_nuit` ; la victime
     rejoint la meute au lieu de mourir, garde sa carte et le sait par `lg_converti`), **Loup Blanc**
     (`loup_blanc` : chasse avec la meute mais gagne seul ; les nuits paires, ou chaque nuit quand il ne reste que
-    des loups, `solo` = un loup à dévorer).
+    des loups, `solo` = un loup à dévorer ; dans ce dernier cas `solo` suffit, sans `cible`, et les autres loups
+    n'ont rien à faire).
   - Village : **Simple Villageois** (`villageois`), **Voyante** (voit la carte d'un joueur par nuit, `lg_vision`),
     **Salvateur** (protège un joueur des loups, lui compris, jamais le même deux nuits de suite), **Sorcière**
     (potion de vie pour la victime des loups, potion de mort, une fois chacune), **Chasseur** (à sa mort, il abat
@@ -617,8 +618,9 @@ bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai 
 Deux vérifications tournent sur chaque pull request et à chaque arrivée sur `main` :
 - **Hors ligne** (`tests.yml`) : les tests `*_essai.py` ci-dessus (sauf `simulation.py`), un par machine, en parallèle.
   Bloquant : une PR ne se fusionne que si tous sont verts.
-- **Navigateur (pour info)** (`navigateur.yml`) : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié
-  (`table-de-jeu`, `main`). Un échec met cette vérification en rouge et affiche sa cause, sans bloquer la fusion.
+- **Navigateur** (`navigateur.yml`) : `tests/ci_navigateur.sh <test>`, un test par machine, sur le site publié
+  (`table-de-jeu`, `main`). Un échec met cette vérification en rouge et affiche sa cause.
+  Bloquant aussi : une PR ne se fusionne que si tous sont verts.
 
 Les tests navigateur passent tous par `tests/outils_navigateur.js` : sans carte graphique, dessiner la 3D de plusieurs
 joueurs prenait tout le processeur et les tests échouaient au chrono. La 3D n est donc pas dessinée, sauf pour les captures,

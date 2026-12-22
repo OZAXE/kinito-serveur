@@ -5,8 +5,11 @@ Après chaque modification demandée, sans redemander l'accord :
 1. commiter et pousser sur la branche de travail ;
 2. ouvrir une pull request vers `main` ;
 3. la fusionner dans `main` (fusion classique) dès que les vérifications passent : les tests
-   « Hors ligne » de GitHub Actions doivent être verts ; les tests « Navigateur » sont pour info
-   (un échec ne bloque pas, mais le signaler).
+   « Hors ligne » ET « Navigateur » de GitHub Actions doivent tous être verts. Un échec se corrige
+   (chercher un vrai bug d'abord), il ne se contourne pas.
+
+Les tests navigateur sont joués ici contre le site publié (`table-de-jeu`, `main`). Si une page change un
+texte ou un élément vérifié par un test, adapter le test d'abord pour qu'il accepte l'ancien ET le nouveau.
 
 Ce dépôt se fusionne AVANT le site (`table-de-jeu`), dont les pages appellent ce serveur
 publié sur Render (`render.yaml`, déploiement depuis `main`). Entre les deux fusions, le site

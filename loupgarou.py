@@ -664,6 +664,7 @@ def _nouvelle_nuit(etat, ev, maintenant, alea):
     etat["corbeau_jour"] = None
     etat["message"] = f"Nuit {etat['nuit']} : le village s'endort, chacun touche un joueur."
     ev.append(_tous({"type": "lg_nuit", "nuit": etat["nuit"]}))
+    _accord_meute(etat)
     _armer(etat, maintenant, alea)
 
 
@@ -1032,7 +1033,17 @@ def _meute_d_accord(etat):
     return bool(loups) and len(choix) == 1 and None not in choix
 
 
+def _plus_de_proie(etat):
+    """Il ne reste que des loups (dont le Loup Blanc, sinon la meute aurait deja gagne)."""
+    return all(_est_loup(etat, j) for j in _vivants(etat))
+
+
 def _accord_meute(etat):
+    if _plus_de_proie(etat):
+        # La meute n a personne a choisir : on n attend que le loup que devore le Loup Blanc.
+        for j in _loups_vivants(etat):
+            etat["agi"][j] = etat["roles"][j] != "loup_blanc" or etat["solo"] is not None
+        return
     d_accord = _meute_d_accord(etat)
     for j in _loups_vivants(etat):
         etat["agi"][j] = d_accord
@@ -1046,6 +1057,17 @@ def _nuit(etat, ev, i, message, maintenant, alea):
     n = etat["nb_joueurs"]
     cible = _indice(message.get("cible"), n)
     genre = _type_nuit(etat, i)
+    if genre == "meute" and _plus_de_proie(etat):
+        solo = _indice(message.get("solo"), n)
+        if etat["roles"][i] != "loup_blanc" or not _solo_possible(etat):
+            return _erreur(i, "Il n'y a plus personne à dévorer cette nuit.")
+        if solo is None or solo == i or not etat["vivants"][solo]:
+            return _erreur(i, "Choisis le loup que tu dévores.")
+        etat["solo"] = solo
+        _accord_meute(etat)
+        if not _attendus(etat):
+            _fin_nuit(etat, ev, maintenant, alea)
+        return ev
     if genre == "pyromane" and message.get("allumer") is True:
         if not [a for a in etat["arroses"] if etat["vivants"][a]]:
             return _erreur(i, "Personne n'est encore arrosé.")

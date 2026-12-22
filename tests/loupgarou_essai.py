@@ -535,6 +535,36 @@ def scenario_infect_enfant_loup_blanc():
     assert L._camp(etat, 1) == "loup_blanc"
 
 
+def scenario_plus_que_des_loups():
+    # Le Loup Blanc et deux loups : personne a choisir pour la meute, seul le Loup Blanc joue.
+    etat = partie(["loup_blanc", "loup", "loup", "villageois", "villageois", "villageois"])
+    tous_prets(etat)
+    for j in (3, 4):
+        etat["vivants"][j] = False
+    faire_nuit(etat, {0: 5, 1: 5, 2: 5})
+    suite(etat)
+    voter(etat, {})
+    suite(etat)
+    assert etat["phase"] == "nuit" and L._vivants(etat) == [0, 1, 2], (etat["phase"], L._vivants(etat))
+    assert L._attendus(etat) == [0], "on n attend que le Loup Blanc"
+    assert L.lg_action(etat, 1, {"type": "lg_nuit", "solo": 2}, 0)[0]["msg"]["type"] == "erreur"
+    assert L.lg_action(etat, 0, {"type": "lg_nuit", "solo": 0}, 0)[0]["msg"]["type"] == "erreur"
+    L.lg_action(etat, 0, {"type": "lg_nuit", "solo": 1}, 0)
+    assert etat["phase"] != "nuit" and not etat["vivants"][1] and etat["vivants"][2]
+
+
+def scenario_bots_morts():
+    # Un bot Chasseur, ou Capitaine, joue encore une fois mort.
+    import bots
+    etat = partie(["loup", "braconnier", "villageois", "villageois", "villageois"])
+    etat["vivants"][1] = False
+    etat["tireur"] = 1
+    for phase in ("tir", "succession"):
+        etat["phase"] = phase
+        assert bots.cerveau_loupgarou(etat, 1, {})["type"] == "lg_tir"
+        assert bots.cerveau_loupgarou(etat, 2, {}) is None
+
+
 def scenario_ange_chien_capitaine():
     # Ange elimine au premier vote : il gagne seul.
     etat = partie(["loup", "ange", "villageois", "villageois", "villageois"])
@@ -680,6 +710,8 @@ def main():
     scenario_idiot_bouc_corbeau()
     scenario_renard_montreur_chevalier()
     scenario_infect_enfant_loup_blanc()
+    scenario_plus_que_des_loups()
+    scenario_bots_morts()
     scenario_ange_chien_capitaine()
     scenario_petite_fille_et_famille()
     scenario_vampire()

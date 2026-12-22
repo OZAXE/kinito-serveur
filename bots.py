@@ -333,7 +333,8 @@ def cerveau_loupgarou(etat, i, mem):
         if not etat["suivants"][i]:
             return lent({"type": "lg_suivant"}, 4.0, 9.0)
         return None
-    if not vivant:
+    # Le Chasseur tire et le Capitaine nomme son successeur une fois MORTS.
+    if not vivant and phase not in ("tir", "succession"):
         return None
     suspects = _lg_suspects(etat, i, vue)
     if phase == "nuit":
@@ -342,6 +343,10 @@ def cerveau_loupgarou(etat, i, mem):
             loups = set(vue.get("loups") or [])
             proies = [j for j in vivants if j not in loups]
             if not proies:
+                # Plus que des loups : seul le Loup Blanc joue, il devore l un d eux.
+                autres = [j for j in vivants if j != i]
+                if vue.get("solo_possible") and vue.get("solo") is None and autres:
+                    return lent({"type": "lg_nuit", "solo": random.choice(autres)}, 3.0, 8.0)
                 return None
             # La meute s accorde : on suit le choix deja le plus repandu.
             choix = [c for k, c in (vue.get("meute") or {}).items() if int(k) != i and c in proies]
