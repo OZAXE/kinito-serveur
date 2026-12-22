@@ -26,6 +26,10 @@ Serveur FastAPI + WebSocket des jeux de soirée (`serveur.py`).
   menteur (affiché « Cal 12 »), casino, undercover, telephone (Gribouillophone, préfixe `td_`), conquete (Royaumes, préfixe `sw_`), justepinte (Le Juste Pinte, préfixe `jp_`), quidenous (Qui de nous ?, préfixe `qn_`), tournee (La Tournée, party game, préfixe `tr_`), loupgarou (Loup-Garou, rôles officiels, 4 à 20 joueurs, préfixe `lg_`), pichenette (Pichenette FC, foot de comptoir à pichenettes, tirs simultanés, préfixe `pf_`). Chaque jeu y est déclaré une fois
   (démarrage, actions, reprise, départ, retour, minuteurs, nombre de joueurs) : ajouter un jeu
   = ajouter une entrée.
+- **Partie en ligne de chaque jeu** dans `jeux/<jeu>.py` : actions reçues, minuteurs, messages envoyés
+  (règles comprises pour kinito, beerbattle et buckshot). Ces fichiers n'importent jamais `serveur.py` :
+  salons, envois et `signaler` viennent de `jeux/table.py`. `serveur.py` garde les salons, les
+  connexions, le registre, les couches et les bots.
 - **Moteurs de règles purs** à part, testables hors ligne : `picolopoly.py`, `menteur.py`,
   `casino.py`, `undercover.py` (mots dans `undercover_mots.py`), `telephone.py` (config
   `telephone_config.json`, phrases `telephone_phrases.py`), `conquete.py` (chiffres dans `conquete_config.json`, cartes

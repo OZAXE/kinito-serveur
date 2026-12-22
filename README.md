@@ -7,6 +7,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `serveur.py` : réseau, salons, et **registre des jeux** (`JEUX`). Chaque jeu y est déclaré une fois
   (message de démarrage, actions, reprise après coupure, départ, retour, arrivée en cours de partie,
   minuteurs, nombre de joueurs). Ajouter un jeu = ajouter une entrée.
+- `jeux/<jeu>.py` : la partie en ligne de chaque jeu (actions reçues, minuteurs, messages envoyés).
+  `jeux/table.py` : ce qu'ils partagent (salons en mémoire, envois). Aucun n'importe `serveur.py`.
 - Moteurs de règles purs, testables hors ligne : `picolopoly.py`, `menteur.py`, `casino.py`, `undercover.py`
   (mots dans `undercover_mots.py` : familles « classique » et « trash »), `telephone.py` (Gribouillophone :
   chiffres dans `telephone_config.json`, phrases de départ dans `telephone_phrases.py`), `conquete.py` (Royaumes : chiffres
@@ -599,6 +601,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 # Pour les tests de soirée et d enquête (scènes 3D lourdes sans carte graphique) :
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
+node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
 ```
 

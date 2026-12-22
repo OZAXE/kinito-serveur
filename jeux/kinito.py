@@ -1,0 +1,485 @@
+"""
+Kinito en ligne : actions recues, minuteurs et messages. Les regles sont ici aussi.
+"""
+import math
+import random
+
+from jeux.table import diffuser, envoyer, salons, signaler
+
+
+def construire_etat_public(code_salon):
+    """
+    Construit l etat visible par tous les joueurs :
+    - noms, ordre de jeu, sens de rotation
+    - annonce actuelle et precedente
+    - si c est la premiere annonce
+    NE contient pas le vrai score des des (secret).
+    """
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    return {
+        "type": "etat",
+        "joueurs": [j["nom"] for j in salon["joueurs"]],
+        "joueur_courant": etat["joueur_courant"],
+        "sens": etat["sens"],
+        "annonce_precedente": etat["annonce_precedente"],
+        "premiere_annonce": etat["premiere_annonce"],
+        "phase": etat["phase"],
+        "message": etat.get("message", ""),
+        "partis": etat.get("partis", []),
+        "difficulte": etat.get("difficulte", DIFFICULTE_DEFAUT),
+    }
+# =============================================================
+# LOGIQUE DU KINITO
+# Toutes les regles du jeu sont ici, cote serveur.
+# Le serveur est l arbitre unique : on ne peut pas tricher.
+# =============================================================
+
+TABLEAU_GORGEES = {
+    32: [3, 6],
+    41: [4, 8], 42: [4, 8], 43: [4, 8],
+    52: [5, 10], 53: [5, 10], 54: [5, 10],
+    61: [6, 12], 62: [6, 12], 63: [6, 12], 64: [6, 12], 65: [6, 12],
+    11: [7, 14], 22: [8, 16], 33: [9, 18], 44: [10, 20],
+    55: [11, 22], 66: [12, 24],
+    21: [9, 18],
+}
+
+ECHELLE = [
+    31,
+    32, 41, 42, 43, 52, 53, 54, 61, 62, 63, 64, 65,
+    11, 22, 33, 44, 55, 66,
+    21,
+]
+
+SCORE_CHANGE_SENS = 31
+SCORE_ANNULE = 51
+
+# 31 et 51 se resolvent des le lancer : on ne peut pas les annoncer.
+# 31 reste dans ECHELLE car il sert de plancher au classement.
+SCORES_ANNONCABLES = [s for s in ECHELLE if s != SCORE_CHANGE_SENS]
+
+# Difficulte : multiplicateur applique aux gorgees en fin de manche.
+# Par defaut 1.0, pour que les clients qui n envoient pas de difficulte
+# (la version 2D) gardent exactement le comportement d avant.
+DIFFICULTES = {"facile": 0.5, "normal": 0.75, "difficile": 1.0}
+DIFFICULTE_DEFAUT = "difficile"
+
+
+def appliquer_difficulte(etat, gorgees):
+    """Ajuste le nombre de gorgees selon la difficulte du salon."""
+    if gorgees is None or gorgees <= 0:
+        return gorgees          # None = cul sec, 0 = pas de penalite
+    mult = etat.get("multiplicateur", 1.0)
+    return max(1, math.floor(gorgees * mult + 0.5))
+
+
+def rang(score):
+    """Rang d un score dans l echelle (plus grand = plus fort)."""
+    try:
+        return ECHELLE.index(score)
+    except ValueError:
+        return -1
+
+
+def lancer_des():
+    """Lance deux des a 6 faces et retourne le score Kinito."""
+    d1 = random.randint(1, 6)
+    d2 = random.randint(1, 6)
+    grand = max(d1, d2)
+    petit = min(d1, d2)
+    return grand * 10 + petit
+
+
+def initialiser_etat_kinito(nb_joueurs):
+    """Cree l etat initial d une partie Kinito."""
+    return {
+        "phase": "lancer",          # phases : lancer, reaction, resultat
+        "joueur_courant": 0,
+        "sens": 1,                  # +1 ou -1
+        "score_reel": 0,            # secret, seul le lanceur le voit
+        "score_annonce": 0,         # public
+        "annonce_precedente": 0,
+        "premiere_annonce": True,
+        "message": "",
+        "revelation": False,        # faut-il montrer le vrai score ?
+        "partis": [False] * nb_joueurs,   # places laissees vides en cours de partie
+    }
+
+
+def joueur_suivant(etat, index):
+    """Retourne l index du joueur suivant, en sautant ceux qui sont partis."""
+    nb = etat["nb_joueurs"]
+    partis = etat.get("partis") or [False] * nb
+    suivant = index
+    for _ in range(nb):
+        suivant = (suivant + etat["sens"] + nb) % nb
+        if not partis[suivant]:
+            return suivant
+    # Plus personne : on rend le voisin direct pour ne pas boucler.
+    return (index + etat["sens"] + nb) % nb
+
+
+def penalite(score, menteur):
+    """Retourne le nombre de gorgees pour un score donne."""
+    if score == 21:
+        return None  # cas special : cul sec
+    entree = TABLEAU_GORGEES.get(score)
+    if not entree:
+        return 0
+    return entree[1] if menteur else entree[0]
+
+
+def calculer_gorgees_menteur(score_reel, score_annonce):
+    """Regle du maximum : on prend la penalite la plus salee."""
+    if score_reel == 21 or score_annonce == 21:
+        return None  # cul sec
+    p_reel = TABLEAU_GORGEES.get(score_reel, [0, 0])[1]
+    p_annonce = TABLEAU_GORGEES.get(score_annonce, [0, 0])[1]
+    return max(p_reel, p_annonce)
+
+
+# =============================================================
+# ACTIONS DU KINITO
+# =============================================================
+
+async def demarrer_kinito(code_salon, message):
+    """Demarre une partie Kinito avec les joueurs presents."""
+    salon = salons[code_salon]
+    nb = len(salon["joueurs"])
+
+    if nb < 2:
+        await diffuser(code_salon, {"type": "erreur", "message": "Il faut au moins 2 joueurs."})
+        return
+
+    etat = initialiser_etat_kinito(nb)
+    etat["nb_joueurs"] = nb
+
+    difficulte = (message or {}).get("difficulte", DIFFICULTE_DEFAUT)
+    if difficulte not in DIFFICULTES:
+        difficulte = DIFFICULTE_DEFAUT
+    etat["difficulte"] = difficulte
+    etat["multiplicateur"] = DIFFICULTES[difficulte]
+    salon["etat"] = etat
+    salon["jeu"] = "kinito"
+
+    await diffuser(code_salon, {
+        "type": "partie_demarree",
+        "jeu": "kinito",
+        "joueurs": [j["nom"] for j in salon["joueurs"]],
+    })
+    await diffuser(code_salon, construire_etat_public(code_salon))
+
+
+async def kinito_lancer(code_salon, joueur):
+    """Le joueur courant lance les des."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+
+    # Securite : seul le joueur courant peut lancer, et une seule fois. Un
+    # double appui (ou un message rejoue apres une coupure) relancait les des
+    # en pleine annonce.
+    if etat["phase"] != "lancer" or joueur["index"] != etat["joueur_courant"]:
+        return
+
+    score = lancer_des()
+    etat["score_reel"] = score
+
+    # Cas speciaux : 31 et 51 s appliquent immediatement
+    if score == SCORE_ANNULE:
+        etat["score_annonce"] = score
+        etat["premiere_annonce"] = True
+        etat["annonce_precedente"] = 0
+        etat["joueur_courant"] = joueur_suivant(etat, etat["joueur_courant"])
+        etat["message"] = "51 : tout le monde boit 1 gorgée, on repart de zéro !"
+        etat["phase"] = "lancer"
+        await diffuser(code_salon, {
+            "type": "effet_special",
+            "effet": "51",
+            "message": etat["message"],
+            # "lanceur" : le tour a deja avance, un client ne peut plus deviner
+            # qui vient de lancer. "etat" evite de rediffuser un etat separe,
+            # qui ecraserait aussitot ce message chez les clients existants.
+            "lanceur": joueur["index"],
+            "etat": construire_etat_public(code_salon),
+        })
+        return
+
+    if score == SCORE_CHANGE_SENS:
+        etat["score_annonce"] = score
+        etat["sens"] = -etat["sens"]
+        # Le 31 relance les annonces : il ne se pose pas comme score a battre.
+        # (31 est le plus faible de l ECHELLE et n a pas d entree dans
+        # TABLEAU_GORGEES : le garder comme reference rendait gratuits
+        # l abandon et les accusations qui en decoulent.)
+        etat["annonce_precedente"] = 0
+        etat["premiere_annonce"] = True
+        sens_texte = "horaire" if etat["sens"] == 1 else "anti-horaire"
+        etat["message"] = f"31 : changement de sens ({sens_texte}) !"
+        etat["joueur_courant"] = joueur_suivant(etat, etat["joueur_courant"])
+        etat["phase"] = "lancer"
+        await diffuser(code_salon, {
+            "type": "effet_special",
+            "effet": "31",
+            "message": etat["message"],
+            "sens": etat["sens"],
+            "lanceur": joueur["index"],
+            "etat": construire_etat_public(code_salon),
+        })
+        return
+
+    # Score normal : on envoie le score UNIQUEMENT au joueur qui a lance
+    etat["phase"] = "annonce"
+    await envoyer(joueur, {
+        "type": "ton_score",
+        "score": score,
+        "scores_possibles": SCORES_ANNONCABLES,
+        "premiere_annonce": etat["premiere_annonce"],
+    })
+
+
+async def kinito_annoncer(code_salon, joueur, score_annonce):
+    """Le joueur courant annonce un score (vrai ou bluff)."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+
+    if etat["phase"] != "annonce" or joueur["index"] != etat["joueur_courant"]:
+        return
+
+    if score_annonce not in SCORES_ANNONCABLES:
+        await envoyer(joueur, {
+            "type": "erreur",
+            "message": "Ce score ne peut pas être annoncé.",
+        })
+        return
+
+    etat["score_annonce"] = score_annonce
+    etat["phase"] = "reaction"
+
+    # Le joueur suivant va reagir
+    index_reacteur = joueur_suivant(etat, etat["joueur_courant"])
+    nom_annonceur = salon["joueurs"][etat["joueur_courant"]]["nom"]
+    nom_reacteur = salon["joueurs"][index_reacteur]["nom"]
+
+    # On informe tout le monde de l annonce
+    await diffuser(code_salon, {
+        "type": "annonce",
+        "annonceur": nom_annonceur,
+        "reacteur": nom_reacteur,
+        "index_reacteur": index_reacteur,
+        # Le score annonce est fourni pour que les clients qui le souhaitent
+        # puissent l afficher brievement a tous (version 3D, ou les joueurs
+        # peuvent etre a distance et ne pas s entendre). Le client 2D ne lit
+        # pas ce champ : il garde sa regle d attention, l annonce y reste
+        # purement verbale.
+        "score_annonce": score_annonce,
+    })
+
+    # On envoie separement au reacteur pour qu il sache que c est son tour.
+    # (Avant : si sa connexion etait morte, l exception coupait celle de
+    # l ANNONCEUR, qui se retrouvait "parti" au milieu de son tour.)
+    await envoyer(salon["joueurs"][index_reacteur], {
+        "type": "a_toi_de_reagir",
+        "annonceur": nom_annonceur,
+        "premiere_annonce": etat["premiere_annonce"],
+    })
+
+
+async def kinito_reaction(code_salon, joueur, choix, score_cite=None):
+    """
+    Le joueur reacteur fait son choix :
+    - prends : on continue
+    - menteur : on verifie
+    - moins : le joueur doit avoir cite le bon score precedent
+    """
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    index_reacteur = joueur_suivant(etat, etat["joueur_courant"])
+
+    # Hors de la phase de reaction (panneau reste ouvert apres une coupure,
+    # manche relancee entre-temps), une reaction faisait avancer le tour
+    # n importe comment.
+    if etat["phase"] != "reaction" or joueur["index"] != index_reacteur:
+        return
+
+    score_reel = etat["score_reel"]
+    score_annonce = etat["score_annonce"]
+    annonce_prec = etat["annonce_precedente"]
+    nom_annonceur = salon["joueurs"][etat["joueur_courant"]]["nom"]
+    nom_reacteur = salon["joueurs"][index_reacteur]["nom"]
+
+    if choix == "prends":
+        # Le jeu continue : l annonce devient la reference
+        etat["annonce_precedente"] = score_annonce
+        etat["premiere_annonce"] = False
+        etat["joueur_courant"] = index_reacteur
+        etat["phase"] = "lancer"
+        await diffuser(code_salon, {
+            "type": "joueur_prend",
+            "nom": nom_reacteur,
+        })
+        await diffuser(code_salon, construire_etat_public(code_salon))
+
+    elif choix == "menteur":
+        il_mentait = score_reel != score_annonce
+        if il_mentait:
+            gorgees = calculer_gorgees_menteur(score_reel, score_annonce)
+            await fin_manche(code_salon, etat["joueur_courant"], True,
+                             f"{nom_annonceur} a été démasqué !", gorgees, score_reel, score_annonce)
+        else:
+            gorgees = penalite(score_annonce, False)
+            await fin_manche(code_salon, index_reacteur, False,
+                             f"{nom_reacteur} a accusé à tort", gorgees, score_reel, score_annonce)
+
+    elif choix == "moins":
+        # Le reacteur doit avoir cite le bon score precedent
+        if etat["premiere_annonce"]:
+            gorgees = penalite(score_annonce, False)
+            await fin_manche(code_salon, index_reacteur, False,
+                             f"{nom_reacteur} a accusé alors qu'il n'y avait pas d'annonce", gorgees, None, score_annonce)
+            return
+
+        if score_cite != annonce_prec:
+            gorgees = penalite(score_annonce, False)
+            await fin_manche(code_salon, index_reacteur, False,
+                             f"{nom_reacteur} n'a pas cité le bon score précédent", gorgees, None, score_annonce)
+        else:
+            annonce_trop_basse = rang(score_annonce) < rang(annonce_prec)
+            if annonce_trop_basse:
+                gorgees = penalite(annonce_prec, True)
+                await fin_manche(code_salon, etat["joueur_courant"], True,
+                                 f"{nom_annonceur} a annoncé moins que le précédent", gorgees, None, annonce_prec)
+            else:
+                gorgees = penalite(score_annonce, False)
+                await fin_manche(code_salon, index_reacteur, False,
+                                 f"{nom_reacteur} a accusé à tort", gorgees, None, score_annonce)
+
+
+async def kinito_abandonner(code_salon, joueur):
+    """Le joueur courant assume avoir fait moins que le score a battre."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+
+    # Seul le joueur courant peut abandonner, et seulement s il y a
+    # une annonce a battre (pas a la premiere annonce de la manche).
+    if etat["phase"] not in ("lancer", "annonce") or joueur["index"] != etat["joueur_courant"]:
+        return
+    if etat["premiere_annonce"]:
+        return
+
+    nom = salon["joueurs"][etat["joueur_courant"]]["nom"]
+    # Il boit la colonne simple du score qu il devait battre.
+    gorgees = penalite(etat["annonce_precedente"], False)
+    await fin_manche(code_salon, etat["joueur_courant"], False,
+                     f"{nom} assume avoir fait moins", gorgees, None, etat["annonce_precedente"])
+
+async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score_reel, score_base):
+    """Envoie le resultat d une manche perdue a tous les joueurs."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    nom_perdant = salon["joueurs"][index_perdant]["nom"]
+    gorgees = appliquer_difficulte(etat, gorgees)
+
+    # Le prochain tour repart du joueur apres le perdant
+    etat["joueur_courant"] = joueur_suivant(etat, index_perdant)
+    etat["phase"] = "resultat"
+
+    resultat = {
+        "type": "fin_manche",
+        "perdant": nom_perdant,
+        "index_perdant": index_perdant,   # evite aux clients de retrouver le joueur par son nom
+        "menteur": menteur,
+        "message": message,
+        "gorgees": gorgees,         # None = cul sec (cas du 21)
+        "score_reel": score_reel,   # None si on ne revele pas
+        "score_base": score_base,
+    }
+    # Garde pour un joueur qui revient pendant l ecran de resultat.
+    etat["dernier_resultat"] = resultat
+    await diffuser(code_salon, resultat)
+    await signaler(code_salon, "kinito", "manche", perdants=[nom_perdant],
+                   details={"gorgees": gorgees, "menteur": menteur})
+
+
+def kinito_reprendre(etat):
+    """
+    Si la partie s etait mise en attente faute de joueurs, elle repart des
+    qu il y a de nouveau deux presents (retour ou nouveau venu).
+    """
+    if etat.get("phase") != "attente":
+        return
+    presents = [i for i in range(etat["nb_joueurs"]) if not etat["partis"][i]]
+    if len(presents) < 2:
+        return
+    if etat["partis"][etat["joueur_courant"]]:
+        etat["joueur_courant"] = presents[0]
+    etat["premiere_annonce"] = True
+    etat["annonce_precedente"] = 0
+    etat["score_reel"] = 0
+    etat["score_annonce"] = 0
+    etat["phase"] = "lancer"
+    etat["message"] = "La partie reprend."
+
+
+async def kinito_joueur_parti(code_salon, index):
+    """
+    Un joueur quitte en pleine partie : on saute sa place.
+    Si le jeu l attendait (a lui de lancer, d annoncer ou de reagir), la
+    manche en cours ne peut plus se resoudre : elle repart du joueur present
+    suivant.
+    """
+    salon = salons.get(code_salon)
+    if not salon or not salon.get("etat") or salon.get("jeu") != "kinito":
+        return
+    etat = salon["etat"]
+    if index >= len(etat.get("partis", [])):
+        return
+
+    # On regarde QUI le jeu attendait avant de marquer la place vide.
+    attendu = (etat["joueur_courant"] == index)
+    if etat["phase"] == "reaction" and joueur_suivant(etat, etat["joueur_courant"]) == index:
+        attendu = True
+
+    etat["partis"][index] = True
+
+    presents = [i for i in range(etat["nb_joueurs"]) if not etat["partis"][i]]
+    if len(presents) < 2:
+        etat["phase"] = "attente"
+        etat["message"] = "Il ne reste plus assez de joueurs."
+        await diffuser(code_salon, construire_etat_public(code_salon))
+        return
+
+    if attendu:
+        etat["joueur_courant"] = joueur_suivant(etat, index)
+        etat["premiere_annonce"] = True
+        etat["annonce_precedente"] = 0
+        etat["score_reel"] = 0
+        etat["score_annonce"] = 0
+        etat["phase"] = "lancer"
+        etat["message"] = "Un joueur est parti : la manche repart."
+    elif etat["joueur_courant"] == index:
+        etat["joueur_courant"] = joueur_suivant(etat, index)
+
+    await diffuser(code_salon, construire_etat_public(code_salon))
+
+
+async def kinito_nouvelle_manche(code_salon, joueur):
+    """Remet les compteurs a zero et relance un tour."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+
+    # Tout le monde a le bouton "Nouvelle manche" : seul le premier appui
+    # compte. Un appui tardif (panneau reste ouvert, joueur revenu) remettait
+    # a zero la manche suivante en plein milieu d une annonce.
+    if etat["phase"] != "resultat":
+        return
+
+    etat["premiere_annonce"] = True
+    etat["annonce_precedente"] = 0
+    etat["score_reel"] = 0
+    etat["score_annonce"] = 0
+    etat["phase"] = "lancer"
+    etat["message"] = ""
+    etat["dernier_resultat"] = None
+
+    await diffuser(code_salon, construire_etat_public(code_salon))

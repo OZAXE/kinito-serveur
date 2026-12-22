@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
+from jeux import beerbattle
 
 echecs = []
 
@@ -166,7 +167,7 @@ async def essai_cartes():
 
 async def essai_seul():
     print("BeerBattle : dernier joueur present")
-    serveur.BB_DELAI_SEUL = 0.2
+    beerbattle.BB_DELAI_SEUL = 0.2
     code = "SEUL"
     salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
     await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})

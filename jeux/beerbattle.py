@@ -1,0 +1,694 @@
+"""
+BeerBattle en ligne : actions recues, minuteurs et messages. Les regles sont ici aussi.
+"""
+import asyncio
+import random
+
+from jeux.table import diffuser, envoyer, envoyer_indices, salons, signaler, verrou
+
+
+# =============================================================
+# CONSTANTES DE BEERBATTLE
+# =============================================================
+BB_TAILLE = 6           # plateau 6x6 jusqu a 5 joueurs...
+BB_TAILLE_GRANDE = 8    # ... 8x8 avec deux paquets de 6 a 8 joueurs
+BB_JOUEURS_MAX = 8
+BB_VERRE_MAX = 20       # gorgees pour etre elimine
+
+
+def bb_format(nb_joueurs):
+    """
+    (taille du plateau, nombre de paquets) selon la table. Un paquet de 54
+    cartes couvre un plateau 6x6 (36) et 5 mains ; au-dela on passe a un
+    plateau 8x8 (64) et deux paquets (108 cartes pour 64 + 8 mains de 4).
+    Les regles ne changent pas, seule la taille grandit.
+    """
+    return (BB_TAILLE, 1) if nb_joueurs <= 5 else (BB_TAILLE_GRANDE, 2)
+
+
+def bb_taille(etat):
+    return len(etat["plateau"])
+ 
+ 
+def bb_creer_paquet():
+    """Cree les 54 cartes (52 + 2 jokers)."""
+    couleurs = ['coeur', 'carreau', 'trefle', 'pique']
+    rouge = ['coeur', 'carreau']
+    paquet = []
+    for coul in couleurs:
+        for v in range(2, 11):
+            if 2 <= v <= 5:
+                type_carte, libelle = 'deplacement', f'Dépl. {v}'
+            else:
+                type_carte, libelle = 'gorgee', f'{v} gorgées'
+            paquet.append({'type': type_carte, 'valeur': v, 'rouge': coul in rouge,
+                           'libelle': libelle, 'symbole': str(v)})
+        paquet.append({'type': 'valet', 'valeur': 0, 'rouge': coul in rouge, 'libelle': 'Valet (arme 2)', 'symbole': 'V'})
+        paquet.append({'type': 'dame',  'valeur': 0, 'rouge': coul in rouge, 'libelle': 'Dame (vide verre)', 'symbole': 'D'})
+        paquet.append({'type': 'roi',   'valeur': 0, 'rouge': coul in rouge, 'libelle': 'Roi (arme 6)', 'symbole': 'R'})
+        paquet.append({'type': 'as',    'valeur': 0, 'rouge': coul in rouge, 'libelle': 'As (mi-verre CC)', 'symbole': 'A'})
+    paquet.append({'type': 'joker', 'valeur': 0, 'rouge': True,  'libelle': 'Joker (mi-verre)', 'symbole': 'J'})
+    paquet.append({'type': 'joker', 'valeur': 0, 'rouge': False, 'libelle': 'Joker (mi-verre)', 'symbole': 'J'})
+    return paquet
+ 
+ 
+def bb_initialiser(nb_joueurs):
+    """Cree l etat initial d une partie BeerBattle."""
+    taille, nb_paquets = bb_format(nb_joueurs)
+    paquet = []
+    for _ in range(nb_paquets):
+        paquet += bb_creer_paquet()
+    random.shuffle(paquet)
+ 
+    max_cartes = 3 if nb_joueurs == 5 else 4
+ 
+    # Distribution des mains
+    mains = []
+    index = 0
+    for i in range(nb_joueurs):
+        main = []
+        for _ in range(max_cartes):
+            main.append(paquet[index]); index += 1
+        mains.append(main)
+ 
+    # Remplissage du plateau (6x6 ou 8x8)
+    plateau = []
+    for ligne in range(taille):
+        rangee = []
+        for colonne in range(taille):
+            rangee.append(paquet[index]); index += 1
+        plateau.append(rangee)
+ 
+    return {
+        "phase": "placement",       # placement, jeu, ramassage, fini
+        "nb_joueurs": nb_joueurs,
+        "max_cartes": max_cartes,
+        "plateau": plateau,
+        "mains": mains,
+        "armes": [[] for _ in range(nb_joueurs)],
+        "verres": [0] * nb_joueurs,
+        "elimine": [False] * nb_joueurs,
+        "positions": [None] * nb_joueurs,   # rempli au placement
+        "joueur_courant": 0,
+        "joueur_en_placement": 0,
+        "action_faite": False,
+        "message": "",
+    }
+ 
+ 
+def bb_distance(pos1, pos2):
+    """Distance de Manhattan entre deux cases (sans diagonale)."""
+    return abs(pos1["ligne"] - pos2["ligne"]) + abs(pos1["colonne"] - pos2["colonne"])
+ 
+ 
+def bb_case_occupee(etat, ligne, colonne):
+    """Vrai si un joueur non elimine est sur cette case."""
+    for i in range(etat["nb_joueurs"]):
+        if etat["elimine"][i]:
+            continue
+        p = etat["positions"][i]
+        if p and p["ligne"] == ligne and p["colonne"] == colonne:
+            return True
+    return False
+ 
+ 
+def bb_joueurs_sur_case(etat, ligne, colonne):
+    """Liste des index des joueurs non elimines sur une case."""
+    liste = []
+    for i in range(etat["nb_joueurs"]):
+        if etat["elimine"][i]:
+            continue
+        p = etat["positions"][i]
+        if p and p["ligne"] == ligne and p["colonne"] == colonne:
+            liste.append(i)
+    return liste
+ 
+ 
+def bb_plateau_vide(etat):
+    """Vrai si toutes les cases sont vides."""
+    for ligne in etat["plateau"]:
+        for case in ligne:
+            if case is not None:
+                return False
+    return True
+ 
+ 
+def bb_appliquer_gorgees(etat, cible, nombre):
+    """Ajoute des gorgees a un joueur, l elimine si 20 atteint."""
+    etat["verres"][cible] += nombre
+    if etat["verres"][cible] >= BB_VERRE_MAX:
+        etat["verres"][cible] = BB_VERRE_MAX
+        etat["elimine"][cible] = True
+ 
+ 
+def bb_mi_verre(etat, cible):
+    """Mi-verre : moitie de ce qu il reste avant 20, arrondi sup."""
+    restant = BB_VERRE_MAX - etat["verres"][cible]
+    degats = (restant + 1) // 2     # arrondi superieur
+    bb_appliquer_gorgees(etat, cible, degats)
+ 
+ 
+def bb_etat_public(salon):
+    """
+    Construit l etat visible par TOUS (sans les mains secretes).
+    Le plateau est envoye SANS le contenu des cartes (juste vide ou non).
+    """
+    etat = salon["etat"]
+    # Plateau "masque" : on dit juste si une case a une carte ou non
+    plateau_masque = []
+    for ligne in etat["plateau"]:
+        rangee = []
+        for case in ligne:
+            rangee.append(case is not None)   # True = carte presente, False = vide
+        plateau_masque.append(rangee)
+ 
+    return {
+        "type": "bb_etat",
+        "phase": etat["phase"],
+        "joueurs": [j["nom"] for j in salon["joueurs"]],
+        "plateau": plateau_masque,
+        "positions": etat["positions"],
+        "verres": etat["verres"],
+        "elimine": etat["elimine"],
+        "armes": [[a["type"] for a in armes_j] for armes_j in etat["armes"]],
+        "joueur_courant": etat["joueur_courant"],
+        "joueur_en_placement": etat["joueur_en_placement"],
+        "action_faite": etat["action_faite"],
+        "max_cartes": etat["max_cartes"],
+        "taille": bb_taille(etat),
+        "verre_max": BB_VERRE_MAX,
+        "partis": [i in bb_absents(salon) for i in range(etat["nb_joueurs"])],
+        "message": etat.get("message", ""),
+    }
+ 
+ 
+# =============================================================
+# ACTIONS DE BEERBATTLE
+# Chaque fonction recoit (salon, joueur, message) et modifie l etat.
+# Le serveur appelant doit ensuite diffuser le nouvel etat.
+# =============================================================
+ 
+async def bb_demarrer(code_salon, salons, diffuser):
+    """
+    Demarre (ou relance) une partie BeerBattle.
+
+    C est ici qu un spectateur entre vraiment dans le jeu : quelqu un arrive
+    en cours de partie ne peut pas etre insere (les cartes sont distribuees
+    au lancement), mais il est dans salon["joueurs"], donc la manche suivante
+    le prend en compte comme tout le monde.
+    """
+    salon = salons[code_salon]
+
+    # Les places laissees vides en cours de partie ne doivent pas etre
+    # redistribuees : on herisserait la nouvelle partie d un siege que
+    # personne ne joue, et le tour s y bloquerait. Renumeroter est sans
+    # danger ICI, et seulement ici : une nouvelle partie commence, il n y a
+    # plus aucun index a preserver -- contrairement a un depart en plein jeu.
+    if any(j.get("parti") for j in salon["joueurs"]):
+        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
+        for i, j in enumerate(salon["joueurs"]):
+            j["index"] = i
+        await envoyer_indices(code_salon)
+
+    nb = len(salon["joueurs"])
+    if nb < 3:
+        await diffuser(code_salon, {"type": "erreur", "message": "BeerBattle nécessite au moins 3 joueurs."})
+        return
+    # Au-dela de 8, meme deux paquets sur un plateau 8x8 ne suffisent plus
+    # (bb_format) : on refuse proprement.
+    if nb > BB_JOUEURS_MAX:
+        await diffuser(code_salon, {
+            "type": "erreur",
+            "message": f"BeerBattle se joue à {BB_JOUEURS_MAX} au maximum ({nb} connectés).",
+        })
+        return
+    salon["etat"] = bb_initialiser(nb)
+    salon["jeu"] = "beerbattle"
+    await diffuser(code_salon, {"type": "bb_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+ 
+ 
+async def bb_envoyer_mains(code_salon, salons):
+    """Envoie a chaque joueur SA main secrete, individuellement."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    import json
+    for i, joueur in enumerate(salon["joueurs"]):
+        if i < etat["nb_joueurs"]:
+            await envoyer(joueur, {
+                "type": "bb_ta_main",
+                "main": etat["mains"][i],
+                "mon_index": i,
+            })
+ 
+
+async def bb_envoyer_carte_case(code_salon, salons):
+    """Envoie au joueur courant le contenu de sa case (a lui seul)."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    import json
+    idx = etat["joueur_courant"]
+    pos = etat["positions"][idx]
+    carte_sol = etat["plateau"][pos["ligne"]][pos["colonne"]]
+    # On retrouve le joueur courant dans la liste des connectes
+    for joueur in salon["joueurs"]:
+        if joueur["index"] == idx:
+            await envoyer(joueur, {
+                "type": "bb_carte_case",
+                "carte": carte_sol,   # None s il n y a pas de carte
+            })
+            break
+
+ 
+async def bb_placer(code_salon, salons, diffuser, joueur, ligne, colonne):
+    """Place un joueur sur sa case de depart."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if etat["phase"] != "placement":
+        return
+    if joueur["index"] != etat["joueur_en_placement"]:
+        return
+    if bb_case_occupee(etat, ligne, colonne):
+        return
+ 
+    if not bb_case_valide(ligne, colonne, bb_taille(etat)):
+        return
+ 
+    etat["positions"][joueur["index"]] = {"ligne": ligne, "colonne": colonne}
+    etat["joueur_en_placement"] += 1
+    bb_avancer_placement(salon)
+    await diffuser(code_salon, bb_etat_public(salon))
+ 
+ 
+async def bb_deplacer(code_salon, salons, diffuser, joueur, ligne, colonne, via_carte, index_carte):
+    """Deplace le joueur courant."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if etat["phase"] != "jeu" or joueur["index"] != etat["joueur_courant"]:
+        return
+    if etat["action_faite"] or not bb_case_valide(ligne, colonne, bb_taille(etat)):
+        return
+ 
+    etat["positions"][joueur["index"]] = {"ligne": ligne, "colonne": colonne}
+    # Si deplacement via carte, on la retire de la main
+    if via_carte and index_carte is not None:
+        if 0 <= index_carte < len(etat["mains"][joueur["index"]]):
+            etat["mains"][joueur["index"]].pop(index_carte)
+    etat["action_faite"] = True
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    await bb_envoyer_carte_case(code_salon, salons)
+ 
+
+def bb_carte_main(etat, idx, index_carte, types=None):
+    """
+    La carte index_carte de la main du joueur idx, si l index est valide et
+    la carte d un des types demandes (types None : n importe laquelle).
+    Sinon None : l action est refusee (avant, un index absent ou hors bornes
+    levait une exception, et n importe quelle carte passait pour une Dame).
+    """
+    main = etat["mains"][idx]
+    if isinstance(index_carte, bool) or not isinstance(index_carte, int) \
+            or not 0 <= index_carte < len(main):
+        return None
+    carte = main[index_carte]
+    return carte if types is None or carte["type"] in types else None
+
+
+def bb_arme_a_portee(etat, idx, cible):
+    """La premiere arme posee du joueur qui atteint la cible (Roi : 6, Valet : 2)."""
+    dist = bb_distance(etat["positions"][idx], etat["positions"][cible])
+    for arme in etat["armes"][idx]:
+        portee = 6 if arme["type"] == "roi" else 2
+        if dist <= portee:
+            return arme
+    return None
+
+
+async def bb_as_deplacer_frapper(code_salon, salons, diffuser, joueur, ligne, colonne, cible, index_carte):
+    """
+    L As : se deplacer d une case vers une cible, puis la frapper en mi-verre.
+    ligne/colonne = destination ; cible = joueur a frapper ; index_carte = l As.
+    """
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or idx != etat["joueur_courant"] or etat["action_faite"]:
+        return
+    if not bb_case_valide(ligne, colonne, bb_taille(etat)):
+        return
+    if not isinstance(cible, int) or not 0 <= cible < etat["nb_joueurs"]:
+        return
+    if bb_carte_main(etat, idx, index_carte, ("as",)) is None:
+        return
+
+    # On verifie que la destination est bien a 1 case (deplacement As)
+    moi = etat["positions"][idx]
+    dist = abs(ligne - moi["ligne"]) + abs(colonne - moi["colonne"])
+    if dist > 1:
+        return
+
+    # On se deplace sur la case
+    etat["positions"][idx] = {"ligne": ligne, "colonne": colonne}
+
+    # On verifie que la cible est bien sur cette case
+    pos_cible = etat["positions"][cible]
+    if not pos_cible or pos_cible["ligne"] != ligne or pos_cible["colonne"] != colonne:
+        # Pas de cible valide ici : on annule en remettant la position ? Non,
+        # le deplacement reste valable, on ne frappe juste pas.
+        etat["action_faite"] = True
+        await diffuser(code_salon, bb_etat_public(salon))
+        await bb_envoyer_mains(code_salon, salons)
+        await bb_envoyer_carte_case(code_salon, salons)
+        return
+
+    # Mi-verre sur la cible
+    bb_mi_verre(etat, cible)
+    etat["mains"][idx].pop(index_carte)
+    etat["action_faite"] = True
+    etat["message"] = f"{salon['joueurs'][idx]['nom']} fonce à l'As sur {salon['joueurs'][cible]['nom']}"
+
+    if await bb_verifier_victoire(code_salon, salons, diffuser):
+        return
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    await bb_envoyer_carte_case(code_salon, salons)
+
+ 
+async def bb_attaquer(code_salon, salons, diffuser, joueur, cible, index_carte, type_attaque):
+    """
+    Gere une attaque.
+    type_attaque : 'cc_gorgee', 'cc_mains_nues', 'arme', 'as', 'joker'
+    cible : index du joueur vise
+    index_carte : carte gorgee/as/joker utilisee (peut etre None pour mains nues)
+    """
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or idx != etat["joueur_courant"] or etat["action_faite"]:
+        return
+    if not isinstance(cible, int) or not 0 <= cible < etat["nb_joueurs"]:
+        return
+ 
+    main = etat["mains"][idx]
+ 
+    if type_attaque == "cc_mains_nues":
+        degats = 5 if bb_plateau_vide(etat) else 1
+        bb_appliquer_gorgees(etat, cible, degats)
+        etat["message"] = f"{salon['joueurs'][idx]['nom']} frappe à mains nues ({degats})"
+ 
+    elif type_attaque == "cc_gorgee":
+        carte = bb_carte_main(etat, idx, index_carte, ("gorgee",))
+        if carte is None:
+            return
+        bb_appliquer_gorgees(etat, cible, carte["valeur"])
+        main.pop(index_carte)
+        etat["message"] = f"{salon['joueurs'][idx]['nom']} attaque ({carte['valeur']} gorgées)"
+ 
+    elif type_attaque == "arme":
+        # index_carte = carte gorgee ; le serveur verifie la portee via l arme la plus adaptee
+        carte = bb_carte_main(etat, idx, index_carte, ("gorgee",))
+        if carte is None:
+            return
+        # On determine quelle arme peut atteindre la cible
+        arme_utilisee = bb_arme_a_portee(etat, idx, cible)
+        if not arme_utilisee:
+            return  # pas d arme a portee
+        if arme_utilisee["type"] == "roi":
+            degats = (carte["valeur"] + 1) // 2   # divise par 2 arrondi sup
+        else:
+            degats = carte["valeur"]
+        bb_appliquer_gorgees(etat, cible, degats)
+        main.pop(index_carte)
+        etat["message"] = f"{salon['joueurs'][idx]['nom']} tire ({degats} gorgées)"
+ 
+    elif type_attaque == "as":
+        if bb_carte_main(etat, idx, index_carte, ("as",)) is None:
+            return
+        bb_mi_verre(etat, cible)
+        main.pop(index_carte)
+        etat["message"] = f"{salon['joueurs'][idx]['nom']} frappe à l'As (mi-verre)"
+ 
+    elif type_attaque == "joker":
+        # Le Joker se tire avec une arme posee, cible a portee (regle et page).
+        if bb_carte_main(etat, idx, index_carte, ("joker",)) is None:
+            return
+        if bb_arme_a_portee(etat, idx, cible) is None:
+            return
+        bb_mi_verre(etat, cible)
+        main.pop(index_carte)
+        etat["message"] = f"{salon['joueurs'][idx]['nom']} tire au Joker (mi-verre)"
+
+    else:
+        return      # type d attaque inconnu : rien ne se passe
+
+    etat["action_faite"] = True
+ 
+    # Verifie la victoire
+    if await bb_verifier_victoire(code_salon, salons, diffuser):
+        return
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    await bb_envoyer_carte_case(code_salon, salons)
+ 
+ 
+async def bb_poser_arme(code_salon, salons, diffuser, joueur, index_carte):
+    """Pose une arme (Roi ou Valet) devant soi. Consomme le tour."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or idx != etat["joueur_courant"] or etat["action_faite"]:
+        return
+    carte = bb_carte_main(etat, idx, index_carte, ("roi", "valet"))
+    if carte is None:
+        return
+    etat["armes"][idx].append(carte)
+    etat["mains"][idx].pop(index_carte)
+    etat["action_faite"] = True
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    await bb_envoyer_carte_case(code_salon, salons)
+ 
+ 
+async def bb_dame(code_salon, salons, diffuser, joueur, cible, index_carte):
+    """Joue une Dame : remet le verre d une cible a zero."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or idx != etat["joueur_courant"] or etat["action_faite"]:
+        return
+    if not isinstance(cible, int) or not 0 <= cible < etat["nb_joueurs"]:
+        return
+    if bb_carte_main(etat, idx, index_carte, ("dame",)) is None:
+        return
+    etat["verres"][cible] = 0
+    etat["mains"][idx].pop(index_carte)
+    etat["action_faite"] = True
+    etat["message"] = f"{salon['joueurs'][idx]['nom']} remet à zéro le verre de {salon['joueurs'][cible]['nom']}"
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    await bb_envoyer_carte_case(code_salon, salons)
+ 
+async def bb_ne_rien_faire(code_salon, salons, diffuser, joueur):
+    """Le joueur passe son action."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if etat["phase"] != "jeu" or joueur["index"] != etat["joueur_courant"] or etat["action_faite"]:
+        return
+    etat["action_faite"] = True
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_carte_case(code_salon, salons)
+ 
+ 
+async def bb_ramasser(code_salon, salons, diffuser, joueur, decision, index_echange):
+    """
+    Phase de ramassage apres l action.
+    decision : 'prendre', 'echanger', 'rien'
+    index_echange : carte a echanger si main pleine
+    """
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or joueur["index"] != etat["joueur_courant"] or not etat["action_faite"]:
+        return
+    pos = etat["positions"][idx]
+    carte_sol = etat["plateau"][pos["ligne"]][pos["colonne"]]
+ 
+    if decision == "prendre" and carte_sol is not None:
+        if len(etat["mains"][idx]) < etat["max_cartes"]:
+            etat["mains"][idx].append(carte_sol)
+            etat["plateau"][pos["ligne"]][pos["colonne"]] = None
+    elif decision == "echanger" and carte_sol is not None:
+        if bb_carte_main(etat, idx, index_echange) is None:
+            return      # carte a echanger invalide : le tour n est pas fini
+        ma_carte = etat["mains"][idx][index_echange]
+        etat["plateau"][pos["ligne"]][pos["colonne"]] = ma_carte
+        etat["mains"][idx][index_echange] = carte_sol
+ 
+    # Fin du tour : joueur suivant non elimine (et present)
+    bb_joueur_suivant(etat, bb_absents(salon))
+    etat["action_faite"] = False
+    etat["message"] = ""
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+ 
+ 
+def bb_joueur_suivant(etat, absents=()):
+    """
+    Passe au joueur suivant non elimine, en sautant les places vides :
+    donner la main a un absent figeait la partie jusqu a son retour.
+    """
+    nb = etat["nb_joueurs"]
+    suivant = etat["joueur_courant"]
+    for _ in range(nb):
+        suivant = (suivant + 1) % nb
+        if not etat["elimine"][suivant] and suivant not in absents:
+            break
+    else:
+        # Personne de disponible : on prend le prochain non elimine.
+        suivant = (etat["joueur_courant"] + 1) % nb
+        for _ in range(nb):
+            if not etat["elimine"][suivant]:
+                break
+            suivant = (suivant + 1) % nb
+    etat["joueur_courant"] = suivant
+
+
+def bb_absents(salon):
+    """Index des places laissees vides en cours de partie."""
+    return {j["index"] for j in salon["joueurs"] if j.get("parti")}
+
+
+def bb_case_valide(ligne, colonne, taille=BB_TAILLE):
+    return (isinstance(ligne, int) and isinstance(colonne, int)
+            and 0 <= ligne < taille and 0 <= colonne < taille)
+
+
+def bb_avancer_placement(salon):
+    """
+    Au placement, un absent ne choisira jamais sa case : on le place d office
+    sur une case libre au hasard, pour que la partie puisse commencer.
+    """
+    etat = salon["etat"]
+    absents = bb_absents(salon)
+    while etat["joueur_en_placement"] < etat["nb_joueurs"] and etat["joueur_en_placement"] in absents:
+        i = etat["joueur_en_placement"]
+        t = bb_taille(etat)
+        libres = [(l, c) for l in range(t) for c in range(t)
+                  if not bb_case_occupee(etat, l, c)]
+        l, c = random.choice(libres)
+        etat["positions"][i] = {"ligne": l, "colonne": c}
+        etat["joueur_en_placement"] += 1
+    if etat["phase"] == "placement" and etat["joueur_en_placement"] >= etat["nb_joueurs"]:
+        etat["phase"] = "jeu"
+        etat["joueur_courant"] = etat["nb_joueurs"] - 1
+        etat["action_faite"] = False
+        # Le premier a jouer est le joueur 0, ou le premier present apres lui.
+        bb_joueur_suivant(etat, absents)
+
+
+async def bb_joueur_parti(code_salon, index):
+    """
+    Un joueur quitte BeerBattle en pleine partie. Sa place reste (il la
+    reprend en revenant), mais si la table l attendait -- pour se placer, ou
+    pour jouer son tour -- elle passe au suivant au lieu de l attendre.
+    """
+    salon = salons.get(code_salon)
+    if not salon or not salon.get("etat") or salon.get("jeu") != "beerbattle":
+        return
+    etat = salon["etat"]
+    if index >= etat["nb_joueurs"]:
+        return      # un spectateur ne tenait aucune place
+    absents = bb_absents(salon)
+    if len(absents) >= etat["nb_joueurs"]:
+        return      # plus personne : on attend un retour
+    bb_programmer_seul(code_salon)
+    nom = salon["joueurs"][index]["nom"]
+    if etat["phase"] == "placement" and etat["joueur_en_placement"] == index:
+        bb_avancer_placement(salon)
+        etat["message"] = nom + " est parti : il est placé d'office."
+    elif etat["phase"] == "jeu" and etat["joueur_courant"] == index:
+        bb_joueur_suivant(etat, absents)
+        etat["action_faite"] = False
+        etat["message"] = nom + " est parti : son tour passe."
+    else:
+        await diffuser(code_salon, bb_etat_public(salon))
+        return
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+ 
+ 
+async def bb_verifier_victoire(code_salon, salons, diffuser):
+    """Verifie s il ne reste qu un joueur."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    survivants = [i for i in range(etat["nb_joueurs"]) if not etat["elimine"][i]]
+    if len(survivants) <= 1:
+        await bb_declarer_vainqueur(code_salon, salon, survivants[0] if survivants else None)
+        return True
+    return False
+
+
+async def bb_declarer_vainqueur(code_salon, salon, gagnant):
+    etat = salon["etat"]
+    annuler_bb_seul(salon)
+    nom = salon["joueurs"][gagnant]["nom"] if gagnant is not None else "Personne"
+    etat["phase"] = "fini"
+    etat["gagnant_nom"] = nom
+    await diffuser(code_salon, {"type": "bb_victoire", "gagnant": nom})
+    await signaler(code_salon, "beerbattle", "victoire",
+                   gagnants=[nom] if gagnant is not None else [])
+
+
+# --- Seul present ---
+# La victoire ne compte que les elimines : si tous les autres joueurs encore
+# en lice quittent la table, le dernier present jouait seul sans fin. S il le
+# reste BB_DELAI_SEUL secondes, il gagne. Pas tout de suite : une simple
+# coupure de reseau ferait perdre les autres.
+BB_DELAI_SEUL = 120
+
+
+def bb_seul_present(salon):
+    """L index du seul joueur en lice present, quand les autres en lice sont absents."""
+    etat = salon["etat"]
+    absents = bb_absents(salon)
+    en_lice = [i for i in range(etat["nb_joueurs"]) if not etat["elimine"][i]]
+    presents = [i for i in en_lice if i not in absents]
+    return presents[0] if len(presents) == 1 and len(en_lice) >= 2 else None
+
+
+def annuler_bb_seul(salon):
+    t = salon.get("bb_seul")
+    if t is not None and not t.done() and t is not asyncio.current_task():
+        t.cancel()
+    salon["bb_seul"] = None
+
+
+def bb_programmer_seul(code_salon):
+    """(Re)arme le delai si un seul joueur en lice reste present, sinon l annule."""
+    salon = salons.get(code_salon)
+    if not salon or salon.get("jeu") != "beerbattle" or not salon.get("etat"):
+        return
+    annuler_bb_seul(salon)
+    if salon["etat"]["phase"] != "fini" and bb_seul_present(salon) is not None:
+        salon["bb_seul"] = asyncio.ensure_future(bb_minuteur_seul(code_salon, salon, salon["etat"]))
+
+
+async def bb_minuteur_seul(code_salon, salon, etat):
+    await asyncio.sleep(BB_DELAI_SEUL)
+    if salons.get(code_salon) is not salon:
+        return
+    async with verrou(salon):
+        if salon.get("bb_seul") is not asyncio.current_task():
+            return
+        salon["bb_seul"] = None
+        if salon.get("etat") is not etat or salon.get("jeu") != "beerbattle" or etat["phase"] == "fini":
+            return
+        gagnant = bb_seul_present(salon)
+        if gagnant is None:
+            return
+        etat["message"] = salon["joueurs"][gagnant]["nom"] + " est le dernier à table : il gagne."
+        await bb_declarer_vainqueur(code_salon, salon, gagnant)
+        await diffuser(code_salon, bb_etat_public(salon))
+ 
