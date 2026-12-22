@@ -157,7 +157,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=90),
     "buckshot": lambda: partie(
         "BUCK", "buckshot", {"type": "bt_demarrer"}, 3,
-        lambda s, ws: nb(ws, "bt_manche_fin") >= 3),
+        # Trois manches courtes peuvent finir avant le tour du dernier bot (1 partie sur 80) : on
+        # continue jusqu a ce que chacun ait joue. Un bot vraiment bloque echoue toujours, au chrono.
+        lambda s, ws: nb(ws, "bt_manche_fin") >= 3 and all(j.get("actions", 0) for j in s["joueurs"] if j.get("bot"))),
     "justepinte": lambda: partie(
         "JUST", "justepinte", {"type": "jp_demarrer", "manches": 5}, 4,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),

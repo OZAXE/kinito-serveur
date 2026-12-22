@@ -1,5 +1,5 @@
 # Vérifications automatiques : lancées sur chaque pull request et à chaque arrivée sur main.
-# La fusion n'attend que ce qui est vert ici (voir CLAUDE.md, « Fusion systématique »).
+# La fusion n'attend que ce qui est vert ici (voir CLAUDE.md, « Publier »).
 # Les tests navigateur ont leur propre fichier : navigateur.yml.
 name: Tests
 
@@ -22,6 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         test:
+          - demarrage_essai.py
           - fondations_essai.py
           - bots_essai.py
           - menteur_essai.py

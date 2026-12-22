@@ -19,7 +19,11 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
-- `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire).
+- `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
+  jamais planter à cause de la base.
+- `bots.py` : cerveaux des bots du mode test, un par jeu, purs. La place à table et la boucle de jeu des bots sont dans
+  `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
+- `protection.py` : garde-fous (débit, taille, connexions par IP).
 
 ## Une soirée, ses tables
 
@@ -45,6 +49,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   le même jeu en cours ne se relance que s'il est fini ; un autre jeu le remplace (le nombre de joueurs
   est vérifié avant, pour ne pas détruire la partie en cours). Le serveur diffuse alors
   `{"type": "salon_jeu", "jeu", "titre", "page"}`.
+- Remplacer un autre jeu **pas fini** exige `"remplacer": true` (envoyé par le site seulement après confirmation) ; sinon seul
+  le demandeur reçoit un refus et la partie continue (`lancer_jeu`).
+- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 
@@ -90,6 +97,12 @@ Une couche survit à la libération du salon (son code n'est pas redonné) et au
 Sa création est annoncée à toutes les pages déjà ouvertes. Hôte parti (Enquête et Bingo) : `enq_main` / `bng_main`
 donne la main à l'inscrit qui la demande, refusé (`enq_erreur` / `bng_erreur`) si l'hôte est encore dans la soirée
 ou si le demandeur n'est pas inscrit. Le tirage des récipients n'est pas concerné.
+
+Couches actuelles : Enquête (`enq`, `enquete_couche.py`, packs `enquetes/*.json`, chiffres dans `enquete_config.json`), Bingo
+de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) et tirage des récipients (`rcp`,
+`recipients_couche.py`, moteur `recipients.py`), sans onglet dans les jeux. Leurs pages ouvrent
+`/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
+(`Couche.gorgees_heure`).
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -575,6 +588,7 @@ soirées sauvegardées, sans rien écraser ; d'ici là, `rcp_creer` est refusé 
 ## Tests
 
 ```
+python tests/demarrage_essai.py          # le serveur démarre avec la commande de render.yaml, répond et crée un salon
 python tests/menteur_essai.py
 python tests/telephone_essai.py 300         # rotation, non-fuite des albums, votes, gorgées, absents
 python tests/undercover_essai.py             # règles, mot de Mr White (tolérance), égalités, non-fuite des mots
@@ -590,6 +604,7 @@ python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
+python tests/bingo_essai.py
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
