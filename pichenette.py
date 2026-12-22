@@ -704,11 +704,11 @@ def _formation(etat, ev, i, message, maintenant):
     f = etat["formations"][e]
     att, dfn = message.get("attaque"), message.get("defense")
     if att is not None:
-        if att not in FORMATIONS:
+        if not isinstance(att, str) or att not in FORMATIONS:
             return _erreur(i, "Formation inconnue.")
         f["attaque"] = att
     if dfn is not None:
-        if dfn not in FORMATIONS:
+        if not isinstance(dfn, str) or dfn not in FORMATIONS:
             return _erreur(i, "Formation inconnue.")
         f["defense"] = dfn
     if message.get("valider") is True:
@@ -818,7 +818,7 @@ def _objet(etat, ev, i, message, maintenant):
         etat["activations"].pop(str(e), None)
         _rogner_tournee(etat, avant)
         return ev
-    if oid not in OBJETS or oid not in etat["reserves"][e]:
+    if not isinstance(oid, str) or oid not in OBJETS or oid not in etat["reserves"][e]:
         return _erreur(i, "Ton équipe n'a pas cet objet.")
     o = OBJETS[oid]
     cible = message.get("cible")

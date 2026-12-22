@@ -198,6 +198,28 @@ async def couper(code: str, nom: str):
     return {"coupe": False}
 
 
+@serveur.app.get("/test/empreinte/{code}")
+async def empreinte(code: str):
+    """L etat complet de la partie, en texte : il change a chaque coup joue."""
+    import json as _j
+    e = (serveur.salons.get(code) or {}).get("etat")
+    return {"empreinte": _j.dumps({k: v for k, v in (e or {}).items() if k not in ("version", "message", "echeance", "partis")},
+                                  default=str, sort_keys=True)}
+
+
+@serveur.app.get("/test/oublier/{code}")
+async def oublier(code: str):
+    """Comme un redemarrage du serveur : le salon disparait et les connexions tombent."""
+    salon = serveur.salons.pop(code, None)
+    if salon is None:
+        return {"ok": False}
+    serveur.arreter_minuteurs(salon)
+    for j in list(salon["joueurs"]):
+        if j.get("ws") is not None:
+            await serveur.fermer(j["ws"], 1012)
+    return {"ok": True}
+
+
 @serveur.app.get("/test/lg_role/{code}/{index}/{role}")
 async def lg_role(code: str, index: int, role: str):
     """Reserve aux tests : donne une autre carte a un joueur du Loup-Garou (pour voir chaque panneau)."""
