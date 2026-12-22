@@ -101,18 +101,19 @@ class Profils:
         """
         Relit tout. Si la base est injoignable, les profils restent fermes :
         partir de zero ferait recreer, puis ecraser, des comptes existants.
+        Rend faux dans ce cas : le serveur reessaie (serveur._retrouver_base).
         """
         self.disponible = False
         self.vider()
         self.sauvegarde = sauvegarde
         if os.environ.get("DATABASE_URL", "").strip() and not stock.durable:
-            return
+            return False
         try:
             comptes = await stock.lister("compte:")
             scores = await stock.lister("scores:")
         except Exception:
             journal.exception("Lecture des profils impossible")
-            return
+            return False
         self.comptes = {c.split(":", 1)[1]: v for c, v in comptes}
         self.par_pub = {v["pub"]: k for k, v in self.comptes.items()}
         self.scores = {c.split(":", 1)[1]: v for c, v in scores}
@@ -121,6 +122,7 @@ class Profils:
         for k in self.comptes:
             self.vus[k] = {"vu": self.horloge(), "nom": None, "soiree": None, "muet": True}
         self.disponible = True
+        return True
 
     def _sauver(self, cle):
         if self.sauvegarde is not None:

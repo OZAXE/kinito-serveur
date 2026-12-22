@@ -225,6 +225,31 @@ async def essai_sauvegarde():
         del os.environ["DATABASE_URL"]
 
 
+async def essai_base_retrouvee():
+    print("Base retrouvée après le démarrage")
+
+    class Capricieuse(StockageMemoire):
+        durable = True
+        muette = True
+
+        async def lister(self, prefixe):
+            if self.muette:
+                raise OSError("base endormie")
+            return await super().lister(prefixe)
+
+    stock = Capricieuse()
+    p, _, _, s = await neuf(StockageMemoire())
+    p.creer("Enzo26", "Enzo")
+    await stock.ecrire("compte:enzo26", p.comptes["enzo26"])
+    serveur.REESSAI_BASE = 0.02
+    await serveur.demarrage(stock)
+    verifier(refuse("indisponible", serveur.profils.creer, "Enzo26", "Autre"), "base endormie : profils fermés")
+    stock.muette = False
+    await asyncio.sleep(0.2)
+    verifier(serveur.profils.disponible and refuse("pris", serveur.profils.creer, "Enzo26", "Autre"),
+             "base réveillée : les profils reviennent tout seuls")
+
+
 class FauxWS:
     query_params = {}
 
@@ -339,6 +364,7 @@ async def principal():
     await essai_sans_fin()
     await essai_amis()
     await essai_sauvegarde()
+    await essai_base_retrouvee()
     await essai_serveur()
     await essai_routes()
     print()

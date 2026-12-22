@@ -44,6 +44,12 @@ class Recipients(Couche):
     def badges(self):
         return moteur.badges(self.etat)
 
+    async def _publier(self, ctx):
+        await ctx.diffuser(moteur.vue_publique(self.etat))
+        for n in ctx.abonnes():
+            await ctx.envoyer_nom(n, moteur.vue_privee(self.etat, n))
+        ctx.sauvegarder()
+
     async def _envoyer_tout(self, ctx, nom):
         await ctx.envoyer_nom(nom, moteur.vue_publique(self.etat))
         await ctx.envoyer_nom(nom, moteur.vue_privee(self.etat, nom))
@@ -51,7 +57,11 @@ class Recipients(Couche):
     async def action(self, ctx, nom, message):
         if message.get("type") in ("rcp_creer", "rcp_etat"):
             # Deja cree (deux organisateurs en meme temps), ou simple demande d etat.
-            await self._envoyer_tout(ctx, nom)
+            if message.get("type") == "rcp_creer":
+                # Ceux qui avaient deja la page ouverte voient le tirage apparaitre.
+                await self._publier(ctx)
+            else:
+                await self._envoyer_tout(ctx, nom)
             return
         version = self.etat["version"]
         evenements = moteur.action(self.etat, nom, message, ctx.maintenant())
@@ -61,10 +71,7 @@ class Recipients(Couche):
             else:
                 await ctx.envoyer_nom(e["a"], e["msg"])
         if self.etat["version"] != version:
-            await ctx.diffuser(moteur.vue_publique(self.etat))
-            for n in ctx.abonnes():
-                await ctx.envoyer_nom(n, moteur.vue_privee(self.etat, n))
-            ctx.sauvegarder()
+            await self._publier(ctx)
 
     async def arrivee(self, ctx, nom):
         await self._envoyer_tout(ctx, nom)
