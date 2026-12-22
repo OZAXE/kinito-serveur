@@ -1,6 +1,6 @@
 # Tests navigateur sur le site publié, à part des tests « Hors ligne » (tests.yml).
-# Pour info : un échec met CETTE vérification en rouge, mais la fusion ne l'attend pas (voir CLAUDE.md).
-name: Navigateur (pour info)
+# Bloquants comme eux : la fusion attend que tout soit vert (voir CLAUDE.md).
+name: Navigateur
 
 on:
   pull_request:
