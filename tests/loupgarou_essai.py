@@ -713,24 +713,6 @@ def scenario_ange_nuit_2():
     assert etat["phase"] == "debat", (etat["phase"], etat["final"])
 
 
-def scenario_assassin_mordu():
-    # Assassin mordu par un vampire : a plusieurs, il reste hors de portee des loups...
-    etat = partie(["loup", "assassin", "vampire", "villageois", "villageois"])
-    tous_prets(etat)
-    etat["vampires"][1] = True
-    faire_nuit(etat, {0: 1})
-    assert etat["vivants"][1]
-    # ... seul face a un loup, plus rien ne pouvait finir la partie : le loup le devore.
-    for j in (2, 3, 4):
-        etat["vivants"][j] = False
-    suite(etat)
-    voter(etat, {0: 1, 1: 0})
-    suite(etat)
-    faire_nuit(etat, {0: 1})
-    suite(etat)
-    assert etat["phase"] == "fin" and etat["final"]["vainqueur"] == "loups", (etat["phase"], etat["final"])
-
-
 def scenario_chasseur_revient():
     # Le Chasseur mort perd sa connexion une seconde : il garde le temps de tirer.
     etat = partie(["loup", "braconnier", "villageois", "villageois", "villageois"])
@@ -762,7 +744,6 @@ def main():
     scenario_pyromane()
     scenario_assassin()
     scenario_ange_nuit_2()
-    scenario_assassin_mordu()
     scenario_chasseur_revient()
     rnd = random.Random(2026)
     bilan = {}

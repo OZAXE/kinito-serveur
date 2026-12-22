@@ -64,8 +64,7 @@ Roles solitaires (venus des versions en ligne, seulement sur demande) :
     (`allumer: true`) : tous les arroses encore en vie brulent a l aube.
     Gagne seul.
   - assassin : chaque nuit, il tue un joueur. Les loups ne peuvent pas le
-    devorer (sauf si, mordu par un vampire, il reste seul face a eux : sinon la
-    partie ne finirait jamais). Gagne seul.
+    devorer. Gagne seul.
   Le Salvateur protege aussi des morsures et de l Assassin (pas du feu).
 Capitaine (option) : elu au premier jour, sa voix compte double, il designe
 son successeur en mourant.
@@ -767,15 +766,6 @@ def _fin_nuit(etat, ev, maintenant, alea):
         _aube(etat, ev, maintenant, alea)
 
 
-def _duel_sans_issue(etat, assassin):
-    """
-    Un Assassin mordu (il ne tue plus) seul face aux loups : sa morsure echoue
-    sur eux, eux ne peuvent pas le devorer et le vote est a egalite. La partie
-    ne finissait jamais : dans ce seul cas, les loups peuvent le devorer.
-    """
-    return etat["vampires"][assassin] and all(_est_loup(etat, j) for j in _vivants(etat) if j != assassin)
-
-
 def _aube(etat, ev, maintenant, alea):
     morts = []
     victime = etat["victime"]
@@ -786,7 +776,7 @@ def _aube(etat, ev, maintenant, alea):
     if victime is not None and not potion.get("soin"):
         if etat["roles"][victime] == "ancien" and etat["ancien_vie"]:
             etat["ancien_vie"] = False           # il resiste, en silence
-        elif etat["roles"][victime] == "assassin" and not _duel_sans_issue(etat, victime):
+        elif etat["roles"][victime] == "assassin":
             pass                                 # les loups ne peuvent rien contre l Assassin
         else:
             _mourir(etat, victime, "devore", morts)

@@ -445,7 +445,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     morsures en direct, `lg_morsure`), **Pyromane** (`pyromane` : chaque nuit il arrose un joueur, `cible`, ou il
     envoie `allumer: true` : tous les arrosés encore en vie brûlent à l'aube, cause `brule` ; `arroses` dans son
     `lg_secret`), **Assassin** (`assassin` : tue un joueur chaque nuit, cause `assassine` ; les loups ne peuvent pas
-    le dévorer, sauf si, mordu par un vampire, il reste seul face à eux : sinon la partie ne finirait jamais). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
+    le dévorer). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
   - **Capitaine** (option `capitaine` de `lg_demarrer`, automatique dès 9 joueurs) : élu au premier jour (phase
     `election`, `lg_voter`, on peut voter pour soi), sa voix compte double, il nomme son successeur en mourant
     (phase `succession`, `lg_tir` avec `cible` ; au hasard sinon).
