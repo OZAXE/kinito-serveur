@@ -96,7 +96,7 @@ from jeux.buckshot import (
     bt_tirer,
 )
 from jeux.picolopoly import (
-    pp_demarrer, pp_joueur_parti, pp_publier, pp_rearmer_si_attendu, pp_traiter,
+    pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
 )
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
@@ -105,7 +105,7 @@ from jeux.quidenous import qn_demarrer, qn_programmer, qn_publier, qn_traiter
 from jeux.tournee import tr_demarrer, tr_programmer, tr_publier, tr_traiter
 from jeux.loupgarou import lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
-from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_traiter
+from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_programmer, td_traiter
 from jeux.conquete import sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
 
@@ -577,6 +577,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
         salon["joueurs"].append(joueur)
         retour = False
         arrivee_en_partie(salon, joueur)
+        relancer_minuteur(code_salon, salon)
 
     annuler_liberation(salon)
     liberer_autres_tables(code_salon, joueur["nom"])
@@ -693,6 +694,20 @@ def _casino_arrivee(salon, joueur):
     asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
 
 
+def relancer_minuteur(code_salon, salon):
+    """
+    Le minuteur d un jeu s arrete quand plus personne n est a table, et c est
+    le retour d un joueur de la partie qui le relance. Si le premier a revenir
+    n en fait pas partie (spectateur, nouveau venu), rien ne le relancait : il
+    regardait une partie figee. A appeler a chaque arrivee.
+    """
+    jeu = JEUX.get(salon.get("jeu"))
+    if salon.get("etat") is None or jeu is None or jeu.programmer is None:
+        return
+    if all(salon.get(cle) is None or salon[cle].done() for cle in jeu.minuteurs):
+        jeu.programmer(code_salon)
+
+
 async def revenir(code_salon, salon, joueur, annoncer=True):
     """Le joueur reprend sa place (apres une coupure ou un silence)."""
     etait_parti = joueur.get("parti")
@@ -705,6 +720,16 @@ async def revenir(code_salon, salon, joueur, annoncer=True):
     jeu = JEUX.get(salon.get("jeu"))
     if jeu is not None and jeu.joueur_revenu is not None:
         jeu.joueur_revenu(code_salon, salon, joueur["index"])
+    relancer_minuteur(code_salon, salon)
+    if jeu is not None and jeu.etat_public is not None:
+        # Les autres le voient revenu, et le temps qu on lui rend. Sinon il
+        # restait grise chez eux jusqu au coup suivant (et impossible a
+        # designer dans Qui de nous ?), avec un chrono deja a zero.
+        # Lui recoit tout avec son instantane.
+        message = jeu.etat_public(etat, time.time())
+        for j in list(salon["joueurs"]):
+            if j is not joueur and not j.get("parti"):
+                await envoyer(j, message)
     if salon.get("jeu") == "kinito":
         # Le retour a pu relancer une partie en attente (kinito_reprendre) :
         # toute la table doit le voir, pas seulement le revenant. Sinon les
@@ -1177,7 +1202,8 @@ async def traiter_message(code_salon, joueur, message):
 class Jeu:
     def __init__(self, nom, titre, page, demarrage, possede, demarrer, traiter, instantane,
                  joueur_parti=None, joueur_revenu=None, arrivee=None,
-                 peut_relancer=None, minuteurs=(), min_joueurs=2, max_joueurs=8):
+                 peut_relancer=None, minuteurs=(), programmer=None, etat_public=None,
+                 min_joueurs=2, max_joueurs=8):
         self.nom = nom
         self.titre = titre
         self.page = page                    # page du site qui joue ce jeu
@@ -1193,6 +1219,8 @@ class Jeu:
         # est fini (sinon un double clic remettait tout a zero).
         self.peut_relancer = peut_relancer or (lambda etat: False)
         self.minuteurs = minuteurs          # cles des minuteurs dans le salon
+        self.programmer = programmer        # (code) : rearme le minuteur (voir relancer_minuteur)
+        self.etat_public = etat_public      # (etat, maintenant) : envoye aux autres quand un joueur revient
         self.min_joueurs = min_joueurs
         self.max_joueurs = max_joueurs
 
@@ -1420,66 +1448,77 @@ JEUX = {
         lambda code, m: pp_demarrer(code, m.get("difficulte")), pp_traiter, _picolopoly_instantane,
         joueur_parti=pp_joueur_parti, joueur_revenu=_pp_revenu, arrivee=_picolopoly_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pp_minuteur",),
+        programmer=pp_programmer,
         min_joueurs=PP_JOUEURS_MIN, max_joueurs=PP_JOUEURS_MAX),
     "menteur": Jeu(
         "menteur", "Cal 12", "menteur-3d-jeu.html", "mt_demarrer", _prefixe("mt_"),
         lambda code, m: mt_demarrer(code, m.get("mode")), mt_traiter, _menteur_instantane,
         joueur_parti=_mt_parti, joueur_revenu=_mt_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mt_minuteur",),
+        programmer=mt_programmer,
         min_joueurs=MT_JOUEURS_MIN, max_joueurs=MT_JOUEURS_MAX),
     "casino": Jeu(
         "casino", "Casino", "casino-3d-jeu.html", "cs_demarrer", _prefixe("cs_"),
         lambda code, m: cs_demarrer(code), cs_traiter, _casino_instantane,
         joueur_parti=_cs_parti, joueur_revenu=_cs_revenu, arrivee=_casino_arrivee,
         minuteurs=("cs_minuteur",),
+        programmer=cs_programmer,
         min_joueurs=CS_JOUEURS_MIN, max_joueurs=CS_JOUEURS_MAX),
     "undercover": Jeu(
         "undercover", "Undercover", "undercover-3d-jeu.html", "uc_demarrer", _prefixe("uc_"),
         uc_demarrer, uc_traiter, _undercover_instantane,
         joueur_parti=_uc_parti, joueur_revenu=_uc_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("uc_minuteur",),
+        programmer=uc_programmer, etat_public=uc_etat_public,
         min_joueurs=UC_JOUEURS_MIN, max_joueurs=UC_JOUEURS_MAX),
     "telephone": Jeu(
         "telephone", "Gribouillophone", "telephone-jeu.html", "td_demarrer", _prefixe("td_"),
         td_demarrer, td_traiter, _telephone_instantane,
         joueur_parti=_td_parti, joueur_revenu=_td_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("td_minuteur",),
+        programmer=td_programmer, etat_public=td_etat_public,
         min_joueurs=TD_JOUEURS_MIN, max_joueurs=TD_JOUEURS_MAX),
     "conquete": Jeu(
         "conquete", "Royaumes", "conquete-3d-jeu.html", "sw_demarrer", _prefixe("sw_"),
         sw_demarrer, sw_traiter, _conquete_instantane,
         joueur_parti=_sw_parti, joueur_revenu=_sw_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("sw_minuteur",),
+        programmer=sw_programmer,
         min_joueurs=SW_JOUEURS_MIN, max_joueurs=SW_JOUEURS_MAX),
     "justepinte": Jeu(
         "justepinte", "Le Juste Pinte", "justepinte-3d-jeu.html", "jp_demarrer", _prefixe("jp_"),
         jp_demarrer, jp_traiter, _justepinte_instantane,
         joueur_parti=_jp_parti, joueur_revenu=_jp_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("jp_minuteur",),
+        programmer=jp_programmer, etat_public=jp_etat_public,
         min_joueurs=JP_JOUEURS_MIN, max_joueurs=JP_JOUEURS_MAX),
     "quidenous": Jeu(
         "quidenous", "Qui de nous ?", "quidenous-3d-jeu.html", "qn_demarrer", _prefixe("qn_"),
         qn_demarrer, qn_traiter, _quidenous_instantane,
         joueur_parti=_qn_parti, joueur_revenu=_qn_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("qn_minuteur",),
+        programmer=qn_programmer, etat_public=qn_etat_public,
         min_joueurs=QN_JOUEURS_MIN, max_joueurs=QN_JOUEURS_MAX),
     "tournee": Jeu(
         "tournee", "La Tournée", "tournee-3d-jeu.html", "tr_demarrer", _prefixe("tr_"),
         tr_demarrer, tr_traiter, _tournee_instantane,
         joueur_parti=_tr_parti, joueur_revenu=_tr_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("tr_minuteur",),
+        programmer=tr_programmer,
         min_joueurs=TR_JOUEURS_MIN, max_joueurs=TR_JOUEURS_MAX),
     "loupgarou": Jeu(
         "loupgarou", "Loup-Garou", "loupgarou-3d-jeu.html", "lg_demarrer", _prefixe("lg_"),
         lg_demarrer, lg_traiter, _loupgarou_instantane,
         joueur_parti=_lg_parti, joueur_revenu=_lg_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("lg_minuteur",),
+        programmer=lg_programmer, etat_public=lg_etat_public,
         min_joueurs=LG_JOUEURS_MIN, max_joueurs=LG_JOUEURS_MAX),
     "pichenette": Jeu(
         "pichenette", "Pichenette FC", "pichenette-3d-jeu.html", "pf_demarrer", _prefixe("pf_"),
         pf_demarrer, pf_traiter, _pichenette_instantane,
         joueur_parti=_pf_parti, joueur_revenu=_pf_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pf_minuteur",),
+        programmer=pf_programmer,
         min_joueurs=PF_JOUEURS_MIN, max_joueurs=PF_JOUEURS_MAX),
 }
 

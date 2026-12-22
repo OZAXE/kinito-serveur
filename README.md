@@ -19,7 +19,11 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
-- `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire).
+- `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
+  jamais planter à cause de la base.
+- `bots.py` : cerveaux des bots du mode test, un par jeu, purs. La place à table et la boucle de jeu des bots sont dans
+  `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
+- `protection.py` : garde-fous (débit, taille, connexions par IP).
 
 ## Une soirée, ses tables
 
@@ -45,6 +49,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   le même jeu en cours ne se relance que s'il est fini ; un autre jeu le remplace (le nombre de joueurs
   est vérifié avant, pour ne pas détruire la partie en cours). Le serveur diffuse alors
   `{"type": "salon_jeu", "jeu", "titre", "page"}`.
+- Remplacer un autre jeu **pas fini** exige `"remplacer": true` (envoyé par le site seulement après confirmation) ; sinon seul
+  le demandeur reçoit un refus et la partie continue (`lancer_jeu`).
+- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
@@ -90,6 +97,12 @@ Elle connaît les joueurs par leur **nom**. Les jeux signalent leurs résultats 
 `signaler(code, jeu, type, gagnants, perdants, details)` : fin de manche (Kinito, Buckshot),
 victoire (BeerBattle, Menteur, Picopoly), fin de jeu (remplacement ou retour au salon).
 Une couche survit à la libération du salon (son code n'est pas redonné) et au redémarrage du serveur.
+
+Couches actuelles : Enquête (`enq`, `enquete_couche.py`, packs `enquetes/*.json`, chiffres dans `enquete_config.json`), Bingo
+de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) et tirage des récipients (`rcp`,
+`recipients_couche.py`, moteur `recipients.py`), sans onglet dans les jeux. Leurs pages ouvrent
+`/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
+(`Couche.gorgees_heure`).
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -207,7 +220,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   impaires : dessin, paires : description. L'étape finit quand tous les présents ont envoyé, ou à
   l'échéance (+ `delai_grace`) : ce qui manque est rempli par le brouillon, sinon page vide ou « ... ».
 - Messages : `td_contribuer` (`contenu` : texte de 80 caractères au plus, ou dessin ; `auto: true` quand la
-  page envoie seule à zéro, compte comme un retard), `td_brouillon` (gardé pour une coupure, rien n'est
+  page envoie seule à zéro, compte comme un retard ; `etape` : facultatif, l'étape visée, un envoi arrivé
+  pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
   final `album` + `cible`), `td_reaction` (`emoji` parmi la liste de la config, diffusé en `td_reaction`).
@@ -444,7 +458,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     meurt, il devient loup), **Montreur d'Ours** (`montreur` : à l'aube, `grogne` si un voisin vivant est loup),
     **Chevalier à l'Épée Rouillée** (`chevalier` : dévoré, le premier loup vivant à sa gauche, index suivants,
     meurt à l'aube d'après, cause `rouille`), **Bouc Émissaire** (`bouc` : en cas d'égalité, c'est lui qui part),
-    **Ange** (`ange` : gagne seul s'il meurt avant la fin du premier vote), **Chien-Loup** (`chien_loup` : choisit
+    **Ange** (`ange` : gagne seul s'il meurt la nuit 1 ou au premier vote), **Chien-Loup** (`chien_loup` : choisit
     son camp avec `lg_pret` + `camp: "loups"|"village"`, village par défaut), **Sœurs** (`soeur`, 2 cartes) et
     **Frères** (`frere`, 3 cartes) qui se connaissent (`famille`).
   - Solitaires (venus des versions en ligne, seulement sur demande, chacun prend une place hors loups) :
@@ -454,7 +468,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     morsures en direct, `lg_morsure`), **Pyromane** (`pyromane` : chaque nuit il arrose un joueur, `cible`, ou il
     envoie `allumer: true` : tous les arrosés encore en vie brûlent à l'aube, cause `brule` ; `arroses` dans son
     `lg_secret`), **Assassin** (`assassin` : tue un joueur chaque nuit, cause `assassine` ; les loups ne peuvent pas
-    le dévorer). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
+    le dévorer, sauf si, mordu par un vampire, il reste seul face à eux : sinon la partie ne finirait jamais). Le Salvateur protège aussi de la morsure et de l'Assassin, pas du feu.
   - **Capitaine** (option `capitaine` de `lg_demarrer`, automatique dès 9 joueurs) : élu au premier jour (phase
     `election`, `lg_voter`, on peut voter pour soi), sa voix compte double, il nomme son successeur en mourant
     (phase `succession`, `lg_tir` avec `cible` ; au hasard sinon).
@@ -573,6 +587,7 @@ tout tourne en mémoire. `GET /` indique `"stockage": "postgres"` ou `"memoire"`
 ## Tests
 
 ```
+python tests/demarrage_essai.py          # le serveur démarre avec la commande de render.yaml, répond et crée un salon
 python tests/menteur_essai.py
 python tests/telephone_essai.py 300         # rotation, non-fuite des albums, votes, gorgées, absents
 python tests/undercover_essai.py             # règles, mot de Mr White (tolérance), égalités, non-fuite des mots
@@ -588,6 +603,7 @@ python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
+python tests/bingo_essai.py
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
