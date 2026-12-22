@@ -85,7 +85,14 @@ class Bingo(Couche):
         self._synchroniser(ctx)
         if message.get("type") in ("bng_creer", "bng_etat"):
             # Deja creee (deux hotes en meme temps), ou simple demande d etat.
-            await self._envoyer_tout(ctx, nom)
+            if message.get("type") == "bng_creer":
+                await self._publier(ctx, [])     # ceux qui avaient deja la page ouverte le voient apparaitre
+            else:
+                await self._envoyer_tout(ctx, nom)
+            return
+        if message.get("type") == "bng_main":
+            if await self.reprendre_main(ctx, nom, moteur.cle_nom(nom) in self.etat["j"], "bng_erreur"):
+                await self._publier(ctx, [])
             return
         version = self.etat["version"]
         evenements = moteur.action(self.etat, nom, message, ctx.maintenant(),

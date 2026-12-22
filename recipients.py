@@ -170,9 +170,10 @@ def action(etat, nom, message, maintenant, rng=None):
         cible = etat["p"].get(kc)
         if cible is None:
             return _erreur(nom, "Inscris-toi d'abord au tirage." if kc == k else "Ce participant n'est pas dans le tirage.")
-        nouveau = _texte(message.get("nom"), 16)
+        # Un « / » ne passe pas dans l adresse de connexion (le site fait le meme remplacement).
+        nouveau = _texte(str(message.get("nom") or "").replace("/", "-"), 16)
         kn = cle_nom(nouveau)
-        if not nouveau or any(ord(c) < 32 for c in nouveau):
+        if not nouveau.strip(".") or any(ord(c) < 32 for c in nouveau):
             return _erreur(nom, "Prénom vide ou illisible.")
         if kn != kc and kn in etat["p"]:
             return _erreur(nom, f"« {nouveau} » est déjà pris dans ce tirage.")

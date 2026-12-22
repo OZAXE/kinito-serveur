@@ -30,7 +30,7 @@ class Contexte:
     """Ce que le serveur met a disposition d une couche (reseau, horloge, sauvegarde)."""
 
     def __init__(self, code, diffuser, envoyer_nom, noms_presents, abonnes, tables,
-                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None):
+                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None, presents=None):
         self.code = code                    # code de la SOIREE (toutes tables)
         # Les couches parlent aux joueurs par leur connexion « soiree »
         # (/ws-soiree), pas par leur place a une table.
@@ -41,6 +41,7 @@ class Contexte:
         self.tables = tables                # () -> [{"code", "numero", "jeu", "joueurs"}]
         self.sauvegarder = sauvegarder      # () -> marque la couche a sauvegarder
         self.maintenant = maintenant        # () -> horodatage (secondes)
+        self.presents = presents            # () -> [noms de tous ceux qui sont la : table, page de soiree ou accueil]
         # Ce que les couches partagent entre elles (Enquete, Bingo...) :
         self.couche = couche                # (prefixe) -> autre couche de la soiree, ou None
         self.gorgees_ailleurs = gorgees_ailleurs  # (nom, maintenant) -> gorgees bues dans l heure dans les AUTRES couches
@@ -89,6 +90,29 @@ class Couche:
     def gorgees_heure(self, nom, maintenant):
         """Gorgees bues par ce joueur dans l heure a cause de cette couche (plafond commun)."""
         return 0
+
+    # --- hote ----------------------------------------------------------
+    async def reprendre_main(self, ctx, nom, inscrit, prefixe_erreur):
+        """
+        L hote n est plus la (telephone eteint, parti) : un inscrit prend sa
+        place, sinon plus personne ne pourrait lancer, annuler ou fermer.
+        Rend vrai si la main a change.
+        """
+        def cle(n):
+            return " ".join(str(n).split()).casefold()
+        refus = None
+        if not inscrit:
+            refus = "Inscris-toi d'abord pour reprendre la main."
+        elif cle(nom) == cle(self.etat["hote"]):
+            return False
+        elif cle(self.etat["hote"]) in {cle(n) for n in (ctx.presents() if ctx.presents else [])}:
+            refus = self.etat["hote"] + " est encore dans la soirée : demande-lui."
+        if refus:
+            await ctx.envoyer_nom(nom, {"type": prefixe_erreur, "message": refus})
+            return False
+        self.etat["hote"] = nom
+        self.etat["version"] += 1
+        return True
 
     # --- evenements ----------------------------------------------------
     async def echeance(self, ctx):
