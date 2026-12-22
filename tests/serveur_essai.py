@@ -231,6 +231,10 @@ if os.environ.get("LG_NUIT"):
 # --- Enquete : crediter des PE sans jouer, et chrono d archive raccourci ---
 import enquete  # noqa: E402
 
+# Mode demo : un PE a chaque tour de bots. Au rythme normal (un tirage a 1 chance sur 6 toutes les
+# 15 s), le test solo echouait par malchance une fois sur vingt.
+enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
+
 if os.environ.get("ENQ_RAPIDE"):
     for v in enquete.CONFIG["vitesses"].values():
         v["timer_consultation"] = 6

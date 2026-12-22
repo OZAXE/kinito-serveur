@@ -5,6 +5,7 @@
 // Prérequis : tests/serveur_essai.py et le site sur le port 8765.
 // Usage : node tests/menteur_annonces_navigateur.js [dossier_captures]
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const CAPTURES = process.argv[2];
@@ -20,6 +21,7 @@ async function attendreQue(test, delai) {
 (async () => {
   const nav = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: CAPTURES ? 2 : 1 });
+  await equiper(ctx, { dessiner: !!CAPTURES });
   const p = await ctx.newPage();
   const erreurs = [];
   p.on('pageerror', e => erreurs.push(e.message));

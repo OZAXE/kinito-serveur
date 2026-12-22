@@ -3,15 +3,19 @@
 # Usage : bash tests/ci_navigateur.sh <dossier du site table-de-jeu> [test ...]
 # Lance le serveur d'essai (127.0.0.1:8000) et le site (localhost:8765), joue chaque test,
 # puis donne la liste des échecs. Code de sortie 1 si au moins un test échoue.
-set -u
+set -u -o pipefail
 SITE_DIR=$(cd "${1:?dossier du site table-de-jeu}" && pwd); shift
 cd "$(dirname "$0")/.."
 
 # Tests au délai de silence normal (12 s), puis ceux qui demandent DELAI_SILENCE=30 ENQ_RAPIDE=1.
-NORMAUX="presents_navigateur mode_test_navigateur menteur_annonces_navigateur solo_navigateur undercover_navigateur conquete_navigateur telephone_navigateur telephone_modes_navigateur justepinte_navigateur quidenous_navigateur tournee_navigateur loupgarou_navigateur pichenette_navigateur navigateur"
+NORMAUX="presents_navigateur mode_test_navigateur menteur_annonces_navigateur solo_navigateur undercover_navigateur conquete_navigateur telephone_navigateur telephone_modes_navigateur justepinte_navigateur quidenous_navigateur tournee_navigateur loupgarou_navigateur pichenette_navigateur pichenette_objets_navigateur navigateur"
 LENTS="soiree_navigateur enquete_navigateur"
 LG_LENT="loupgarou_roles_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
+# Un nom inconnu ne doit pas passer pour un test réussi.
+for t in $CHOIX; do
+  [[ " $NORMAUX $LENTS $LG_LENT " == *" $t "* ]] || { echo "Test inconnu de ci_navigateur.sh : $t"; exit 1; }
+done
 garde() { [ -z "$CHOIX" ] || [[ "$CHOIX" == *" $1 "* ]]; }
 
 python -m http.server 8765 --directory "$SITE_DIR" > /tmp/site.log 2>&1 &
@@ -33,9 +37,16 @@ jouer() {
   garde "$1" || return 0
   echo "::group::$1"
   local debut=$SECONDS
-  if timeout 900 node "tests/$1.js"; then echo "-> $1 OK ($((SECONDS - debut)) s)"
+  if timeout 900 node "tests/$1.js" 2>&1 | tee /tmp/essai.log; then echo "-> $1 OK ($((SECONDS - debut)) s)"
   else echo "-> $1 ÉCHEC ($((SECONDS - debut)) s)"; ECHECS+=("$1"); fi
   echo "::endgroup::"
+  # Sur GitHub, la cause de l'échec s'affiche sur la page de la vérification, sans ouvrir le journal.
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [[ " ${ECHECS[*]:-} " == *" $1 "* ]]; then
+    local cause; cause=$(grep -E "ÉCHEC|ECHEC|Error|délai dépassé" /tmp/essai.log | head -5)
+    [ -n "$cause" ] || cause=$(tail -5 /tmp/essai.log)
+    echo "::error title=$1 en échec::$(echo "$cause" | head -1)"
+    { echo "### ❌ $1"; echo '```'; echo "$cause"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+  fi
 }
 
 phase() {  # phase "<tests>" VAR=valeur... : démarre le serveur seulement si un test de la phase est choisi
