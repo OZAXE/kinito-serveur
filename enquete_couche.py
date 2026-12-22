@@ -77,6 +77,10 @@ class Enquete(Couche):
             else:
                 await self._envoyer_tout(ctx, nom)
             return
+        if message.get("type") == "enq_main":
+            if await self.reprendre_main(ctx, nom, moteur._joueur(self.etat, nom) is not None, "enq_erreur"):
+                await self._publier(ctx, [])
+            return
         version = self.etat["version"]
         jeton = self._partager(ctx)
         try:

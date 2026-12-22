@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
+import enquete as moteur_enquete
 from couches import Couche, enregistrer
 from stockage import StockageMemoire, StockagePostgres, Sauvegarde
 
@@ -384,6 +385,96 @@ async def essai_postgres(url):
     await s.fermer()
 
 
+class BaseCapricieuse(StockageMemoire):
+    """Une base durable dont les lectures echouent un moment (Neon qui se reveille)."""
+    durable = True
+
+    def __init__(self, contenu, pannes):
+        super().__init__()
+        self._d = contenu
+        self.pannes = pannes
+
+    async def lister(self, prefixe):
+        if self.pannes:
+            self.pannes -= 1
+            raise OSError("base injoignable")
+        return await super().lister(prefixe)
+
+
+async def essai_base_en_panne_au_demarrage():
+    print("Base injoignable au demarrage : le tirage deja fait n est ni perdu ni refait")
+    base = StockageMemoire()
+    serveur.couches.clear()
+    await serveur.demarrage(base)
+    code, noms = "RCPT", ("Lea", "Max", "Zoe")
+    for nom in noms:
+        await serveur.couche_action(code, nom, {"type": "rcp_creer"})
+        await serveur.couche_action(code, nom, {"type": "rcp_rejoindre"})
+    await serveur.couche_action(code, "Lea", {"type": "rcp_tirer"})
+    chaine = list(serveur.couches[code]["rcp"].etat["chaine"])
+    await serveur.sauvegarde.vider()
+
+    serveur.couches.clear()
+    delai, serveur.REESSAI_BASE = serveur.REESSAI_BASE, 0.05
+    muette = BaseCapricieuse(base._d, pannes=3)
+    await serveur.demarrage(muette)
+    ws = FauxWS()
+    await serveur.abonner(code, "Lea", ws)
+    await serveur.couche_action(code, "Lea", {"type": "rcp_creer"})
+    verifier(code not in serveur.couches and "rcp_erreur" in ws.types(), "aucun tirage cree par-dessus pendant la panne")
+    await asyncio.sleep(0.4)
+    rcp = serveur.couches.get(code, {}).get("rcp")
+    verifier(rcp is not None and rcp.etat["chaine"] == chaine, "base revenue : le meme tirage reapparait")
+    verifier("rcp_moi" in ws.types() and not serveur.base_muette, "  et la page deja ouverte le recoit")
+
+    # Pas de base du tout au demarrage (repli en memoire), puis elle repond.
+    serveur.couches.clear()
+    vrai, os.environ["DATABASE_URL"] = serveur.creer_stockage, "postgresql://essai"
+    essais = [StockageMemoire(), StockageMemoire(), BaseCapricieuse(base._d, pannes=0)]
+
+    async def creer():
+        return essais.pop(0)
+    serveur.creer_stockage = creer
+    try:
+        await serveur.demarrage()
+        verifier(serveur.base_muette, "repli en memoire : le serveur sait que des soirees manquent")
+        await asyncio.sleep(0.4)
+        rcp = serveur.couches.get(code, {}).get("rcp")
+        verifier(rcp is not None and rcp.etat["chaine"] == chaine and serveur.stock.durable, "la base est reprise toute seule")
+    finally:
+        serveur.creer_stockage = vrai
+        del os.environ["DATABASE_URL"]
+        serveur.REESSAI_BASE = delai
+        serveur.couches.clear()
+        serveur.abonnes_soirees.clear()
+
+
+async def essai_reprendre_la_main():
+    print("Bingo et Enquete : creation annoncee a tous, et un inscrit remplace l hote absent")
+    for prefixe in ("bng", "enq"):
+        serveur.couches.clear()
+        serveur.abonnes_soirees.clear()
+        code, pages = "MAIN", {n: FauxWS() for n in ("Lea", "Max", "Zoe")}
+        for nom, ws in pages.items():
+            await serveur.abonner(code, nom, ws)
+        await serveur.couche_action(code, "Lea", {"type": prefixe + "_creer"})
+        verifier(all(prefixe + "_etat" in ws.types() for ws in pages.values()), f"{prefixe} : les pages deja ouvertes voient la creation")
+        etat = serveur.couches[code][prefixe].etat
+        # A l Enquete, on s inscrit en choisissant son portrait.
+        inscription = {"type": "bng_rejoindre"} if prefixe == "bng" else {"type": "enq_portrait", "portrait": moteur_enquete.PACKS[etat["univers"]]["portraits"][1]["id"]}
+        await serveur.couche_action(code, "Max", inscription)
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea" and prefixe + "_erreur" in pages["Max"].types(), "  refuse tant que l hote est la")
+        serveur.desabonner(code, next(e for e in serveur.abonnes_soirees[code].values() if e["nom"] == "Lea"))
+        await serveur.couche_action(code, "Paul", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea", "  refuse a qui n est pas inscrit")
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Max", "  accorde a un inscrit une fois l hote parti")
+        verifier([m for m in pages["Zoe"].recus if m["type"] == prefixe + "_etat"][-1]["hote"] == "Max", "  et annonce a tous")
+    serveur.couches.clear()
+    serveur.abonnes_soirees.clear()
+
+
 async def essai_changer_de_jeu_apres_abandon():
     print("Changer de jeu quand tout le monde a quitte la partie")
     await serveur.demarrage(StockageMemoire())
@@ -481,6 +572,8 @@ async def essai_retours_en_partie():
 async def principal():
     await essai_changement_de_jeu()
     await essai_couches()
+    await essai_base_en_panne_au_demarrage()
+    await essai_reprendre_la_main()
     await essai_tables()
     await essai_changer_de_jeu_apres_abandon()
     await essai_places_et_retours()

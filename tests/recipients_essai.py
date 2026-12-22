@@ -188,6 +188,10 @@ def essai_renommer():
     verifier(r.vue_privee(e, "Tom")["renomme_en"] == "Tomtom", "  même après deux changements")
     formes = {tuple(sorted(r.vue_privee(e, x).keys())) for x in ["Tom", "Tomtom", "Inconnu", "Enzo C"]}
     verifier(len(formes) == 1, "  vues privées toujours de même forme")
+    r.action(e, "Tomtom", {"type": "rcp_renommer", "nom": "Tom/Tim"}, 1009.0)
+    verifier("tom-tim" in e["p"] and r.vue_privee(e, "Tom-Tim")["donne_a"] == dest_tom, "« / » devient « - » : le prénom reste joignable")
+    ev = r.action(e, "Tom-Tim", {"type": "rcp_renommer", "nom": ".."}, 1010.0)
+    verifier(ev[0]["msg"]["type"] == "rcp_erreur" and "tom-tim" in e["p"], "un prénom fait de points est refusé")
     for i in range(5):
         r.action(e, "Enzo C", {"type": "rcp_reveler"}, 1010.0 + i)
     verifier(e["phase"] == "revele" and "Léa la boss" in json.dumps(r.vue_publique(e)["revelees"], ensure_ascii=False), "la révélation suit avec les nouveaux prénoms")

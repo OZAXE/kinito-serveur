@@ -143,8 +143,8 @@ app = FastAPI(lifespan=cycle_de_vie)
 # les 8 s. Les limites laissent cette marge, mais bloquent un script qui
 # ouvre des milliers de connexions ou essaie les codes un par un.
 # =============================================================
-CONNEXIONS_PAR_IP = 40          # WebSockets ouvertes en meme temps
-OUVERTURES_PAR_IP = 120         # nouvelles WebSockets par minute
+CONNEXIONS_PAR_IP = 120         # WebSockets ouvertes en meme temps (20 telephones, jeu + Enquete + Bingo + tirage)
+OUVERTURES_PAR_IP = 300         # nouvelles WebSockets par minute
 REQUETES_PAR_IP = 600           # requetes HTTP par minute
 CREATIONS_PAR_IP = 30           # soirees / tables creees ou rouvertes par minute
 RATES_PAR_IP = 30               # codes inexistants essayes par minute
@@ -1726,6 +1726,7 @@ def _contexte(soiree, couche):
         maintenant=time.time,
         couche=lambda prefixe: couches.get(soiree, {}).get(prefixe),
         gorgees_ailleurs=lambda nom, t: _gorgees_ailleurs(soiree, couche, nom, t),
+        presents=lambda: [p["nom"] for p in presents_soiree(soiree, _tables(soiree))],
     )
 
 
@@ -1815,6 +1816,12 @@ async def _couche_action_brute(code_salon, nom, message):
         # Pas encore de couche de ce type dans la soiree : seule sa classe
         # decide si ce message en cree une (ex. l hote lance l Enquete).
         classe = TYPES_COUCHES[prefixe]
+        if base_muette and prefixe == "rcp":
+            # Un tirage existe peut-etre deja dans la base : n en creer aucun par-dessus.
+            await envoyer_nom(code_salon, nom, {
+                "type": "rcp_erreur",
+                "message": "Le serveur n'a pas encore retrouvé ses sauvegardes : réessaie dans une minute."})
+            return
         try:
             couche = await classe.creer(code_salon, nom, message)
         except Exception:
@@ -1908,31 +1915,85 @@ async def _signaler(code_salon, salon, table, jeu, type_evt, gagnants, perdants,
         await _appeler_couche(code_salon, couche, couche.evenement_jeu, evenement)
 
 
+# Vrai tant que la base prevue (DATABASE_URL) n a pas pu etre relue : des soirees
+# sauvegardees (le tirage des recipients) existent peut-etre sans qu on les voie.
+base_muette = False
+_reprise_base = None
+REESSAI_BASE = 10           # secondes entre deux essais
+
+
 async def demarrage(stockage=None):
     """Au lancement du serveur : ouvre le stockage et recharge les couches en cours."""
-    global stock, sauvegarde
+    global stock, sauvegarde, base_muette, _reprise_base
+    prevue = stockage is None and bool(os.environ.get("DATABASE_URL", "").strip())
     stock = stockage if stockage is not None else await creer_stockage()
     sauvegarde = Sauvegarde(stock)
+    if _reprise_base is not None:
+        _reprise_base.cancel()
+        _reprise_base = None
+    base_muette = (prevue and not stock.durable) or await _recharger_couches(stock) is None
+    if base_muette:
+        _reprise_base = asyncio.ensure_future(_retrouver_base())
+
+
+async def _recharger_couches(source):
+    """
+    Importe les couches sauvegardees, sans toucher a celles deja en memoire.
+    Rend les soirees retrouvees, ou None si la base n a pas repondu.
+    """
     try:
-        lignes = await stock.lister("couche:")
+        lignes = await source.lister("couche:")
     except Exception:
         journal.exception("Lecture des couches sauvegardees impossible")
-        lignes = []
+        return None
+    retrouvees = set()
     for cle, valeur in lignes:
         try:
             _, code, prefixe = cle.split(":", 2)
             classe = TYPES_COUCHES.get(prefixe)
-            if classe is None:
+            if classe is None or prefixe in couches.get(code, {}):
                 continue
             couche = classe.importer(code, valeur["donnees"])
             couches.setdefault(code, {})[prefixe] = couche
             _apres_couche(code, couche)
+            retrouvees.add(code)
         except Exception:
             journal.exception("Couche sauvegardee illisible : %s", cle)
+    return retrouvees
+
+
+async def _retrouver_base():
+    """
+    La base n a pas repondu au demarrage (Neon en veille, coupure) : on reessaie
+    jusqu a la retrouver. Avant, le serveur restait en memoire jusqu a son
+    prochain redemarrage, et un tirage deja fait semblait ne plus exister.
+    """
+    global stock, base_muette
+    while base_muette:
+        await asyncio.sleep(REESSAI_BASE)
+        source = stock if stock.durable else await creer_stockage()
+        if not source.durable:
+            continue
+        retrouvees = await _recharger_couches(source)
+        if retrouvees is None:
+            if source is not stock:
+                await source.fermer()
+            continue
+        stock = sauvegarde.stockage = source
+        base_muette = False
+        for code, par_code in list(couches.items()):
+            for couche in par_code.values():
+                _sauvegarder_couche(code, couche)
+        # Les pages deja ouvertes voient reapparaitre leur Enquete, Bingo ou tirage.
+        for code in retrouvees:
+            for nom in _abonnes(code):
+                await couches_arrivee(code, nom)
 
 
 async def arret():
     """A l arret (redeploiement) : la derniere sauvegarde part avant de couper."""
+    if _reprise_base is not None:
+        _reprise_base.cancel()
     if sauvegarde is not None:
         await sauvegarde.vider()
     if stock is not None:

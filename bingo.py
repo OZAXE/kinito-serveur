@@ -156,7 +156,7 @@ def action(etat, nom, message, maintenant, rng=random, config=None, connectes=No
             etat["version"] += 1
         return []
     if t == "bng_quitter":
-        return _quitter(etat, nom, maintenant, config)
+        return _quitter(etat, nom, maintenant, rng, config, connectes, ailleurs)
     hote = cle_nom(nom) == cle_nom(etat["hote"])
     if t == "bng_config":
         if not hote:
@@ -226,7 +226,7 @@ def _configurer(etat, nom, message, config):
     return []
 
 
-def _quitter(etat, nom, maintenant, config):
+def _quitter(etat, nom, maintenant, rng, config, connectes, ailleurs):
     """Ne plus jouer au bingo (sa grille est oubliee, ses annonces retirees)."""
     k = cle_nom(nom)
     if k not in etat["j"] or etat["phase"] == "fin":
@@ -237,6 +237,9 @@ def _quitter(etat, nom, maintenant, config):
     del etat["j"][k]
     etat["joueurs"] = [n for n in etat["joueurs"] if cle_nom(n) != k]
     etat["version"] += 1
+    # Le jury jugeait son BINGO : au suivant, sinon la file restait bloquee.
+    if etat["phase"] == "jeu" and etat["audit"] is None:
+        return demarrer_audit(etat, maintenant, rng, config, connectes, ailleurs)
     return []
 
 

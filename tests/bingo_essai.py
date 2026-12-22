@@ -203,6 +203,19 @@ def essai_jury_file():
     verifier(e["j"]["lea"]["points"] == 1, "jurés absents : « Vu » par défaut, pas de blocage")
 
 
+def essai_quitter_pendant_l_audit():
+    print("Quitter pendant que le jury vérifie son BINGO")
+    e, rng = partie(4)
+    noms = list(e["joueurs"])
+    t = 5000.0
+    for nom in noms[:2]:
+        cocher_tout(e, nom, range(4), t, rng)
+        b.action(e, nom, {"type": "bng_bingo"}, t + 500, rng)
+    verifier(e["audit"]["joueur"] == b.cle_nom(noms[0]) and len(e["file"]) == 1, "un BINGO au jury, un autre dans la file")
+    b.action(e, noms[0], {"type": "bng_quitter"}, t + 501, rng)
+    verifier(e["audit"] and e["audit"]["joueur"] == b.cle_nom(noms[1]) and not e["file"], "le premier quitte : le jury passe au suivant")
+
+
 def essai_grille_pleine():
     print("Grille pleine")
     e, rng = partie(2, "flash")
@@ -342,6 +355,7 @@ essai_tirage()
 essai_cochage()
 essai_bingo_audit()
 essai_jury_file()
+essai_quitter_pendant_l_audit()
 essai_grille_pleine()
 essai_plafond_commun()
 essai_fin_et_non_fuite()

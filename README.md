@@ -109,6 +109,9 @@ Elle connaît les joueurs par leur **nom**. Les jeux signalent leurs résultats 
 `signaler(code, jeu, type, gagnants, perdants, details)` : fin de manche (Kinito, Buckshot),
 victoire (BeerBattle, Menteur, Picopoly), fin de jeu (remplacement ou retour au salon).
 Une couche survit à la libération du salon (son code n'est pas redonné) et au redémarrage du serveur.
+Sa création est annoncée à toutes les pages déjà ouvertes. Hôte parti (Enquête et Bingo) : `enq_main` / `bng_main`
+donne la main à l'inscrit qui la demande, refusé (`enq_erreur` / `bng_erreur`) si l'hôte est encore dans la soirée
+ou si le demandeur n'est pas inscrit. Le tirage des récipients n'est pas concerné.
 
 Couches actuelles : Enquête (`enq`, `enquete_couche.py`, packs `enquetes/*.json`, chiffres dans `enquete_config.json`), Bingo
 de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) et tirage des récipients (`rcp`,
@@ -128,7 +131,7 @@ Le métier du badge est purement visuel, sans effet en jeu.
   en a besoin pour choisir le récipient, et l'organisateur reçoit la liste. `metier_ok` (faux si non indiqué) dans chaque participant de `rcp_etat`.
 - `rcp_creer` (l'organisateur, crée la couche), `rcp_rejoindre`, `rcp_badge`
   (`metier` : identifiant du catalogue du site, `libre` : libellé ≤ 28 car., `photo` : data URL JPEG/WebP
-  ≤ 14 000 car., `""` pour l'effacer), `rcp_renommer {nom, qui?}` (changer son prénom, ou celui de `qui` pour l'organisateur : même place, même receveur, refusé si déjà pris ; `rcp_renomme` à l'ancien prénom, et `renomme_en` dans `rcp_moi` d'un téléphone qui revient avec l'ancien), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
+  ≤ 14 000 car., `""` pour l'effacer), `rcp_renommer {nom, qui?}` (changer son prénom, ou celui de `qui` pour l'organisateur : même place, même receveur, refusé si déjà pris, `/` remplacé par `-` ; `rcp_renomme` à l'ancien prénom, et `renomme_en` dans `rcp_moi` d'un téléphone qui revient avec l'ancien), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
 - Organisateur seulement : `rcp_exclure {nom}` (avant le tirage), `rcp_hote {nom}` (passer la main),
   `rcp_tirer` (3 à 20 inscrits), `rcp_annuler` (retour aux inscriptions, tirage perdu),
   `rcp_reveler` (paire suivante), `rcp_tout_reveler`, `rcp_cacher` (révélation remise à zéro, tirage gardé), `rcp_fermer`.
@@ -595,6 +598,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 `DATABASE_URL` (variable d'environnement Render, jamais dans le dépôt) : base Postgres Neon, Francfort.
 Une table `donnees (cle, valeur jsonb, maj)` créée au démarrage. Sans la variable, ou base injoignable,
 tout tourne en mémoire. `GET /` indique `"stockage": "postgres"` ou `"memoire"`.
+Base injoignable **au démarrage** : le serveur la recherche toutes les 10 s (`REESSAI_BASE`) et reprend alors les
+soirées sauvegardées, sans rien écraser ; d'ici là, `rcp_creer` est refusé pour ne pas refaire un tirage déjà fait.
 
 ## Tests
 
