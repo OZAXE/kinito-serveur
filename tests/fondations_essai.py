@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
+import enquete as moteur_enquete
 from couches import Couche, enregistrer
 from stockage import StockageMemoire, StockagePostgres, Sauvegarde
 
@@ -478,12 +479,39 @@ async def essai_changer_de_jeu_apres_abandon():
     serveur.salons.clear()
 
 
+async def essai_reprendre_la_main():
+    print("Bingo et Enquete : creation annoncee a tous, et un inscrit remplace l hote absent")
+    for prefixe in ("bng", "enq"):
+        serveur.couches.clear()
+        serveur.abonnes_soirees.clear()
+        code, pages = "MAIN", {n: FauxWS() for n in ("Lea", "Max", "Zoe")}
+        for nom, ws in pages.items():
+            await serveur.abonner(code, nom, ws)
+        await serveur.couche_action(code, "Lea", {"type": prefixe + "_creer"})
+        verifier(all(prefixe + "_etat" in ws.types() for ws in pages.values()), f"{prefixe} : les pages deja ouvertes voient la creation")
+        etat = serveur.couches[code][prefixe].etat
+        # A l Enquete, on s inscrit en choisissant son portrait.
+        inscription = {"type": "bng_rejoindre"} if prefixe == "bng" else {"type": "enq_portrait", "portrait": moteur_enquete.PACKS[etat["univers"]]["portraits"][1]["id"]}
+        await serveur.couche_action(code, "Max", inscription)
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea" and prefixe + "_erreur" in pages["Max"].types(), "  refuse tant que l hote est la")
+        serveur.desabonner(code, next(e for e in serveur.abonnes_soirees[code].values() if e["nom"] == "Lea"))
+        await serveur.couche_action(code, "Paul", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Lea", "  refuse a qui n est pas inscrit")
+        await serveur.couche_action(code, "Max", {"type": prefixe + "_main"})
+        verifier(etat["hote"] == "Max", "  accorde a un inscrit une fois l hote parti")
+        verifier([m for m in pages["Zoe"].recus if m["type"] == prefixe + "_etat"][-1]["hote"] == "Max", "  et annonce a tous")
+    serveur.couches.clear()
+    serveur.abonnes_soirees.clear()
+
+
 async def principal():
     await essai_changement_de_jeu()
     await essai_couches()
     await essai_tables()
     await essai_changer_de_jeu_apres_abandon()
     await essai_base_en_panne_au_demarrage()
+    await essai_reprendre_la_main()
     url = os.environ.get("TEST_DATABASE_URL")
     if url:
         await essai_postgres(url)
