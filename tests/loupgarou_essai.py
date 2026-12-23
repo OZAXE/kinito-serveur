@@ -15,6 +15,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import loupgarou as L
+import scrutin
 
 ROLES_SECRETS = set(L.LG_ROLES)
 
@@ -42,6 +43,7 @@ def verifier_composition():
                     assert nb_loups(r2) >= 2
     assert L.lg_composition(8).count("loup") == 2
     assert L.lg_composition(6).count("loup") == 1
+    assert L.lg_composition(7).count("loup") == 1
     assert set(L.lg_composition(8)) == {"loup", "villageois", "cartomancienne", "videur", "herboriste", "braconnier"}
     assert L.lg_composition(5, 1, []) == ["loup"] + ["villageois"] * 4
     assert len(L.lg_composition(20)) == 20 and nb_loups(L.lg_composition(20)) == 5
@@ -234,7 +236,7 @@ def scenario_regles():
     """Une partie dirigee, pour verifier chaque regle une par une."""
     rnd = random.Random(1)
     noms = ["Ana", "Bob", "Cyd", "Dan", "Eve", "Fox", "Gus", "Hal"]
-    etat = L.lg_initialiser(noms, 0, loups=2, speciaux=list(L.LG_SPECIAUX), alea=rnd)
+    etat = L.lg_initialiser(noms, 0, loups=2, speciaux=list(L.LG_SPECIAUX), alea=rnd, nuit_calme=False)
     # Roles imposes pour le scenario.
     etat["roles"] = ["loup", "loup", "cartomancienne", "videur", "herboriste", "braconnier", "villageois", "villageois"]
     etat["vampires"] = [r == "vampire" for r in etat["roles"]]
@@ -271,6 +273,7 @@ def scenario_regles():
     votes = {0: 7, 1: 7, 2: 0, 3: 0, 4: 7, 5: 7, 6: None, 7: None}
     for i, c in votes.items():
         L.lg_action(etat, i, {"type": "lg_voter", "cible": c}, t)
+    depouille(etat)
     a = etat["annonce"]
     assert etat["phase"] == "verdict" and a["elimine"] == 7 and not etat["vivants"][7]
     assert etat["gorgees"][7] == L._G["elimine"]
@@ -321,6 +324,7 @@ def scenario_loups_gagnent():
     L.lg_action(etat, 0, {"type": "lg_voter", "cible": 2}, 1000)
     L.lg_action(etat, 3, {"type": "lg_voter", "cible": 2}, 1000)
     L.lg_action(etat, 2, {"type": "lg_voter", "cible": 0}, 1000)
+    depouille(etat)
     assert etat["phase"] == "verdict" and etat["annonce"]["elimine"] == 2
     L.lg_expirer(etat, 5000)
     assert etat["phase"] == "fin" and etat["final"]["vainqueur"] == "loups"
@@ -349,9 +353,70 @@ def scenario_egalite_et_absents():
     L.lg_action(etat, 3, {"type": "lg_voter", "cible": 0}, 300)
     assert etat["phase"] == "debat"
     L.lg_action(etat, 4, {"type": "lg_voter", "cible": None}, 300)
+    # L absente (telephone en veille ?) a un moment pour revenir, puis on avance sans elle.
+    assert etat["phase"] == "debat" and etat["scrutin"]["cloture"] == "absent"
+    assert etat["echeance"] == 300 + scrutin.DELAI_ABSENT
+    L.lg_expirer(etat, etat["echeance"])
     assert etat["phase"] == "verdict", "l absente ne bloque pas le vote"
+    assert etat["oublies"] == [1]
     assert etat["annonce"]["elimine"] is None and etat["annonce"]["egalite"]
     assert etat["annonce"]["sans_vote"] == []
+
+
+def scenario_fin_du_vote():
+    """Compte a rebours, changement d avis, « +1 min », absent qui revient."""
+    etat = partie(["loup", "villageois", "villageois", "villageois", "villageois"])
+    tous_prets(etat)
+    faire_nuit(etat, {0: 4})
+    suite(etat)
+    vote = lambda i, c, t: L.lg_action(etat, i, {"type": "lg_voter", "cible": c}, t)  # noqa: E731
+    debut = etat["echeance"] - L._D["debat"]
+    vote(0, 1, debut + 1), vote(1, 0, debut + 1), vote(2, 1, debut + 2)
+    assert etat["echeance"] == debut + L._D["debat"], "il manque quelqu un : le chrono ne bouge pas"
+    vote(3, 1, debut + 10)
+    assert etat["phase"] == "debat" and etat["echeance"] == debut + 10 + scrutin.DELAI_CLOTURE
+    vote(3, 0, debut + 12)                       # il change d avis pendant le compte a rebours
+    assert etat["votes"]["3"] == 0 and etat["echeance"] == debut + 12 + scrutin.DELAI_CLOTURE
+    L.lg_action(etat, 2, {"type": "lg_prolonger"}, debut + 13)
+    assert etat["echeance"] == debut + 13 + scrutin.PROLONGATION and etat["scrutin"]["pause"]
+    vote(2, 0, debut + 20)
+    assert etat["echeance"] == debut + 20 + scrutin.DELAI_CLOTURE, "un vote relance le compte a rebours"
+    L.lg_action(etat, 2, {"type": "lg_prolonger"}, debut + 21)
+    assert L.lg_action(etat, 2, {"type": "lg_prolonger"}, debut + 22)[0]["msg"]["type"] == "erreur"
+    assert L.lg_action(etat, 4, {"type": "lg_prolonger"}, debut + 22)[0]["msg"]["type"] == "erreur", "un fantome"
+    # Un absent revient pendant qu on l attend : il vote, et son vote compte.
+    del etat["votes"]["1"]
+    L.lg_joueur_parti(etat, 1, debut + 30)
+    vote(2, 0, debut + 30)
+    assert etat["scrutin"]["cloture"] == "absent"
+    L.lg_joueur_revenu(etat, 1, debut + 40)
+    assert etat["scrutin"]["cloture"] is None and etat["echeance"] >= debut + 40 + scrutin.DELAI_ABSENT
+    vote(1, 0, debut + 45)
+    depouille(etat)
+    assert etat["annonce"]["elimine"] == 0 and len(etat["annonce"]["votes"]) == 4
+
+
+def scenario_nuit_calme():
+    """A 8, personne ne meurt la premiere nuit : loups, Assassin et potion de mort au repos."""
+    noms = [f"P{k}" for k in range(8)]
+    assert L.lg_initialiser(noms, 0)["nuit_calme"] and not L.lg_initialiser(noms[:7], 0)["nuit_calme"]
+    assert not L.lg_initialiser(noms, 0, nuit_calme=False)["nuit_calme"]
+    etat = partie(["loup", "loup", "assassin", "herboriste", "villageois", "villageois", "villageois", "villageois"])
+    etat["nuit_calme"] = True
+    tous_prets(etat)
+    assert [L.lg_vue(etat, i)["type_nuit"] for i in range(4)] == ["calme", "calme", "calme", "suspect"]
+    assert L.lg_vue(etat, 0)["loups"] == [0, 1]
+    for i in range(8):
+        L.lg_action(etat, i, {"type": "lg_nuit", "cible": (i + 1) % 8}, 0)
+    assert etat["phase"] == "potion" and etat["victime"] is None
+    assert not L._peut_soigner_ou_empoisonner(etat)
+    assert L.lg_action(etat, 3, {"type": "lg_potion", "poison": 0}, 0)[0]["msg"]["type"] == "erreur"
+    L.lg_expirer(etat, etat["echeance"])
+    assert etat["phase"] == "aube" and all(etat["vivants"]) and etat["suspects"][0] == 0
+    suite(etat)
+    voter(etat, {})
+    suite(etat)
+    assert etat["nuit"] == 2 and L._type_nuit(etat, 0) == "meute" and L._type_nuit(etat, 2) == "assassin"
 
 
 # =============================================================
@@ -359,7 +424,8 @@ def scenario_egalite_et_absents():
 # =============================================================
 def partie(roles, capitaine=False, graine=7):
     noms = [f"P{k}" for k in range(len(roles))]
-    etat = L.lg_initialiser(noms, 0, loups=1, speciaux=[], alea=random.Random(graine), capitaine=capitaine)
+    etat = L.lg_initialiser(noms, 0, loups=1, speciaux=[], alea=random.Random(graine), capitaine=capitaine,
+                            nuit_calme=False)
     etat["roles"] = list(roles)
     etat["vampires"] = [r == "vampire" for r in etat["roles"]]
     etat["composition"] = L._compte_roles(etat["roles"])
@@ -410,6 +476,13 @@ def voter(etat, votes):
     for i in range(etat["nb_joueurs"]):
         if etat["vivants"][i] and etat["phase"] in ("debat", "election") and etat["idiot_revele"] != i:
             L.lg_action(etat, i, {"type": "lg_voter", "cible": votes.get(i)}, 0)
+    depouille(etat)
+
+
+def depouille(etat):
+    """Tous ont vote : le compte a rebours se termine."""
+    assert etat["phase"] in ("debat", "election") and etat["scrutin"]["cloture"] == "vote"
+    L.lg_expirer(etat, etat["echeance"] + 0.1)
 
 
 def scenario_cupidon_et_couple_mixte():
@@ -749,6 +822,8 @@ def main():
     scenario_regles()
     scenario_loups_gagnent()
     scenario_egalite_et_absents()
+    scenario_fin_du_vote()
+    scenario_nuit_calme()
     scenario_cupidon_et_couple_mixte()
     scenario_ancien_et_pouvoirs()
     scenario_idiot_bouc_corbeau()
