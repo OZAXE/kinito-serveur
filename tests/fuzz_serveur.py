@@ -33,7 +33,7 @@ PORT = int(os.environ.get("FUZZ_PORT", "18766"))
 
 TYPES = [
     # Kinito
-    "demarrer", "lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche",
+    "demarrer", "lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche", "pari",
     # BeerBattle
     "bb_demarrer", "bb_placer", "bb_attaquer", "bb_ne_rien_faire", "bb_ramasser", "bb_deplacer",
     "bb_as_deplacer", "bb_dame", "bb_poser_arme",

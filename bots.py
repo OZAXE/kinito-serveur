@@ -116,6 +116,10 @@ def cerveau_kinito(etat, i, mem):
         if not plus or random.random() < 0.2:
             return lent({"type": "abandonner"}, 1.5, 3.0)
         return lent({"type": "annoncer", "score": random.choice(plus[:2])}, 1.5, 3.5)
+    if (phase == "reaction" and i not in (etat["joueur_courant"], _ki_suivant(etat, etat["joueur_courant"]))
+            and i < etat["nb_joueurs"] and i not in etat["paris"]):
+        doute = 1 - KI_PROBA.get(etat.get("score_annonce"), 1)
+        return lent({"type": "pari", "choix": "ment" if random.random() < doute else "vrai"}, 1.0, 3.0)
     if phase == "reaction" and _ki_suivant(etat, etat["joueur_courant"]) == i:
         annonce = etat.get("score_annonce")
         if not premiere and _ki_rang(annonce) < _ki_rang(prec):

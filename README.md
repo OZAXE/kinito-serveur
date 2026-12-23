@@ -74,6 +74,17 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
   arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
 
+### Fin de partie au Buckshot, révélation au Kinito
+
+- Buckshot : 5 manches (`BT_MANCHES`), gorgées doublées à la dernière, puis phase `fin` et `perdants` (index de ceux qui ont
+  le plus bu, parmi les présents). `bt_etat` donne `manche`, `manches`, `double`. Une cartouche sur trois au moins est réelle
+  (`BT_PART_REELLES`) : le serveur corrige un chargement plus bas. Rejouer : `bt_demarrer` en phase `fin`.
+- Kinito : `fin_manche` donne `index_annonceur` et `index_accusateur`. Après un « Menteur ! » (`score_reel` connu), la page montre
+  les dés, et `table_resultat` porte `delai` (ms) pour ne pas les couvrir.
+- Kinito, pari : pendant la réaction, ceux qui n'annoncent ni ne répondent envoient `{"type": "pari", "choix": "ment" | "vrai"}`,
+  une fois par annonce. Seul le parieur reçoit `pari_pose`. Jugé seulement après un « Menteur ! » (`paris` dans `fin_manche`) :
+  bon, il donne une gorgée ; mauvais, il la boit. Si l'annonce est acceptée, les paris sont annulés.
+
 ### Joueur inactif (Kinito, Buckshot, BeerBattle)
 
 Ces trois jeux n'ont pas de chrono. Un joueur présent que la table attend et qui ne fait rien pendant 90 s
@@ -805,6 +816,7 @@ node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : a
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
+node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
