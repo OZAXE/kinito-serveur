@@ -14,9 +14,11 @@ Le casino :
     peut ramener tout le monde au hall pour changer de jeu.
   - Chacun part avec CS_JETONS_DEPART jetons, gardes d un jeu a l autre.
   - A la fin de chaque coup, le bilan de chacun se paie en gorgees :
-        perte : 1 gorgee par tranche de CS_JETONS_PAR_GORGEE entamee ;
-        gain  : 1 gorgee a distribuer par tranche de CS_JETONS_PAR_DISTRIB.
-    (au plus CS_GORGEES_MAX dans les deux cas)
+        perte : rien sous le seuil (50 jetons au moins), puis 1 gorgee par
+                tranche entamee ;
+        gain  : 1 gorgee a distribuer par tranche pleine.
+    Les tranches et le plafond dependent du reglage choisi au lancement
+    (CS_INTENSITES : doux, normal ou corse).
   - Fauche (moins que la plus petite mise) : cul sec, et la banque recharge
     CS_RECHARGE jetons. Le classement compte les recharges.
 
@@ -37,17 +39,27 @@ import random
 CS_JOUEURS_MIN = 1
 CS_JOUEURS_MAX = 8
 CS_JEUX = ("roulette", "blackjack", "poker")
+CS_POKER_CONSEIL = 5         # au-dela, on attend surtout les autres (conseil, pas une limite)
 
 CS_JETONS_DEPART = 1000
 CS_RECHARGE = 1000
 CS_MISE_MIN = 10
-CS_JETONS_PAR_GORGEE = 100
-CS_JETONS_PAR_DISTRIB = 200
-CS_GORGEES_MAX = 6
+# Bareme des gorgees, choisi au lancement :
+#   seuil : une perte plus petite ne se boit pas (jamais sous 50 jetons) ;
+#   par_gorgee : jetons perdus par gorgee, par_distrib : jetons gagnes par
+#   gorgee a distribuer, max : plafond des deux.
+# Mesure a la roulette, le jeu le plus rapide, par heure et par joueur : environ
+# 17 bues en doux, 55 en normal, 75 en corse (115 avec l ancien bareme).
+CS_INTENSITES = {
+    "doux": {"seuil": 100, "par_gorgee": 200, "par_distrib": 400, "max": 3},
+    "normal": {"seuil": 50, "par_gorgee": 100, "par_distrib": 200, "max": 6},
+    "corse": {"seuil": 50, "par_gorgee": 50, "par_distrib": 100, "max": 10},
+}
+CS_INTENSITE_DEFAUT = "normal"
 
 CS_DELAI_MISES = 30          # roulette et blackjack : temps pour miser
 CS_DELAI_TOUR = 30           # blackjack : tirer / rester
-CS_DELAI_POKER = 40          # poker : parler
+CS_DELAI_POKER = 20          # poker : parler
 CS_DELAI_ABSENT = 3          # quand on attend un joueur parti
 CS_DELAI_ROULETTE = 13.0     # zoom sur la roue (5 s + 1,6 s de lecture), puis le bilan
 CS_DELAI_BJ_FIN = 4.5        # lecture du resultat du blackjack...
@@ -125,12 +137,15 @@ def _presents(etat):
 # =============================================================
 # INITIALISATION ET HALL
 # =============================================================
-def cs_initialiser(noms, maintenant):
+def cs_initialiser(noms, maintenant, intensite=None):
+    if not isinstance(intensite, str) or intensite not in CS_INTENSITES:
+        intensite = CS_INTENSITE_DEFAUT
     n = len(noms)
     etat = {
         "version": 0,
         "nb_joueurs": n,
         "noms": list(noms),
+        "intensite": intensite,
         "partis": [False] * n,
         "jetons": [CS_JETONS_DEPART] * n,
         "gorgees": [0] * n,
@@ -240,16 +255,18 @@ def _nouveau_coup(etat, ev, maintenant):
 # =============================================================
 # BILAN EN GORGEES
 # =============================================================
-def _gorgees_perte(perte):
-    if perte <= 0:
+def _gorgees_perte(etat, perte):
+    r = CS_INTENSITES[etat["intensite"]]
+    if perte < r["seuil"]:
         return 0
-    return min(CS_GORGEES_MAX, -(-perte // CS_JETONS_PAR_GORGEE))
+    return min(r["max"], -(-perte // r["par_gorgee"]))
 
 
-def _gorgees_gain(gain):
+def _gorgees_gain(etat, gain):
     if gain <= 0:
         return 0
-    return min(CS_GORGEES_MAX, gain // CS_JETONS_PAR_DISTRIB)
+    r = CS_INTENSITES[etat["intensite"]]
+    return min(r["max"], gain // r["par_distrib"])
 
 
 def _solder(etat, deltas, details):
@@ -261,8 +278,8 @@ def _solder(etat, deltas, details):
     lignes = []
     for j in sorted(deltas):
         d = deltas[j]
-        g = _gorgees_perte(-d)
-        dist = _gorgees_gain(d)
+        g = _gorgees_perte(etat, -d)
+        dist = _gorgees_gain(etat, d)
         etat["gorgees"][j] += g
         etat["distribuees"][j] += dist
         cul_sec = False
@@ -1062,6 +1079,7 @@ def cs_etat_public(etat, maintenant):
     delai = None
     if etat["echeance"] is not None:
         delai = max(0, round(etat["echeance"] - maintenant))
+    bareme = CS_INTENSITES[etat["intensite"]]
     pub = {
         "type": "cs_etat",
         "version": etat["version"],
@@ -1078,8 +1096,11 @@ def cs_etat_public(etat, maintenant):
         "message": etat["message"],
         "bilan": etat["bilan"],
         "historique": etat["historique"],
-        "regles": {"depart": CS_JETONS_DEPART, "mise_min": CS_MISE_MIN, "par_gorgee": CS_JETONS_PAR_GORGEE,
-                   "par_distrib": CS_JETONS_PAR_DISTRIB, "recharge": CS_RECHARGE,
+        "intensite": etat["intensite"],
+        "regles": {"depart": CS_JETONS_DEPART, "mise_min": CS_MISE_MIN, "par_gorgee": bareme["par_gorgee"],
+                   "par_distrib": bareme["par_distrib"], "recharge": CS_RECHARGE,
+                   "max": bareme["max"], "sans_gorgee": bareme["seuil"],
+                   "poker_conseil": CS_POKER_CONSEIL,
                    "petite": CS_PETITE_BLIND, "grosse": CS_GROSSE_BLIND},
         "table": None,
     }
