@@ -15,8 +15,9 @@ Regles :
   - Phase « indices » : chacun a son tour donne un indice A L ORAL, puis
     touche « J ai parle ». Mr White ne commence jamais un tour.
   - Phase « vote » : le debat se fait a voix haute pendant que chacun vote
-    (vote modifiable tant que tout le monde n a pas vote, secret jusqu au
-    depouillement). Le plus designe est elimine et son role revele.
+    (vote modifiable, secret jusqu au depouillement). Tous ont vote : compte a
+    rebours de quelques secondes (scrutin.py), puis le plus designe est
+    elimine et son role revele. « +1 min » (uc_prolonger) rallonge le debat.
   - Egalite : les ex aequo redonnent un indice, puis on revote entre eux.
     Nouvelle egalite : le sort tranche.
   - Mr White elimine tente de deviner le mot des Civils. S il trouve
@@ -38,6 +39,7 @@ Points (bareme de l appli d origine, cumules sur la soiree) : Civil gagnant
 import random
 import unicodedata
 
+import scrutin
 from undercover_mots import UC_FAMILLES, paires
 
 # =============================================================
@@ -52,8 +54,9 @@ UC_DELAI_INDICE = 45          # pour donner son indice
 UC_DELAI_VOTE = 150           # debat + vote
 UC_DELAI_DEVINE = 60          # Mr White cherche le mot
 UC_DELAI_ABSENT = 3           # quand on attend un joueur parti
+UC_DELAI_PAROLE_ABSENT = 20   # telephone en veille a son tour de parler : le temps de le rallumer
 UC_DELAI_REVELATION = 7.0     # lecture du role de l elimine
-UC_DELAI_RETOUR_VOTE = 20     # un revenant a au moins ce temps pour voter
+UC_DELAI_RETOUR_DEVINE = 20   # Mr White revenu a au moins ce temps pour deviner
 
 UC_GORGEES_DEMASQUE = 3
 UC_GORGEES_CIVIL = 1
@@ -208,6 +211,8 @@ def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=
         "nb_joueurs": n,
         "noms": list(noms),
         "partis": [False] * n,
+        "scrutin": None,       # le vote en cours (scrutin.py)
+        "oublies": [],         # absents qu on n attend plus
         "famille": famille,
         "repartition": {"undercover": nb_u, "white": nb_w, "civil": n - nb_u - nb_w},
         # SECRETS : jamais diffuses avant la fin (chacun ne recoit que son mot).
@@ -271,6 +276,7 @@ def uc_etat_public(etat, maintenant):
         "parole": etat["parole"],
         "orateur": _orateur(etat),
         "departage": etat["departage"],
+        "scrutin": scrutin.public(etat) if etat["phase"] == "vote" else None,
         "a_vote": [str(i) in etat["votes"] for i in range(etat["nb_joueurs"])],
         "roles": [r if fin or i in connus else None for i, r in enumerate(etat["roles"])],
         "elimination": etat["elimination"],
@@ -337,6 +343,7 @@ def _passer_au_vote(etat, maintenant):
         etat["message"] = "Revote entre " + " et ".join(noms) + "."
     else:
         etat["message"] = "Débattez, puis votez pour éliminer un joueur."
+    scrutin.ouvrir(etat, maintenant, UC_DELAI_VOTE)
     uc_armer(etat, maintenant)
 
 
@@ -498,8 +505,22 @@ def _voter(etat, ev, i, message, maintenant):
     if c is None or c == i or c not in candidats:
         return _erreur(i, "Vote pour un autre joueur en lice.")
     etat["votes"][str(i)] = c
-    if all(str(j) in etat["votes"] for j in _presents_vivants(etat)):
-        _depouiller(etat, ev, maintenant)
+    scrutin.armer(etat, maintenant, *_sans_vote(etat), vote=True)
+    return ev
+
+
+def _sans_vote(etat):
+    """Les vivants qui n ont pas vote : (presents, absents)."""
+    manquent = [j for j in _vivants(etat) if str(j) not in etat["votes"]]
+    return [j for j in manquent if not etat["partis"][j]], [j for j in manquent if etat["partis"][j]]
+
+
+def _prolonger(etat, ev, i, message, maintenant):
+    if etat["phase"] != "vote":
+        return _erreur(i, "Il n'y a pas de débat en cours.")
+    if not scrutin.prolonger(etat, maintenant):
+        return _erreur(i, "Le débat a déjà été prolongé : il faut trancher.")
+    etat["message"] = etat["noms"][i] + " demande une minute de plus."
     return ev
 
 
@@ -530,6 +551,7 @@ UC_ACTIONS = {
     "uc_pret": _pret,
     "uc_fini": _fini,
     "uc_voter": _voter,
+    "uc_prolonger": _prolonger,
     "uc_deviner": _deviner,
 }
 
@@ -564,11 +586,11 @@ def uc_armer(etat, maintenant):
         if j is None:
             etat["echeance"] = maintenant + UC_DELAI_ABSENT
         else:
-            etat["echeance"] = maintenant + (UC_DELAI_ABSENT if etat["partis"][j] else UC_DELAI_INDICE)
+            absent = UC_DELAI_ABSENT if j in etat["oublies"] else UC_DELAI_PAROLE_ABSENT
+            etat["echeance"] = maintenant + (absent if etat["partis"][j] else UC_DELAI_INDICE)
         return
     if phase == "vote":
-        attendus = [j for j in _presents_vivants(etat) if str(j) not in etat["votes"]]
-        etat["echeance"] = maintenant + (UC_DELAI_VOTE if attendus else UC_DELAI_ABSENT)
+        scrutin.armer(etat, maintenant, *_sans_vote(etat))
         return
     if phase == "fin":
         etat["echeance"] = None
@@ -588,8 +610,12 @@ def uc_expirer(etat, maintenant):
     if phase == "lecture":
         _nouveau_tour(etat, maintenant)
     elif phase == "indices":
+        j = _orateur(etat)
+        if j is not None and etat["partis"][j]:
+            scrutin.oublier(etat, [j])
         _avancer_parole(etat, maintenant)
     elif phase == "vote":
+        scrutin.oublier(etat, _sans_vote(etat)[1])
         _depouiller(etat, ev, maintenant)
     elif phase == "mrwhite":
         _resoudre_devinette(etat, ev, etat["elimination"]["joueur"], None, maintenant)
@@ -617,6 +643,7 @@ def uc_joueur_revenu(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return
     etat["partis"][index] = False
+    etat["oublies"] = [j for j in etat["oublies"] if j != index]
     etat["version"] += 1
     _rearmer(etat, index, maintenant)
 
@@ -628,13 +655,11 @@ def _rearmer(etat, index, maintenant):
     elif phase == "lecture":
         uc_armer(etat, maintenant)
     elif phase == "vote":
-        attendus = [j for j in _presents_vivants(etat) if str(j) not in etat["votes"]]
-        if not attendus:
-            etat["echeance"] = min(etat["echeance"] or maintenant, maintenant + UC_DELAI_ABSENT)
-        elif not etat["partis"][index]:
-            etat["echeance"] = max(etat["echeance"] or 0, maintenant + UC_DELAI_RETOUR_VOTE)
+        if not etat["partis"][index] and etat["vivants"][index] and str(index) not in etat["votes"]:
+            scrutin.revenir(etat, index, maintenant)
+        scrutin.armer(etat, maintenant, *_sans_vote(etat))
     elif phase == "mrwhite" and etat["elimination"] and etat["elimination"]["joueur"] == index:
         if etat["partis"][index]:
             etat["echeance"] = min(etat["echeance"], maintenant + UC_DELAI_ABSENT)
         else:
-            etat["echeance"] = max(etat["echeance"], maintenant + UC_DELAI_RETOUR_VOTE)
+            etat["echeance"] = max(etat["echeance"], maintenant + UC_DELAI_RETOUR_DEVINE)
