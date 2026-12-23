@@ -86,6 +86,7 @@ from jeux.table import (
     personne_a_table, salons, verrou,
 )
 from jeux.kinito import (
+    KN_JOUEURS_MAX,
     SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito, joueur_suivant,
     kinito_abandonner, kinito_annoncer, kinito_joueur_parti, kinito_lancer,
     kinito_nouvelle_manche, kinito_reaction, kinito_reprendre,
@@ -103,6 +104,7 @@ from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
+from vote import Votes, noter_joue
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
@@ -599,6 +601,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
     })
     await envoyer_indices(code_salon)
     await envoyer_instantane(code_salon, joueur, complet=True, nouveau=not retour)
+    await votes.montrer(salon, joueur)
     return joueur
 
 
@@ -1088,6 +1091,7 @@ async def depart(code_salon, joueur, ws):
         if jeu is not None and jeu.joueur_parti is not None:
             await jeu.joueur_parti(code_salon, index_parti)
         suivre_inactif(code_salon)
+    await votes.verifier(code_salon)
 
     # Plus personne de connecte : le salon sera libere s il le reste.
     if personne_a_table(salon):
@@ -1223,6 +1227,9 @@ async def traiter_message(code_salon, joueur, message):
         return
     if type_msg.split("_", 1)[0] in TYPES_COUCHES:
         await couche_action(soiree_de(code_salon), joueur["nom"], message)
+        return
+    if type_msg in ("vote_proposer", "vote_voter"):
+        await votes.traiter(code_salon, joueur, message)
         return
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
@@ -1507,7 +1514,7 @@ JEUX = {
         demarrer_kinito, _kinito_traiter, _kinito_instantane,
         joueur_parti=kinito_joueur_parti, joueur_revenu=_kinito_revenu, arrivee=_kinito_arrivee,
         minuteurs=("inactif",),
-        min_joueurs=2, max_joueurs=99),
+        min_joueurs=2, max_joueurs=KN_JOUEURS_MAX),
     "beerbattle": Jeu(
         "beerbattle", "BeerBattle", "beerbattle-3d-jeu.html", "bb_demarrer", _prefixe("bb_"),
         lambda code, m: bb_demarrer(code, salons, diffuser), _bb_traiter, _beerbattle_instantane,
@@ -1636,6 +1643,9 @@ async def terminer_jeu(code_salon, raison):
     await envoyer_indices(code_salon)      # renumerote : on est en salle d attente
 
 
+votes = Votes(JEUX, terminer_jeu)      # le vote pour le jeu suivant (vote.py)
+
+
 async def lancer_jeu(code_salon, nom, message, joueur=None):
     """
     Regle UNIQUE de lancement, la meme pour tous les jeux :
@@ -1689,6 +1699,8 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
     await jeu.demarrer(code_salon, message)
     if salon.get("etat") is not None and salon.get("etat") is not avant and salon.get("jeu") == nom:
         salon["debut_jeu"] = time.time()
+        noter_joue(salon, nom)
+        await votes.annuler(code_salon)
         suivre_inactif(code_salon)
         # Les pages des AUTRES jeux ne comprennent pas le message de debut de
         # ce jeu : celui-ci leur dit lequel tourne et ou le rejoindre.
@@ -1807,6 +1819,18 @@ async def envoyer_nom(soiree, nom, message):
         await envoyer(a, message)
 
 
+async def alerter_tables(soiree, noms, alerte):
+    """
+    Une couche previent des joueurs a leur place a TABLE, par-dessus leur jeu :
+    leur page de l Enquete ou du Bingo n est souvent pas ouverte (« soiree_alerte »).
+    """
+    cles = {cle_prenom(n) for n in noms}
+    for code in tables_de(soiree):
+        for j in list(salons[code]["joueurs"]) if code in salons else []:
+            if cle_prenom(j["nom"]) in cles and not j.get("bot"):
+                await envoyer(j, alerte)
+
+
 def _contexte(soiree, couche):
     return Contexte(
         soiree,
@@ -1820,6 +1844,7 @@ def _contexte(soiree, couche):
         couche=lambda prefixe: couches.get(soiree, {}).get(prefixe),
         gorgees_ailleurs=lambda nom, t: _gorgees_ailleurs(soiree, couche, nom, t),
         presents=lambda: [p["nom"] for p in presents_soiree(soiree, _tables(soiree))],
+        alerter=lambda noms, alerte: alerter_tables(soiree, noms, alerte),
     )
 
 
@@ -2473,6 +2498,16 @@ def _couches_en_cours(soiree):
     return out
 
 
+def _couches_finies(soiree):
+    """Les couches finies depuis peu : prefixe -> {"id", "texte"} (leur onglet reste dans les jeux, avec le resultat)."""
+    out = {}
+    for prefixe, couche in list(couches.get(soiree, {}).items()):
+        fin = couche.fin_recente(time.time())
+        if fin:
+            out[prefixe] = fin
+    return out
+
+
 @app.get("/soiree/{code}")
 async def info_soiree(code: str, nom: str = "", table: str = "", request: Request = None):
     """La soiree : ses tables (jeu, joueurs presents), ses couches et qui est la."""
@@ -2493,7 +2528,9 @@ async def info_soiree(code: str, nom: str = "", table: str = "", request: Reques
         tables.append(t)
     return {"existe": True, "code": code, "tables": tables, "couches": sorted(couches.get(code, {})),
             "couches_en_cours": _couches_en_cours(code),
+            "couches_finies": _couches_finies(code),
             "presents": presents_soiree(code, tables),
+            "jeux": {nom_jeu: [j.min_joueurs, j.max_joueurs] for nom_jeu, j in JEUX.items()},
             "badges": _badges_soiree(code)}
 
 

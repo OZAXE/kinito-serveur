@@ -240,16 +240,25 @@ def essai_points_et_indices():
     # Épuisement du stock
     e, t = en_cours(4, 9)
     taille = len(e["pool"])
-    distribues = 0
+    stock = {(x["categorie"], x["element"]) for x in e["pool"]}
+    distribues, premiers, epuise_trop_tot = 0, None, None
     for i in range(60):
         nom = NOMS[i % 4]
         e["perso"][m.cle_nom(nom)]["obtenus"] = []
         e["perso"][m.cle_nom(nom)]["pe"] = 99
         ev = m.action(e, nom, {"type": "enq_indice"}, t)
         distribues += any(x["msg"]["type"] == "enq_nouvel_indice" for x in ev)
-    tous = [(x["categorie"], x["element"]) for j in e["perso"].values() for x in j["archive"]]
-    verifier(distribues == taille and len(set(tous)) == len(tous), "tout le stock est distribué, sans doublon entre joueurs")
-    verifier(e["dossier_epuise"] or not e["pool"], "  puis « dossier épuisé »")
+        if distribues == taille and premiers is None:
+            premiers = [(x["categorie"], x["element"]) for j in e["perso"].values() for x in j["archive"]]
+            epuise_trop_tot = e["dossier_epuise"]
+    verifier(set(premiers) == stock and len(premiers) == taille, "tout le stock est distribué, sans doublon entre joueurs")
+    verifier(not epuise_trop_tot and distribues > taille, "  ensuite les indices déjà sortis circulent")
+    par_joueur = {k: [(x["categorie"], x["element"]) for x in j["archive"]] for k, j in e["perso"].items()}
+    verifier(all(len(set(v)) == len(v) and set(v) == {x for x in stock if x[0] != "suspect" or m.cle_nom(x[1]) != k}
+                 for k, v in par_joueur.items()),
+             "  chacun peut tout avoir, jamais deux fois le même ni sa propre innocence, et rien de plus que le stock")
+    ev = m.action(e, "Lea", {"type": "enq_indice"}, t + 7200)
+    verifier(ev[0]["msg"]["type"] == "enq_erreur" and "épuisé" in ev[0]["msg"]["message"], "  alors seulement : « dossier épuisé »")
 
 
 def essai_accusations():
@@ -341,7 +350,32 @@ async def essai_couche():
         await serveur.couche_action(code, nom, {"type": "enq_portrait", "portrait": portraits[i]})
     for w in ws.values():
         w.recus.clear()
+    table = {}
+    for i, nom in enumerate(NOMS[:5]):       # tous assis a un jeu
+        table[nom] = FauxWS()
+        serveur.salons[code]["joueurs"].append({"nom": nom, "ws": table[nom], "index": i, "parti": False})
     await serveur.couche_action(code, "Lea", {"type": "enq_lancer"})
+    alertes = {n: w.de_type("soiree_alerte") for n, w in table.items()}
+    verifier(all(x == alertes["Lea"] and len(x) == 1 and "parlez-vous" in x[0]["texte"] for x in alertes.values()),
+             "lancée : la même alerte pour tous à leur table de jeu, tueur compris")
+    couche = serveur.couches[code]["enq"]
+    copie = json.loads(json.dumps(couche.etat))
+    t = couche.etat["ouverture_fin_a"] + 1
+    m.expirer(couche.etat, t)
+    await couche._publier(serveur._contexte(code, couche), m.demarrer_evenement(couche.etat, "interrogatoire", t, random.Random(1)))
+    vises = couche.etat["evenement"]["interroges"]
+    verifier(all(w.de_type("soiree_alerte")[-1]["urgent"] == (n in vises) for n, w in table.items()), "interrogatoire : les deux interrogés sont prévenus")
+    m._terminer(couche.etat, "tueur", "heure", None)
+    await couche._publier(serveur._contexte(code, couche), [])
+    await couche._publier(serveur._contexte(code, couche), [])
+    fins = [x for x in table["Max"].de_type("soiree_alerte") if "fin" in x]
+    verifier(len(fins) == 1 and couche.etat["tueur"] not in fins[0]["texte"], "finie : annoncée une seule fois, sans dévoiler le coupable")
+    couche.etat.clear()
+    couche.etat.update(copie)
+    serveur.salons[code]["joueurs"].clear()
+    for w in ws.values():
+        w.recus = [x for x in w.recus if x["type"] != "enq_moi" or x["role"]]
+    await couche._publier(serveur._contexte(code, couche), [])
     moi = {n: w.de_type("enq_moi")[-1] for n, w in ws.items()}
     verifier(sum(x["role"] == "tueur" for x in moi.values()) == 1, "lancée : un seul tueur parmi les 5")
     verifier(len({tuple(sorted(x)) for x in moi.values()}) == 1, "  messages privés de même forme pour tous")
@@ -403,7 +437,8 @@ def essai_temoin_anonyme():
     # Stock vidé : les bonus s'arrêtent, dossier épuisé annoncé.
     e, t = en_cours(4, 2)
     r = random.Random(1)
-    for _ in range(40):
+    e["fin_a"] = 1e9                 # les indices circulent : il en faut beaucoup plus
+    for _ in range(200):
         if e["prochain_bonus_a"] is None:
             break
         m.expirer(e, e["prochain_bonus_a"], rng=r)
@@ -947,7 +982,24 @@ def essai_demo():
             evts.add(e["evenement"]["type"])
         reveils += 1
     verifier(e["phase"] == "fin" and t <= e["fin_a"] + 1, f"la partie se termine en 10 minutes ({e['raison_fin']})")
-    verifier(pe_lea >= 3, f"  Léa gagne des PE toute seule ({pe_lea} en 10 min) : elle peut demander des indices")
+    # Le hasard d une seule partie ne dit rien : on compte sur plusieurs.
+    total = 0
+    for g in range(8):
+        e2 = m.nouvelle_partie("ABCD", "Lea", 0.0)
+        m.action(e2, "Lea", {"type": "enq_config", "vitesse": "demo"}, 0.0)
+        m.action(e2, "Lea", {"type": "enq_portrait", "portrait": "comtesse"}, 0.0)
+        for _ in range(3):
+            m.action(e2, "Lea", {"type": "enq_bot_ajouter"}, 0.0, rng=random.Random(g))
+        m.action(e2, "Lea", {"type": "enq_lancer"}, 0.0, rng=random.Random(g))
+        r2 = random.Random(g)
+        while e2["phase"] in ("ouverture", "enquete"):
+            t2 = m.prochaine_echeance(e2)
+            m.expirer(e2, t2, rng=r2)
+            m.tic_paliers(e2, [], t2)
+            avant = m._perso(e2, "Lea")["pe"]
+            m.tic_bots(e2, t2, r2)
+            total += max(0, m._perso(e2, "Lea")["pe"] - avant)
+    verifier(total / 8 >= 3, f"  Léa gagne des PE toute seule ({total / 8:.1f} en 10 min en moyenne) : elle peut demander des indices")
     verifier(len(evts) >= 2, f"  plusieurs événements vus ({', '.join(sorted(evts))})")
     verifier(sum(len(m._perso(e, j['nom'])["archive"]) for j in e["joueurs"] if j.get("bot")) >= 3, "  les joueurs fictifs jouent toutes les 15 s")
 

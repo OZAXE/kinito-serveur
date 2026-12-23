@@ -673,14 +673,42 @@ def texte_indice(etat, indice, rng):
     return contracter(modele.format(arme=_nom_element(pack, "armes", e)))
 
 
-def _tirer(etat, nom):
-    """Le prochain indice du stock, sans jamais donner a quelqu un sa propre innocence."""
+def _circulants(etat, nom):
+    """
+    Les indices VRAIS deja remis a d autres et que ce joueur n a pas : une fois
+    le stock vide, ils circulent. Sans ca, le dossier etait epuise a la moitie
+    de la partie et les points gagnes aux jeux ne servaient plus a rien. Le
+    total des eliminations possibles ne change pas (voir construire_pool).
+    """
+    k = cle_nom(nom)
+    connus = {(e["categorie"], e["element"]) for e in etat["perso"].get(k, {}).get("archive", [])}
+    connus |= {(d["categorie"], d["element"]) for d in etat.get("decouvertes", [])}
+    out = []
+    for autre, p in etat["perso"].items():
+        for e in p["archive"] if autre != k else []:
+            x = (e["categorie"], e["element"])
+            if e["vrai"] and x not in connus and not (x[0] == "suspect" and cle_nom(x[1]) == k):
+                connus.add(x)
+                out.append({"categorie": x[0], "element": x[1]})
+    return out
+
+
+def _tirer(etat, nom, rng=random):
+    """Le prochain indice du stock (puis un indice deja sorti), sans jamais donner a quelqu un sa propre innocence."""
     k = cle_nom(nom)
     for i, e in enumerate(etat["pool"]):
         if e["categorie"] == "suspect" and cle_nom(e["element"]) == k:
             continue
         return etat["pool"].pop(i)
-    return None
+    circulants = _circulants(etat, nom)
+    return rng.choice(circulants) if circulants else None
+
+
+def _verifier_epuise(etat, maintenant):
+    """Plus rien de neuf pour personne : le dossier est clos, on le dit une fois."""
+    if not etat["dossier_epuise"] and not any(_peut_recevoir(etat, j["nom"]) for j in etat["joueurs"]):
+        etat["dossier_epuise"] = True
+        _annoncer(etat, maintenant, PACKS[etat["univers"]]["textes"]["annonces"]["dossier_epuise"])
 
 
 def donner_indice(etat, nom, source, maintenant, rng, config, faux=None):
@@ -695,11 +723,9 @@ def donner_indice(etat, nom, source, maintenant, rng, config, faux=None):
     p = _perso(etat, nom)
     if faux is None and p is not None and p.get("faux_en_attente"):
         faux, p["faux_en_attente"] = p["faux_en_attente"], None
-    indice = faux or _tirer(etat, nom)
+    indice = faux or _tirer(etat, nom, rng)
     if p is None or indice is None:
-        if not etat["dossier_epuise"] and not etat["pool"]:
-            etat["dossier_epuise"] = True
-            _annoncer(etat, maintenant, PACKS[etat["univers"]]["textes"]["annonces"]["dossier_epuise"])
+        _verifier_epuise(etat, maintenant)
         return None
     entree = {
         "id": etat["prochain_id"],
@@ -813,8 +839,8 @@ def _verifier_demande(etat, nom, maintenant, config):
         return None, "Tu ne participes pas à cette enquête."
     if _indices_derniere_heure(p, maintenant) >= config["indices_par_heure_max"]:
         return None, f"{config['indices_par_heure_max']} indices par heure au plus : patience."
-    if not etat["pool"] or all(e["categorie"] == "suspect" and cle_nom(e["element"]) == cle_nom(nom) for e in etat["pool"]):
-        return None, "Le dossier est épuisé : plus aucun indice à distribuer."
+    if not _peut_recevoir(etat, nom):
+        return None, "Le dossier est épuisé : plus aucun indice nouveau pour toi."
     return p, None
 
 
@@ -1103,7 +1129,8 @@ def _intervalle_bonus(etat, config, rng):
 
 def _peut_recevoir(etat, nom):
     k = cle_nom(nom)
-    return any(not (e["categorie"] == "suspect" and cle_nom(e["element"]) == k) for e in etat["pool"])
+    return (any(not (e["categorie"] == "suspect" and cle_nom(e["element"]) == k) for e in etat["pool"])
+            or bool(_circulants(etat, nom)))
 
 
 def temoin_anonyme(etat, maintenant, rng=random, config=None):
@@ -1572,9 +1599,7 @@ def demarrer_evenement(etat, type_, maintenant, rng=random, config=None):
             _annoncer(etat, maintenant, texte)
             ev.append(_tous({"type": "enq_decouverte", "texte": texte, "categorie": indice["categorie"],
                              "element": indice["element"], "source": textes["nom"], "recu_a": maintenant}))
-            if not etat["pool"] and not etat["dossier_epuise"]:
-                etat["dossier_epuise"] = True
-                _annoncer(etat, maintenant, PACKS[etat["univers"]]["textes"]["annonces"]["dossier_epuise"])
+            _verifier_epuise(etat, maintenant)
     elif type_ == "brouhaha":
         etat["prochaine_rumeur_a"] = min(etat.get("prochaine_rumeur_a") or e["fin"],
                                          maintenant + _intervalle(etat, config, rng, "rumeurs_toutes") / 4)

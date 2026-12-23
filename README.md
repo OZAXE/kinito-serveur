@@ -55,7 +55,12 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `{"type": "salon_jeu", "jeu", "titre", "page"}`.
 - Remplacer un autre jeu **pas fini** exige `"remplacer": true` (envoyé par le site seulement après confirmation) ; sinon seul
   le demandeur reçoit un refus et la partie continue (`lancer_jeu`).
-- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
+- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents, `couches_en_cours`,
+  `couches_finies` (préfixe → `{id, texte}` pendant 15 min : le résultat à montrer dans les jeux) et `jeux` (jeu → `[min, max]` joueurs).
+- **Vote pour le jeu suivant** (`vote.py`) : `vote_proposer` ouvre un vote de 25 s à la table (`vote_ouvert` : 3 jeux au hasard pour le
+  nombre de présents, les derniers joués en dernier recours, et « on continue » si la partie n'est pas finie). `vote_voter {id, choix}`,
+  modifiable ; `vote_etat` ne donne que le nombre de votants. `vote_fin` : le gagnant passe en salle d'attente chez tous et la partie
+  s'arrête. Partie en cours : il faut plus de la moitié de la table, et l'égalité garde la partie. 20 s entre deux votes ; bots exclus.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 - Picopoly : `pp_demarrer` prend `difficulte` et `duree` (30, 45 ou 60 minutes ; toute autre valeur donne 60). `pp_etat`
@@ -150,6 +155,11 @@ de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) e
 `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
 (`Couche.gorgees_heure`).
 
+**Alertes dans les jeux** : `soiree_alerte {couche, texte, bouton, urgent, duree, fin?}` part à la place à table des joueurs
+concernés (`alerter_tables`, jamais aux bots). Bingo : lancement, jury, résultat, fin. Enquête : ouverture, nouveau pli, gorgées,
+événements, fin. `urgent` = on attend ce joueur pendant `duree` secondes. `fin` = identifiant du résultat final (affiché une fois).
+Une alerte ne dit jamais un secret : elle peut s'afficher sur un téléphone posé sur la table.
+
 ## Profils, points, classements et amis
 
 Facultatif : sans profil, on joue comme avant (et on figure au classement de la soirée sous son prénom).
@@ -192,6 +202,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   ≤ 14 000 car., `""` pour l'effacer), `rcp_renommer {nom, qui?}` (changer son prénom, ou celui de `qui` pour l'organisateur : même place, même receveur, refusé si déjà pris, `/` remplacé par `-` ; `rcp_renomme` à l'ancien prénom, et `renomme_en` dans `rcp_moi` d'un téléphone qui revient avec l'ancien), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
 - Organisateur seulement : `rcp_exclure {nom}` (avant le tirage), `rcp_hote {nom}` (passer la main),
   `rcp_tirer` (3 à 20 inscrits), `rcp_annuler` (retour aux inscriptions, tirage perdu),
+  `rcp_desister {nom}` (après le tirage, avant la révélation : la chaîne se raccorde, seul celui qui lui donnait change de
+  receveur, `receveur_change` dans son `rcp_moi`), `rcp_revenir {nom}` (il reprend sa place ; `absents` dans `rcp_moi` de l'organisateur),
   `rcp_reveler` (paire suivante), `rcp_tout_reveler`, `rcp_cacher` (révélation remise à zéro, tirage gardé), `rcp_fermer`.
 - Tirage : une seule boucle au hasard (`secrets`) A → B → C → … → A : jamais soi-même, jamais d'échange
   A ↔ B. La révélation suit la chaîne. Inscriptions fermées après le tirage (l'organisateur annule pour ajouter quelqu'un).
@@ -250,8 +262,10 @@ Le métier du badge est purement visuel, sans effet en jeu.
   Ils gagnent `bot_pe_heure` PE par heure et jouent avec `jouer_bot`, qui ne voit que ce qu'un vrai joueur
   verrait (ses plis, les découvertes, le retour de ses accusations, déduit façon Mastermind). Le même
   moteur sert au simulateur `tests/simulation.py`.
-- Équilibre (simulation, 6 joueurs, 4 PE/h) : l'entraide pèse plus que tout. À 50 % d'entraide, le tueur
-  gagne environ 60 % en Flash, 35 % en Express, 50 % en Soirée, 35 % en Marathon ; à 25 %, 70 à 85 %.
+- Stock d'indices vide : ceux déjà donnés aux autres circulent (`_circulants`), sinon plus rien n'arrivait dès la moitié de la partie.
+  « Dossier épuisé » seulement quand plus personne ne peut rien apprendre.
+- Équilibre (simulation, 4 PE/h) : l'entraide pèse plus que tout, sans elle le tueur gagne toujours. En Soirée, il gagne à
+  50 % d'entraide 54 % (4 joueurs), 49 % (6), 32 % (8), 30 % (12) ; à 25 %, 53 % (6) et 67 % (8). Marathon à 12 : 7 %.
 - Non-fuite : l'état public n'a jamais la solution ni le tueur avant la fin ; la vue privée a les
   mêmes clés pour tous ; solution et console factices, de même forme, pour les enquêteurs
   (`tests/enquete_essai.py`, `tests/non_fuite_essai.py`).
@@ -777,6 +791,7 @@ python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://.
 python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
+python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
@@ -786,6 +801,7 @@ node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01)
 node tests/a_toi_navigateur.js               # Picopoly et Royaumes : signal « À toi ! », durée choisie, pièces de départ
 node tests/echanges_navigateur.js            # Picopoly : proposer un échange pendant le tour d un autre
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
+node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : alertes du Bingo, « Changer de jeu », vote ; tirage : « Ne vient plus »
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
