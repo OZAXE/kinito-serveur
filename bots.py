@@ -333,6 +333,11 @@ def cerveau_loupgarou(etat, i, mem):
         if not etat["suivants"][i]:
             return lent({"type": "lg_suivant"}, 4.0, 9.0)
         return None
+    # Un fantome parie sur l elimine du jour.
+    if not vivant and phase == "debat":
+        if str(i) in etat["paris"] or not vivants:
+            return None
+        return lent({"type": "lg_parier", "cible": random.choice(vivants)}, 2.0, 5.0)
     # Le Chasseur tire et le Capitaine nomme son successeur une fois MORTS.
     if not vivant and phase not in ("tir", "succession"):
         return None
@@ -961,6 +966,11 @@ def cerveau_undercover(etat, i, mem):
         if etat["vivants"][i] and not etat["prets"][i]:
             return lent({"type": "uc_pret"}, 2.0, 5.0)
         return None
+    if phase in ("indices", "vote") and not etat["vivants"][i]:
+        if str(i) in etat["paris"]:
+            return None
+        vivants = [k for k in range(etat["nb_joueurs"]) if etat["vivants"][k]]
+        return lent({"type": "uc_parier", "cible": random.choice(vivants)}, 2.0, 5.0)
     if phase == "indices":
         if _orateur(etat) == i:
             return lent({"type": "uc_fini"}, 4.0, 7.0)

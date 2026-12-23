@@ -5,6 +5,8 @@ Une paire = deux mots PROCHES : assez pour que l Undercover ne se sache pas
 different des Civils, assez eloignes pour qu un indice bien choisi le trahisse.
 Le moteur tire une paire, puis tire a pile ou face lequel des deux mots
 revient aux Civils.
+Pas de quasi-synonymes (Hibou / Chouette) : les indices seraient les memes et
+le vote se jouerait au hasard.
 
 Deux familles :
   classique  tout public (bouffe, objets, lieux, ciné, sport, soirée...)
@@ -22,14 +24,14 @@ MOTS = {
             ("Camembert", "Brie"), ("Saucisson", "Jambon"), ("Moutarde", "Wasabi"),
             ("Citron", "Pamplemousse"), ("Fraise", "Framboise"), ("Banane", "Plantain"),
             ("Pop-corn", "Cacahuètes"), ("Cookie", "Brownie"), ("Macaron", "Meringue"),
-            ("Omelette", "Œuf au plat"), ("Soupe", "Velouté"), ("Lasagnes", "Hachis parmentier"),
+            ("Omelette", "Œuf au plat"), ("Soupe", "Purée"), ("Lasagnes", "Hachis parmentier"),
             ("Couscous", "Paella"), ("Tiramisu", "Panna cotta"), ("Avocat", "Guacamole"),
             ("Baguette", "Pain de mie"),
         ],
         "Boissons et soirée": [
             ("Bière", "Cidre"), ("Vin rouge", "Vin rosé"), ("Champagne", "Prosecco"),
             ("Whisky", "Rhum"), ("Vodka", "Gin"), ("Mojito", "Caïpirinha"), ("Café", "Thé"),
-            ("Coca", "Pepsi"), ("Pastis", "Ricard"), ("Tequila", "Mezcal"), ("Spritz", "Sangria"),
+            ("Coca", "Pepsi"), ("Pastis", "Absinthe"), ("Tequila", "Mezcal"), ("Spritz", "Sangria"),
             ("Jägermeister", "Get 27"), ("Limonade", "Diabolo"), ("Shot", "Cocktail"),
             ("Boîte de nuit", "Bar"), ("Karaoké", "Blind test"), ("Apéro", "Brunch"),
             ("Beer pong", "Flip cup"), ("DJ", "Barman"), ("After", "Before"),
@@ -44,20 +46,20 @@ MOTS = {
             ("Agrafeuse", "Trombone"), ("Balai", "Aspirateur"), ("Savon", "Gel douche"),
         ],
         "Lieux": [
-            ("Plage", "Piscine"), ("Montagne", "Colline"), ("Hôpital", "Clinique"),
+            ("Plage", "Piscine"), ("Montagne", "Colline"), ("Hôpital", "Pharmacie"),
             ("Bibliothèque", "Librairie"), ("Cinéma", "Théâtre"), ("Zoo", "Aquarium"),
             ("Aéroport", "Gare"), ("Supermarché", "Marché"), ("École", "Collège"),
-            ("Église", "Cathédrale"), ("Prison", "Commissariat"), ("Camping", "Hôtel"),
+            ("Église", "Château"), ("Prison", "Commissariat"), ("Camping", "Hôtel"),
             ("Musée", "Galerie d'art"), ("Stade", "Gymnase"), ("Forêt", "Jungle"),
             ("Paris", "Londres"), ("Italie", "Espagne"), ("Désert", "Banquise"),
             ("Boulangerie", "Pâtisserie"), ("Mairie", "Préfecture"),
         ],
         "Animaux": [
             ("Chat", "Tigre"), ("Chien", "Loup"), ("Lion", "Guépard"), ("Dauphin", "Requin"),
-            ("Abeille", "Guêpe"), ("Crocodile", "Alligator"), ("Lapin", "Lièvre"),
-            ("Corbeau", "Pie"), ("Grenouille", "Crapaud"), ("Cheval", "Âne"),
-            ("Papillon", "Libellule"), ("Pingouin", "Manchot"), ("Souris", "Rat"),
-            ("Escargot", "Limace"), ("Phoque", "Otarie"), ("Hibou", "Chouette"),
+            ("Abeille", "Guêpe"), ("Crocodile", "Serpent"), ("Lapin", "Écureuil"),
+            ("Corbeau", "Pie"), ("Grenouille", "Tortue"), ("Cheval", "Âne"),
+            ("Papillon", "Libellule"), ("Pingouin", "Mouette"), ("Souris", "Rat"),
+            ("Escargot", "Limace"), ("Phoque", "Baleine"), ("Hibou", "Chauve-souris"),
             ("Vache", "Chèvre"), ("Moustique", "Mouche"),
         ],
         "Sport et loisirs": [
@@ -86,19 +88,19 @@ MOTS = {
             ("Grand-mère", "Belle-mère"), ("Voisin", "Colocataire"),
         ],
         "Quotidien": [
-            ("Douche", "Bain"), ("Réveil", "Alarme"), ("Lundi", "Dimanche"),
+            ("Douche", "Bain"), ("Réveil", "Sonnette"), ("Lundi", "Dimanche"),
             ("Été", "Printemps"), ("Neige", "Grêle"), ("Soleil", "Lune"),
             ("Anniversaire", "Mariage"), ("Noël", "Nouvel an"), ("Halloween", "Carnaval"),
             ("Vacances", "Week-end"), ("Sieste", "Grasse matinée"), ("Selfie", "Photo de groupe"),
             ("SMS", "Mail"), ("Uber", "Taxi"), ("Métro", "Tramway"), ("Avion", "Hélicoptère"),
             ("Bateau", "Sous-marin"), ("Voiture", "Moto"), ("Ordinateur", "Tablette"),
-            ("Wi-Fi", "Bluetooth"), ("Examen", "Partiel"), ("Stage", "Alternance"),
+            ("Wi-Fi", "Bluetooth"), ("Examen", "Entretien d'embauche"), ("Stage", "Alternance"),
         ],
     },
     "trash": {
         "Lendemains difficiles": [
             ("Gueule de bois", "Coma éthylique"), ("Vomi", "Diarrhée"), ("Pet", "Rot"),
-            ("Black-out", "Trou de mémoire"), ("Constipation", "Gastro"), ("Hémorroïdes", "Mycose"),
+            ("Black-out", "Somnambulisme"), ("Constipation", "Gastro"), ("Hémorroïdes", "Mycose"),
             ("Morning after", "Walk of shame"), ("Doliprane", "Smecta"), ("Urgences", "SOS Médecins"),
             ("Cuvette des toilettes", "Bidet"), ("Haleine de chacal", "Odeur de pieds"),
         ],
