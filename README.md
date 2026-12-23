@@ -241,6 +241,16 @@ Le métier du badge est purement visuel, sans effet en jeu.
   mêmes clés pour tous ; solution et console factices, de même forme, pour les enquêteurs
   (`tests/enquete_essai.py`, `tests/non_fuite_essai.py`).
 
+## Casino (roulette, blackjack, poker, préfixe `cs_`)
+
+- 1 à 8 joueurs, tous à la même table, 1000 jetons chacun. Règles dans `casino.py`, réseau et minuteurs dans `jeux/casino.py`.
+- `cs_demarrer` : `intensite` (`doux`, `normal`, `corse` ; `normal` si absent ou inconnu), rappelée dans `cs_etat`.
+- **Gorgées** (`CS_INTENSITES`) : rien sous 50 jetons perdus (100 en doux), puis 1 par tranche entamée de 200 / 100 / 50, 3 / 6 / 10
+  au plus ; 1 à distribuer par 400 / 200 / 100 gagnés. Mesuré avec les bots à la roulette, par heure et par joueur :
+  environ 17 bues en doux, 55 en normal, 75 en corsé (115 avec l'ancien barème, qui faisait boire dès 10 jetons).
+- **Temps** : 30 s pour miser et pour jouer au blackjack, 20 s pour parler au poker. Le poker est conseillé jusqu'à 5
+  joueurs (`regles.poker_conseil`) : c'est un conseil affiché, pas une limite.
+
 ## Undercover
 
 - 3 à 15 joueurs. Civils (même mot), Undercover (mot proche, sans le savoir), Mr White (aucun mot).
