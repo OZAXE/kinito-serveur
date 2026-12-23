@@ -87,12 +87,13 @@ DEM = {
     "telephone": [{"type": "td_demarrer", "vitesse": v, "mode": m} for v in ("flash", "rapide") for m in ("normal", "knockoff", "speedrun")],
     "conquete": [{"type": "sw_demarrer", "vitesse": v} for v in ("flash", "normale")],
     "justepinte": [{"type": "jp_demarrer", "manches": 5}], "quidenous": [{"type": "qn_demarrer", "manches": 5}],
+    "mime": [{"type": "mm_demarrer", "mots": 20}],
     "tournee": [{"type": "tr_demarrer", "tours": 5}],
     "loupgarou": [{"type": "lg_demarrer"}, {"type": "lg_demarrer", "capitaine": True, "speciaux": "TOUS"}, {"type": "lg_demarrer", "capitaine": True, "speciaux": "HASARD"}],
     "pichenette": [{"type": "pf_demarrer", "buts": 3, "mode": m} for m in ("classique", "objets")],
 }
 PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur": "mt_", "casino": "cs_", "undercover": "uc_", "telephone": "td_",
-           "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_"}
+           "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_", "mime": "mm_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter"], "pichenette": ["pf_objet"]}
 
 

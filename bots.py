@@ -290,6 +290,29 @@ def cerveau_quidenous(etat, i, mem):
 
 
 # =============================================================
+# LE MIME DU COMPTOIR (deux equipes)
+# Le bot ne lit que le numero du mot affiche, jamais le mot. Il laisse aux
+# humains le temps de choisir leur equipe avant de lancer.
+# =============================================================
+@jeu("mime")
+def cerveau_mime(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase = etat["phase"]
+    if phase == "equipes" and min(etat["equipes"].count(0), etat["equipes"].count(1)) >= 2:
+        return lent({"type": "mm_lancer"}, 25.0, 40.0)
+    if phase == "pret" and etat["joueur"] == i:
+        return lent({"type": "mm_commencer"}, 2.0, 4.0)
+    if phase == "tour" and etat["joueur"] == i:
+        r = random.random()
+        quoi = "mm_trouve" if r < 0.8 else "mm_passer" if r < 0.96 else "mm_faute"
+        return lent({"type": quoi, "numero": etat["numero"]}, 3.0, 8.0)
+    if phase == "manche" and not etat["suivants"][i]:
+        return lent({"type": "mm_suivant"}, 4.0, 8.0)
+    return None
+
+
+# =============================================================
 # LOUP-GAROU (roles caches)
 # Le bot ne lit que sa vue secrete (lg_vue, la meme que sa page) et l etat
 # public. Villageois : il vote contre les loups qu il connait (visions de la

@@ -108,6 +108,9 @@ async def etat(code: str):
         "qn": {"manche": e.get("manche"), "nb_manches": e.get("nb_manches"), "votes": e.get("votes"),
                "points": e.get("points"), "gorgees": e.get("gorgees")}
               if salon.get("jeu") == "quidenous" else None,
+        # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
+        "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
+              if salon.get("jeu") == "mime" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -166,6 +169,20 @@ async def pf_objets(code: str, blondes: str = "", brunes: str = "", pastille: in
             e["pastille"] = [0.0, -0.25]
         e["version"] += 1
         await serveur.pf_publier(code, [])
+    return {"ok": True}
+
+
+@serveur.app.get("/test/mm_sonner/{code}")
+async def mm_sonner(code: str):
+    """Le Mime du comptoir : le chrono en cours arrive au bout."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "mime" or e.get("echeance") is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["echeance"] = time.time()
+        serveur.mm_programmer(code)
     return {"ok": True}
 
 
@@ -256,6 +273,8 @@ tournee._D["des"] = float(os.environ.get("TR_DES", "60"))
 
 # Pichenette FC : sur une machine d essai lente (4 scenes 3D sans carte graphique), le chrono
 # de visee passerait avant que les pages aient fini de viser.
+import mime  # noqa: E402
+mime._D["tour"] = float(os.environ.get("MM_TOUR", "300"))
 import pichenette  # noqa: E402
 pichenette._D["visee"] = float(os.environ.get("PF_VISEE", "300"))
 pichenette._D["formation"] = float(os.environ.get("PF_FORMATION", "300"))

@@ -65,6 +65,10 @@ from loupgarou import (
     LG_JOUEURS_MIN, LG_JOUEURS_MAX, lg_etat_public, lg_vue, lg_joueur_parti,
     lg_joueur_revenu,
 )
+from mime import (
+    MM_JOUEURS_MAX, MM_JOUEURS_MIN, mm_ajouter_joueur, mm_etat_public, mm_joueur_parti,
+    mm_joueur_revenu, mm_mot,
+)
 from pichenette import (
     PF_JOUEURS_MIN, PF_JOUEURS_MAX, pf_etat_public, pf_vue, pf_catalogue, pf_joueur_parti,
     pf_joueur_revenu,
@@ -105,6 +109,7 @@ from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
 from jeux.quidenous import qn_demarrer, qn_programmer, qn_publier, qn_traiter
 from jeux.tournee import tr_demarrer, tr_programmer, tr_publier, tr_traiter
 from jeux.loupgarou import lg_demarrer, lg_programmer, lg_publier, lg_traiter
+from jeux.mime import mm_demarrer, mm_programmer, mm_publier, mm_traiter
 from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_programmer, td_traiter
 from jeux.conquete import sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -698,6 +703,12 @@ def _casino_arrivee(salon, joueur):
     asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
 
 
+def _mime_arrivee(salon, joueur):
+    # Le Mime du comptoir : un retardataire renforce l equipe la moins nombreuse.
+    if salon["etat"]["phase"] != "fin":
+        asseoir_spectateurs(salon, MM_JOUEURS_MAX, mm_ajouter_joueur)
+
+
 def relancer_minuteur(code_salon, salon):
     """
     Le minuteur d un jeu s arrete quand plus personne n est a table, et c est
@@ -956,6 +967,22 @@ async def _quidenous_instantane(code_salon, joueur, complet, nouveau):
     vote = qn_vote(etat, joueur["index"])
     if vote is not None:
         await envoyer(joueur, vote)
+
+
+async def _mime_instantane(code_salon, joueur, complet, nouveau):
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    # Le mot a faire deviner ne part que vers celui dont c est le tour. Un
+    # retardataire a deja rejoint une equipe (_mime_arrivee) : toute la table le voit.
+    if complet:
+        await envoyer(joueur, {"type": "mm_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    if nouveau:
+        await mm_publier(code_salon, [])
+    else:
+        await envoyer(joueur, mm_etat_public(etat, time.time()))
+    mot = mm_mot(etat, joueur["index"])
+    if mot is not None:
+        await envoyer(joueur, mot)
 
 
 async def _loupgarou_instantane(code_salon, joueur, complet, nouveau):
@@ -1374,6 +1401,20 @@ async def _qn_parti(code_salon, index):
         await qn_publier(code_salon, [])
 
 
+def _mm_revenu(code_salon, salon, idx):
+    etat = salon["etat"]
+    if idx < etat["nb_joueurs"]:
+        mm_joueur_revenu(etat, idx, time.time())
+        mm_programmer(code_salon)
+
+
+async def _mm_parti(code_salon, index):
+    etat = salons[code_salon]["etat"]
+    if index < etat["nb_joueurs"]:
+        mm_joueur_parti(etat, index, time.time())
+        await mm_publier(code_salon, [])
+
+
 def _pf_revenu(code_salon, salon, idx):
     etat = salon["etat"]
     if idx < etat["nb_joueurs"]:
@@ -1548,6 +1589,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pf_minuteur",),
         programmer=pf_programmer, etat_public=pf_etat_public,
         min_joueurs=PF_JOUEURS_MIN, max_joueurs=PF_JOUEURS_MAX),
+    "mime": Jeu(
+        "mime", "Le Mime du comptoir", "mime-3d-jeu.html", "mm_demarrer", _prefixe("mm_"),
+        mm_demarrer, mm_traiter, _mime_instantane,
+        joueur_parti=_mm_parti, joueur_revenu=_mm_revenu, arrivee=_mime_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
+        programmer=mm_programmer, etat_public=mm_etat_public,
+        min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
 }
 
 

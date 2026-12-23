@@ -17,7 +17,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `quidenous_config.json`, cartes dans `quidenous_cartes.py`), `tournee.py` (La Tournée : chiffres dans
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
-  (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`).
+  (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -98,6 +99,8 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Undercover : un bot ne parle pas, il touche « J'ai parlé » puis vote au hasard ; Mr White tente un mot.
   - Gribouillophone : phrases de la banque, gribouillis au hasard, votes au hasard ; Admin01 (l'hôte) mène
     la révélation.
+  - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
+    avant de lancer les équipes, pour laisser les humains choisir la leur.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -389,6 +392,23 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   1 gorgée. Fin : meilleur devin = plus de points ; le dernier au classement boit 2 (seules ces gorgées de fin
   partent dans `signaler`).
 
+## Le Mime du comptoir (deux équipes, préfixe `mm_`)
+
+- 4 à 20 joueurs, page `mime-3d-jeu.html`, identifiant `mime`. Trois manches avec les MÊMES mots : décrire, un seul
+  mot, mimer. Toutes les valeurs sont dans `mime_config.json`, les mots dans `mime_mots.py`.
+- `mm_demarrer` : `mots` (20, 30 ou 40 ; défaut 30, 40 à partir de 13 joueurs). Les mots déjà joués ce soir dans le
+  salon ne reviennent pas tant qu'il en reste. `_composer_pile()` est le seul endroit qui choisit les mots : c'est là
+  que se brancheraient des mots écrits par les joueurs.
+- Phases (`mm_etat.phase`) : `equipes` (90 s, au moins 2 joueurs par équipe), `pret` (40 s pour lancer son tour, 15 s
+  si le téléphone est déconnecté), `tour` (40 s), `manche` (bilan, 25 s), `fin` (`final`).
+- Actions : `mm_camp` (changer d'équipe), `mm_melanger`, `mm_lancer`, `mm_commencer`, `mm_trouve`, `mm_passer`,
+  `mm_faute` (ces trois avec le `numero` du mot affiché, pour qu'un double appui ne compte qu'une fois), `mm_retirer`
+  (enlever un mot compté par erreur), `mm_suivant`.
+- Le mot ne part qu'au joueur sur scène (`mm_mot`, privé). L'état public ne donne que les mots trouvés, déjà dits à
+  voix haute, et le nombre de mots passés ou ratés.
+- Gorgées : à chaque manche, chaque joueur de l'équipe derrière boit l'écart, 3 au plus ; une faute coûte 1 gorgée.
+- Un retardataire rejoint l'équipe la moins nombreuse.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -653,6 +673,7 @@ python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigé
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes, non-fuite des votes, désignés, paris, gorgées
+python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/tournee_essai.py 300        # La Tournée : plateaux, chemins, retournements, équipes, mini-jeux, non-fuite des scores
@@ -673,13 +694,14 @@ node tests/solo_navigateur.js               # un seul joueur et des joueurs fict
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
-node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
+node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
+node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

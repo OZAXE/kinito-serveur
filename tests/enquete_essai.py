@@ -46,7 +46,7 @@ def partie(n, graine=1, vitesse=None):
 def essai_jeux_au_temps():
     """Les jeux payes au temps : 1 PE par quart d heure a toute la table, puis un bonus aux gagnants."""
     for jeu, bonus in (("tournee", 2), ("conquete", 2), ("loupgarou", 1), ("pichenette", 1), ("justepinte", 1),
-                       ("quidenous", 1), ("telephone", 1)):
+                       ("quidenous", 1), ("mime", 1), ("telephone", 1)):
         e, t = en_cours(5, 2)
         noms = [j["nom"] for j in e["joueurs"]]
         pe = lambda n: e["perso"][m.cle_nom(n)]["pe"]

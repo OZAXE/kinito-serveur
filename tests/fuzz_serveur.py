@@ -57,6 +57,9 @@ TYPES = [
     "jp_demarrer", "jp_repondre", "jp_suivant",
     # Qui de nous ?
     "qn_demarrer", "qn_voter", "qn_suivant",
+    # Le Mime du comptoir
+    "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_faute",
+    "mm_retirer", "mm_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant",
     # Loup-Garou
@@ -82,7 +85,7 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "famille", "undercover", "white", "mot", "contenu", "auto", "actif", "emoji", "album",
           "source", "etapes", "rang", "region", "pions", "fortin", "camp", "gardiens", "emissaire",
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
-          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret"]
+          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "equipe", "mots"]
 
 
 def valeur_bizarre(rnd):
@@ -127,6 +130,7 @@ DEMARRER = {
     "conquete": {"type": "sw_demarrer", "vitesse": "flash"},
     "justepinte": {"type": "jp_demarrer", "manches": 5},
     "quidenous": {"type": "qn_demarrer", "manches": 5},
+    "mime": {"type": "mm_demarrer", "mots": 20},
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},
@@ -155,8 +159,8 @@ async def scenario(jeu, duree, graine):
         except Exception:
             pass
 
-    # Le Loup-Garou se joue a 4 au moins : un robot de plus.
-    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu == "loupgarou" else ()):
+    # Le Loup-Garou et le Mime se jouent a 4 au moins : un robot de plus.
+    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu in ("loupgarou", "mime") else ()):
         ws = await websockets.connect(f"ws://127.0.0.1:{PORT}/ws/{code}/{nom}", ping_interval=None)
         connexions.append(ws)
         asyncio.ensure_future(lire(ws))

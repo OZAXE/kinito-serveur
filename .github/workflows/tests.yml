@@ -38,6 +38,7 @@ jobs:
           - conquete_essai.py 300
           - justepinte_essai.py 300
           - quidenous_essai.py 300
+          - mime_essai.py 300
           - tournee_essai.py 300
           - loupgarou_essai.py 300
           - pichenette_essai.py 300

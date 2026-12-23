@@ -27,6 +27,7 @@ import bots
 import menteur
 import justepinte
 import quidenous
+import mime
 import loupgarou
 import pichenette
 import casino
@@ -43,6 +44,7 @@ pichenette._D.update(apres_tir=0.05, apres_but=0.05)
 tournee._D.update(deplacement_base=0.05, deplacement_par_joueur=0.01, deplacement_par_case=0.0,
                   deplacement_par_effet=0.0)
 undercover.UC_DELAI_REVELATION = 0.05
+mime._D.update(equipes=0.05)      # le choix des equipes : les bots n y touchent pas
 casino.CS_DELAI_ROULETTE = 0.1
 casino.CS_DELAI_BJ_FIN = 0.1
 casino.CS_DELAI_PAR_CARTE = 0.01
@@ -166,6 +168,9 @@ PARTIES = {
     "quidenous": lambda: partie(
         "QUID", "quidenous", {"type": "qn_demarrer", "manches": 5}, 4,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
+    "mime": lambda: partie(
+        "MIME", "mime", {"type": "mm_demarrer", "mots": 20}, 4,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
