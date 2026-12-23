@@ -35,6 +35,8 @@ def construire_etat_public(code_salon):
 # Le serveur est l arbitre unique : on ne peut pas tricher.
 # =============================================================
 
+KN_JOUEURS_MAX = 14     # au dela, les prenoms se recouvrent autour de la table sur un telephone
+
 TABLEAU_GORGEES = {
     32: [3, 6],
     41: [4, 8], 42: [4, 8], 43: [4, 8],

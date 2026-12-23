@@ -11,7 +11,7 @@ Apres chaque changement : l etat public a tous les abonnes, puis a CHACUN
 sa vue privee (memes cles pour tous, voir enquete.vue_privee).
 """
 import enquete as moteur
-from couches import Couche, enregistrer
+from couches import Couche, alerte, enregistrer, quantite
 
 
 @enregistrer
@@ -53,12 +53,44 @@ class Enquete(Couche):
         """Plafond commun : le moteur compte aussi les gorgees du Bingo."""
         return moteur.GORGEES_AILLEURS.set(ctx.gorgees_ailleurs if getattr(ctx, "gorgees_ailleurs", None) else None)
 
+    def _inscrits(self):
+        return [j["nom"] for j in self.etat["joueurs"] if not j.get("bot")]
+
+    def resume_fin(self):
+        if self.etat.get("vainqueur") == "enqueteurs":
+            return "Enquête résolue : " + str(self.etat.get("detective")) + " a trouvé la solution !"
+        return "L'enquête est terminée : personne n'a trouvé, le coupable s'en sort."
+
+    async def _alerter(self, ctx, e):
+        """Ceux qui jouent a une table n ont pas la page de l Enquete sous les yeux."""
+        m = e["msg"]
+        if m["type"] == "enq_nouvel_indice":
+            await ctx.alerter([e["a"]], alerte("enq", "Enquête : un pli t'attend."))
+        elif m["type"] == "enq_gorgee" and m["nombre"]:
+            await ctx.alerter([e["a"]], alerte("enq", "Enquête : bois " + quantite(m["nombre"], m["unite"]) + ".", "Voir"))
+        elif m["type"] == "enq_evenement":
+            vises = {moteur.cle_nom(n) for n in m.get("interroges", [])}
+            await ctx.alerter([n for n in self._inscrits() if moteur.cle_nom(n) in vises], alerte(
+                "enq", "On t'interroge : livre un indice à voix haute, vrai ou faux, sinon tu bois.", "Répondre",
+                urgent=True, duree=max(1, round(m["fin"] - ctx.maintenant()))))
+            await ctx.alerter([n for n in self._inscrits() if moteur.cle_nom(n) not in vises],
+                              alerte("enq", m["nom"] + " : " + m["texte"], "Voir"))
+
     async def _publier(self, ctx, evenements):
         for e in evenements:
             if e["a"] is None:
                 await ctx.diffuser(e["msg"])
             else:
                 await ctx.envoyer_nom(e["a"], e["msg"])
+            if ctx.alerter:
+                await self._alerter(ctx, e)
+        if self.etat["phase"] == "ouverture" and not self.etat.get("ouverture_annoncee"):
+            self.etat["ouverture_annoncee"] = True
+            if ctx.alerter:
+                await ctx.alerter(self._inscrits(), alerte(
+                    "enq", "L'enquête commence. Regarde ton rôle, puis parlez-vous : seul, personne ne trouve.", urgent=True, duree=25))
+        if self.etat["phase"] == "fin":
+            await self.signaler_fin(ctx, self._inscrits())
         await ctx.diffuser(moteur.vue_publique(self.etat, ctx.maintenant()))
         for nom in ctx.abonnes():
             await ctx.envoyer_nom(nom, moteur.vue_privee(self.etat, nom, ctx.maintenant()))

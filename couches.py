@@ -30,7 +30,7 @@ class Contexte:
     """Ce que le serveur met a disposition d une couche (reseau, horloge, sauvegarde)."""
 
     def __init__(self, code, diffuser, envoyer_nom, noms_presents, abonnes, tables,
-                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None, presents=None):
+                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None, presents=None, alerter=None):
         self.code = code                    # code de la SOIREE (toutes tables)
         # Les couches parlent aux joueurs par leur connexion « soiree »
         # (/ws-soiree), pas par leur place a une table.
@@ -42,9 +42,27 @@ class Contexte:
         self.sauvegarder = sauvegarder      # () -> marque la couche a sauvegarder
         self.maintenant = maintenant        # () -> horodatage (secondes)
         self.presents = presents            # () -> [noms de tous ceux qui sont la : table, page de soiree ou accueil]
+        self.alerter = alerter              # async (noms, alerte) -> a leur place a table, par-dessus le jeu (voir alerte())
         # Ce que les couches partagent entre elles (Enquete, Bingo...) :
         self.couche = couche                # (prefixe) -> autre couche de la soiree, ou None
         self.gorgees_ailleurs = gorgees_ailleurs  # (nom, maintenant) -> gorgees bues dans l heure dans les AUTRES couches
+
+
+DUREE_FIN_VISIBLE = 900     # secondes pendant lesquelles les jeux montrent encore le resultat d une couche finie
+
+
+def alerte(prefixe, texte, bouton="Ouvrir", urgent=False, duree=None):
+    """
+    Ce qu un joueur assis a un jeu voit sans avoir ouvert la page de la couche :
+    un bandeau par-dessus son jeu et une pastille sur l onglet (commun/soiree.js).
+    urgent : on l attend, le bandeau passe devant et reste « duree » secondes.
+    """
+    return {"type": "soiree_alerte", "couche": prefixe, "texte": texte, "bouton": bouton,
+            "urgent": urgent, "duree": duree}
+
+
+def quantite(n, unite):
+    return f"{n} {unite}{'s' if n > 1 else ''}"
 
 
 class Couche:
@@ -86,6 +104,24 @@ class Couche:
         n affichent son onglet que pendant qu elle est en cours.
         """
         return True
+
+    def resume_fin(self):
+        """Le resultat en une phrase, une fois la partie finie (affiche dans les jeux)."""
+        return ""
+
+    async def signaler_fin(self, ctx, noms):
+        """A appeler quand la partie est finie : date la fin et l annonce, une seule fois."""
+        if self.etat.get("finie_a") is None:
+            self.etat["finie_a"] = ctx.maintenant()
+            if ctx.alerter:
+                await ctx.alerter(noms, dict(alerte(self.prefixe, self.resume_fin(), "Voir", urgent=True, duree=20), fin=self.etat["finie_a"]))
+
+    def fin_recente(self, maintenant):
+        """{"id", "texte"} pendant quelques minutes apres la fin, sinon None."""
+        finie = (getattr(self, "etat", None) or {}).get("finie_a")
+        if finie is None or self.en_cours() or maintenant - finie > DUREE_FIN_VISIBLE:
+            return None
+        return {"id": finie, "texte": self.resume_fin()}
 
     def gorgees_heure(self, nom, maintenant):
         """Gorgees bues par ce joueur dans l heure a cause de cette couche (plafond commun)."""
