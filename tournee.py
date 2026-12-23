@@ -103,7 +103,9 @@ def _cases(etat):
 
 
 def _prix(etat):
-    return etat["bonus"].get("prix_capsule") or _plateau(etat)["prix_capsule"]
+    """Le prix du plateau, moins cher dans une partie courte (sinon une sur trois finit sans capsule)."""
+    prix = TR_CONFIG["capsule"]["prix_par_tours"].get(str(etat["nb_tours"]), _plateau(etat)["prix_capsule"])
+    return prix - etat["bonus"].get("remise_capsule", 0)
 
 
 def _boire(etat, cle):
@@ -509,6 +511,11 @@ def _effet_case(etat, j, case, effets, rng):
             effets.append({"type": "objet", "plein": True, "pieces": _gagner(etat, j, TR_CONFIG["objet_plein_pieces"])})
 
 
+def _rythme(nb):
+    """Au-dela de 4 pions, chacun avance plus vite : regarder un tour ne dure pas plus longtemps a 8 qu a 4."""
+    return round(max(_D["rythme_min"], min(1.0, _D["rythme_plein"] / max(1, nb))), 2)
+
+
 def _deplacer(etat, ev, maintenant, rng=random):
     """Tous les des sont lances : chacun avance, dans l ordre des des."""
     p = _plateau(etat)
@@ -573,7 +580,8 @@ def _deplacer(etat, ev, maintenant, rng=random):
     # Un echange de place deplace aussi l autre joueur : les arrivees suivent les positions finales.
     for l in lignes:
         l["arrivee"] = etat["positions"][l["joueur"]]
-    etat["deplacements"] = {"tour": etat["tour"], "lignes": lignes, "positions": list(etat["positions"])}
+    etat["deplacements"] = {"tour": etat["tour"], "lignes": lignes, "positions": list(etat["positions"]),
+                            "rythme": _rythme(len(lignes))}
     etat["boutiques"] = {}
     etat["achats"] = {}
     for j, c in boutiques.items():
@@ -762,8 +770,9 @@ def _evenement_plateau(etat, rng):
             e["tous_boivent"] = ev["tous_boivent"]
             for k in _presents(etat):
                 _boit(etat, k, ev["tous_boivent"])
-        if "prix_capsule" in ev:
-            etat["bonus"]["prix_capsule"] = ev["prix_capsule"]
+        if "remise_capsule" in ev:
+            etat["bonus"]["remise_capsule"] = ev["remise_capsule"]
+            e["texte"] = ev["texte"].format(prix=_prix(etat))
         if "multiplicateur" in ev:
             etat["bonus"]["multiplicateur"] = ev["multiplicateur"]
         if "soldes" in ev:
@@ -1094,8 +1103,9 @@ def _armer(etat, maintenant):
         # Le temps que les pions avancent case par case sur le site (dé de 10, effets en route).
         cases = sum(len(l["chemin"]) for l in lignes)
         effets = sum(len(l["effets"]) for l in lignes)
-        etat["echeance"] = (maintenant + _D["deplacement_base"] + _D["deplacement_par_joueur"] * len(lignes)
-                            + _D.get("deplacement_par_case", 0) * cases + _D.get("deplacement_par_effet", 0) * effets)
+        etat["echeance"] = (maintenant + _D["deplacement_base"] + _rythme(len(lignes)) * (
+            _D["deplacement_par_joueur"] * len(lignes) + _D.get("deplacement_par_case", 0) * cases
+            + _D.get("deplacement_par_effet", 0) * effets))
     elif phase == "boutique":
         etat["echeance"] = maintenant + (_D["boutique"] if _attendus(etat) else _D["absent"])
     elif phase == "minijeu":

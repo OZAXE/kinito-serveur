@@ -427,8 +427,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      `arrivee`, `libelle`, `type_arrivee`, `peage`) et il choisit par `tr_chemin` (`choix` = indice) ; un
      embranchement plus loin repose la question. Un péage trop cher n'est pas proposé. À l'échéance, dé et
      chemins au hasard.
-  2. `deplacement` (2,5 s + 1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet, sans action) : on avance dans l'ordre des dés, du plus haut au plus bas.
-     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule : achetée si on a de quoi (elle part
+  2. `deplacement` (2,5 s + `rythme` × (1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet), sans action ;
+     `deplacements.rythme` vaut 1 jusqu'à 4 pions, puis 4 / nombre de pions, 0,5 au moins : environ 15 s à 8 au lieu de 27) : on avance dans l'ordre des dés, du plus haut au plus bas.
+     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule (20 pièces, 15 dans une partie en 5 tours :
+     `capsule.prix_par_tours`) : achetée si on a de quoi (elle part
      sur un de ses emplacements, à 7 à 18 cases du joueur le plus proche si possible). Passer un `peage` :
      `peage` pièces. Passer devant le videur : fouille (−2 pièces) ; s'arrêter sur lui : retour au départ et
      gorgées. Puis un verre renversé posé par un autre (10 pièces pour lui), et la case d'arrivée : `pieces`,
@@ -467,9 +469,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     (`equilibre`) ; les deux qui font tomber le plateau ou la pinte = 1 gorgée ;
   - mémoire et observation : Mémo-Cocktail (`memo_cocktail`), Paires de Sous-Bocks (`paires`, temps),
     Bonneteau (`bonneteau`), Le Bon Compte (`bon_compte`, écart, 3 ou plus = 1 gorgée), Le Bon Verre
-    (`bon_verre`, temps) ;
+    (`bon_verre`, temps). Dans ces deux jeux au temps (`paires`, `bon_verre`),
+    ne rien faire y est toujours pire que chercher (commande pas servie : +8 s, paire oubliée : +10 s) ;
   - tête et rythme : L'Addition (`addition`, 3 erreurs = 1 gorgée), La Bonne Couleur (`bon_cocktail`), Le Bon
-    Tempo (`tempo`), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
+    Tempo (`tempo`, une tape à côté retire 3 points), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
 
   Ajouter un mini-jeu = une entrée dans
   `tournee_minijeux.json` (`equipes: false` s'il ne se joue jamais en équipes, `gorgees_max` s'il fait boire) et un

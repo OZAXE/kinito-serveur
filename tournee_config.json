@@ -120,7 +120,10 @@
     "interdites": [
       "depart",
       "trappe"
-    ]
+    ],
+    "prix_par_tours": {
+      "5": 15
+    }
   },
   "duel": {
     "pieces": 5
@@ -214,8 +217,8 @@
     },
     {
       "id": "promo_capsule",
-      "texte": "Promo : la capsule coûte 15 pièces ce tour.",
-      "prix_capsule": 15
+      "texte": "Promo : la capsule coûte {prix} pièces ce tour.",
+      "remise_capsule": 5
     },
     {
       "id": "happy_hour",
@@ -290,6 +293,8 @@
     "retour": 10,
     "boutique": 15,
     "deplacement_par_case": 0.18,
-    "deplacement_par_effet": 0.6
+    "deplacement_par_effet": 0.6,
+    "rythme_plein": 4,
+    "rythme_min": 0.5
   }
 }

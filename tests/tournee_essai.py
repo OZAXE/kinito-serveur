@@ -453,6 +453,31 @@ def scenario_retournements():
     assert e["positions"][2] == t["vers"] and effets[0]["type"] == "trappe"
 
 
+def scenario_prix_et_rythme():
+    """Capsule a 15 pieces en 5 tours, 20 sinon, la promo retire 5 ; a 8, le deplacement dure comme a 4."""
+    for tours, prix in ((5, 15), (10, 20), (15, 20)):
+        e = T.tr_initialiser(["A", "B"], 0, tours=tours, plateau="terrasse")
+        assert T.tr_etat_public(e, 0)["prix_capsule"] == prix
+        vieux = T.TR_PLATEAUX["terrasse"]["evenements_plateau"]
+        T.TR_PLATEAUX["terrasse"]["evenements_plateau"] = {"tous_les": 1, "liste": ["promo_capsule"]}
+        try:
+            T._evenement_plateau(e, random.Random(1))
+        finally:
+            T.TR_PLATEAUX["terrasse"]["evenements_plateau"] = vieux
+        assert T._prix(e) == prix - 5 and str(prix - 5) + " pièces" in e["evenement_plateau"]["texte"]
+    durees = {}
+    for n in (2, 4, 6, 8):
+        total = 0
+        for g in range(60):
+            e = T.tr_initialiser([str(k) for k in range(n)], 0, tours=5, plateau="pub")
+            e["des"] = {str(k): 6 for k in range(n)}
+            T._deplacer(e, [], 0, random.Random(g))
+            total += e["echeance"]
+        durees[n] = total / 60
+        assert e["deplacements"]["rythme"] == {2: 1, 4: 1, 6: 0.67, 8: 0.5}[n]
+    assert durees[2] < durees[4] and abs(durees[8] - durees[4]) < 2, durees
+
+
 def scenario_deux_des():
     """1 ou 2 des au choix a chaque lancer ; le Double shot ajoute un de ; sans precision, un de."""
     e = T.tr_initialiser(["A", "B", "C", "D"], 0, tours=5, plateau="pub")
@@ -539,6 +564,7 @@ def main():
     scenario_chemins()
     scenario_peage()
     scenario_objets()
+    scenario_prix_et_rythme()
     scenario_deux_des()
     scenario_messages_tordus()
     scenario_coupure_minijeu()
