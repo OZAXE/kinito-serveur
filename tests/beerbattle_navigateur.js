@@ -100,12 +100,21 @@ async function attendreQue(test, delai) {
     '  mon panneau prévient avant de finir le tour');
   await photo('3-fin-de-tour');
 
+  // Même ordre à chaque tour : le premier à jouer, Enzo, tombe le premier. Il mise sur Léa, qui le suit.
+  for (let k = 0; k < 120 && !enzo.gagnant && !enzo.etat.elimine[enzo.index]; k++) await etape();
+  verifier(enzo.etat.elimine[enzo.index] && !enzo.gagnant, 'Enzo tombe le premier');
+  await p.locator('#panneau button', { hasText: 'Léa' }).first().click({ timeout: 30000 });
+  verifier(!!await attendreQue(() => p.evaluate(() => /Ton pari : Léa/.test(document.getElementById('panneau').textContent)), 20000),
+    '  éliminé, il parie sur le prochain à sortir');
+  await photo('4-pari');
   for (let k = 0; k < 120 && !enzo.gagnant; k++) await etape();
+  const pari = await annonce('pari gagné', 30000);
+  verifier(!!pari && /donne une gorgée/i.test(pari), '  pari gagné, annoncé en grand : « ' + pari + ' »');
   verifier(!!enzo.gagnant, 'la dernière tournée mène à un vainqueur : ' + enzo.gagnant);
   const ko = await annonce('K\\.O\\.');
   verifier(!!ko && /dernière tournée/i.test(ko), '  l’élimination s’affiche en grand : « ' + ko + ' »');
   verifier(!!await attendreQue(() => p.evaluate(() => /Fin de la partie/.test(document.getElementById('panneau').textContent)), 60000), '  puis l’écran de fin');
-  await photo('4-fin');
+  await photo('5-fin');
   verifier(erreurs.length === 0, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.join(' | ') : ''));
   clearInterval(pings);
   autres.forEach(j => j.ws.close());

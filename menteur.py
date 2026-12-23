@@ -60,6 +60,7 @@ MT_DELAI_CIBLE = 25           # pour choisir une cible (Maitre, Chaos)
 MT_DELAI_ABSENT = 3           # quand on attend un joueur parti
 MT_DELAI_REVELATION = 5.0     # temps de lecture du retournement...
 MT_DELAI_PAR_TIR = 2.4        # ... plus l animation de chaque tir
+MT_DELAI_PARIS = 2            # ... et le resultat des paris
 
 # Composition d un « jeu » de cartes, pour 4 joueurs au plus. Au-dela, on en
 # melange deux : il faut 5 cartes par joueur (3 en chaos).
@@ -389,7 +390,8 @@ def _apres_tirs(etat, suite, maintenant):
             etat["message"] += " " + etat["noms"][vivants[0]] + " gagne la partie !"
         return
     etat["phase"] = "revelation"
-    etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"])
+    etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"]) \
+        + (MT_DELAI_PARIS if rev["paris"] else 0)
 
 
 def _choisir_cible(etat, ev, i, message, maintenant):
