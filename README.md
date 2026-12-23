@@ -83,6 +83,10 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **BeerBattle, `bb_coup`** (à tous, juste avant l'état qui l'applique) : `auteur` (null pour la tournée), `cible`, `gorgees`,
   `nature` (`cc_mains_nues`, `cc_gorgee`, `arme`, `as`, `joker`, `tournee`), `gros` (8 gorgées et plus, `BB_GROS_COUP`), `ko`.
   La page affiche en grand les coups `gros` ou `ko`.
+- **Pari des éliminés** (`paris.py`, les deux jeux) : un joueur sorti mise sur le prochain à sortir (`bb_parier` / `mt_parier`,
+  `cible`), une seule fois jusqu'à la prochaine sortie. Juste : il donne une gorgée, à l'oral ; faux : il la boit. À tous :
+  `bb_paris` / `mt_paris` (`paris` : parieur vers cible, aussi dans l'état), puis `bb_paris_resultat` ou `revelation.paris`
+  (`gagnants`, `perdants`). Au BeerBattle, cette gorgée ne compte pas dans les verres.
 - **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
   cours de partie ; la page lit `chambres` dans `mt_etat`.
 

@@ -4,6 +4,7 @@ BeerBattle en ligne : actions recues, minuteurs et messages. Les regles sont ici
 import asyncio
 import random
 
+import paris
 from jeux.table import (
     diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -102,6 +103,7 @@ def bb_initialiser(nb_joueurs):
         "action_faite": False,
         "tours": [0] * nb_joueurs,          # tours finis par chacun
         "derniere_tournee": False,
+        "paris": {},                        # paris des elimines (paris.py)
         "message": "",
     }
  
@@ -179,6 +181,20 @@ async def bb_annoncer_coup(code_salon, salon, diffuser, auteur, cible, gorgees, 
         "gros": gorgees >= BB_GROS_COUP,
         "ko": salon["etat"]["elimine"][cible],
     })
+    if salon["etat"]["elimine"][cible]:
+        resultat = paris.resoudre(salon["etat"]["paris"], [cible])
+        if resultat:
+            await diffuser(code_salon, {"type": "bb_paris_resultat", **resultat})
+
+
+async def bb_parier(code_salon, salons, diffuser, joueur, cible):
+    """
+    Un elimine mise sur le prochain a sortir. Seuls les paris sont diffuses :
+    renvoyer tout l etat refermerait le choix en cours chez celui qui joue.
+    """
+    etat = salons[code_salon]["etat"]
+    if etat["phase"] == "jeu" and paris.placer(etat["paris"], joueur["index"], cible, [not x for x in etat["elimine"]]):
+        await diffuser(code_salon, {"type": "bb_paris", "paris": etat["paris"]})
  
  
 def bb_etat_public(salon):
@@ -215,6 +231,7 @@ def bb_etat_public(salon):
         "tours_avant_tournee": BB_TOURS_AVANT_TOURNEE,
         "derniere_tournee": etat["derniere_tournee"],
         "gorgees_tournee": BB_GORGEES_TOURNEE,
+        "paris": etat["paris"],
         "partis": [i in bb_absents(salon) for i in range(etat["nb_joueurs"])],
         "message": etat.get("message", ""),
     }

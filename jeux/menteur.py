@@ -117,4 +117,7 @@ async def mt_traiter(code_salon, joueur, message):
         await mt_publier(code_salon, evenements)
     else:
         for e in evenements:
-            await bt_envoyer_prive(salon, e["a"], e["msg"])
+            if e["a"] is None:
+                await diffuser(code_salon, e["msg"])
+            else:
+                await bt_envoyer_prive(salon, e["a"], e["msg"])
