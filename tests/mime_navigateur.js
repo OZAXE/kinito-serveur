@@ -192,6 +192,10 @@ async function attendreQue(test, delai, quoi) {
   const attendu = total[0] === total[1] ? 'Égalité parfaite' : 'Les ' + (total[0] > total[1] ? 'Blondes' : 'Brunes') + ' gagnent';
   verifier((await texte(A)).includes(attendu) && total[0] + total[1] === 60, 'fin : ' + attendu + ', ' + total.join(' à '));
   await capture(A, '6-fin');
+  // Page rechargée juste avant de relancer : le nombre de mots de la partie est gardé.
+  await A.goto(PAGE + '?salon=' + code);
+  await attendreQue(async () => (await texte(A)).includes(attendu), 20000, 'fin après rechargement');
+  await fermerResultat(A);
   await appuyer(A, '^Rejouer$');
   e = await phase('equipes', 'nouvelle partie');
   verifier(e.equipes.length === 5 && e.mots.length === 20, 'Rejouer relance une partie à cinq');
