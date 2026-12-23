@@ -33,7 +33,9 @@ const soiree = (code, nom, page) => new Joueur(`/ws-soiree/${code}/${nom}?page=$
 
 (async () => {
   // Le site publié d'avant n'a pas encore ces écrans : le serveur se met en ligne en premier.
-  if (!(await fetch(SITE + 'commun/changer.js')).ok) { console.log('Site sans commun/changer.js : rien à vérifier.'); process.exit(0); }
+  const script = await fetch(SITE + 'commun/changer.js');
+  if (!script.ok) { console.log('Site sans commun/changer.js : rien à vérifier.'); process.exit(0); }
+  const avecVote = (await script.text()).includes('vote_ouvert');
   const nav = await chromium.launch();
   const telephone = async (nom, code, taille) => {
     const ctx = await nav.newContext({ viewport: taille || { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: CAPTURES ? 2 : 1 });
@@ -105,6 +107,22 @@ const soiree = (code, nom, page) => new Joueur(`/ws-soiree/${code}/${nom}?page=$
     await capture(p, 'changer-' + id);
     await p.context().close();
   }
+  const cliquer = (p, sel) => attendreQue(() => p.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); return !!b; }, sel), 10000);
+  if (avecVote) {
+    console.log('== vote pour le jeu suivant');
+    await cliquer(lea, '#btn-changer');
+    verifier(!!await cliquer(lea, '.changer-feuille .voter'), 'Léa fait voter la table');
+    const propose = await attendreQue(() => lea.evaluate(() => { const l = [...document.querySelectorAll('.grille.vote button')].map((b) => b.dataset.vote); return l.length ? l : null; }), 8000) || [];
+    verifier(propose.length === 4 && propose[3] === 'continuer' && !propose.includes('kinito'), 'trois jeux et « On continue » : ' + propose.join(', '));
+    await capture(lea, 'vote');
+    const { id } = max.dernier('vote_ouvert');
+    await cliquer(lea, '.grille.vote [data-vote=continuer]');
+    max.envoyer({ type: 'vote_voter', id, choix: 'continuer' }); zoe.envoyer({ type: 'vote_voter', id, choix: propose[0] });
+    verifier(!!await attendreQue(() => lea.evaluate(() => /On continue/.test(document.body.innerText) && !document.querySelector('.grille.vote')), 6000), 'deux voix pour continuer : la partie de Kinito continue');
+    verifier((await json('/salon/' + code)).jeu === 'kinito', '  elle est toujours là');
+    await attendre(2500);
+  }
+  await json(`/soiree/${code}?nom=Sam`);      // toujours sur l’accueil (oublié après 30 s sans nouvelles)
   await lea.evaluate(() => document.getElementById('btn-changer').click());
   const liste = await attendreQue(() => lea.evaluate(() => { const l = [...document.querySelectorAll('.changer-feuille [data-jeu]')].map((b) => b.dataset.jeu); return l.length ? l : null; }), 10000) || [];
   verifier(liste.includes('tournee') && liste.includes('loupgarou') && !liste.includes('kinito'), 'à 4 (Sam compris) : ' + liste.length + ' jeux proposés, sans le Kinito en cours');
@@ -115,6 +133,24 @@ const soiree = (code, nom, page) => new Joueur(`/ws-soiree/${code}/${nom}?page=$
   verifier(!/Ta table joue à/.test(await lea.evaluate(() => document.body.innerText)), '  sans la question « Ta table joue à Kinito »');
   verifier((await json('/salon/' + code)).jeu === 'kinito', '  et le Kinito des autres continue');
   [max, zoe, bMax].forEach((j) => j.ws.close());
+
+  if (avecVote) {
+    console.log('== vote gagné');
+    const { code: cv } = await json('/creer-salon');
+    const vMax = await asseoir(cv, 'Max', 'kinito'), vLea = await telephone('Lea', cv);
+    await vLea.goto(`${SITE}kinito-3d-jeu.html?salon=${cv}`);
+    await attendreQue(async () => (await json('/salon/' + cv)).joueurs.length === 2, 30000);
+    vMax.envoyer({ type: 'demarrer' }); await attendre(500);
+    vMax.envoyer({ type: 'vote_proposer' });
+    await attendreQue(() => vMax.dernier('vote_ouvert'), 5000);
+    const v = vMax.dernier('vote_ouvert'), gagnant = v.choix[0].jeu;
+    await cliquer(vLea, '.grille.vote [data-vote=' + gagnant + ']');
+    vMax.envoyer({ type: 'vote_voter', id: v.id, choix: gagnant });
+    const pageGagnante = jeux.find(([i]) => i === gagnant)[1];
+    verifier(!!await attendreQue(() => vLea.url().includes(pageGagnante) && vLea.evaluate(() => /Salle d.attente/i.test(document.body.innerText)), 15000), gagnant + ' gagne : le téléphone de Léa ouvre sa salle d’attente');
+    verifier(!(await json('/salon/' + cv)).jeu, '  et le Kinito est arrêté');
+    vMax.ws.close(); await vLea.context().close();
+  }
 
   console.log('== tirage : quelqu’un ne vient plus');
   const { code: ct } = await json('/creer-salon');

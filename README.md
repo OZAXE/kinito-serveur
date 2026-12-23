@@ -55,6 +55,10 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   le demandeur reçoit un refus et la partie continue (`lancer_jeu`).
 - `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents, `couches_en_cours`,
   `couches_finies` (préfixe → `{id, texte}` pendant 15 min : le résultat à montrer dans les jeux) et `jeux` (jeu → `[min, max]` joueurs).
+- **Vote pour le jeu suivant** (`vote.py`) : `vote_proposer` ouvre un vote de 25 s à la table (`vote_ouvert` : 3 jeux au hasard pour le
+  nombre de présents, les derniers joués en dernier recours, et « on continue » si la partie n'est pas finie). `vote_voter {id, choix}`,
+  modifiable ; `vote_etat` ne donne que le nombre de votants. `vote_fin` : le gagnant passe en salle d'attente chez tous et la partie
+  s'arrête. Partie en cours : il faut plus de la moitié de la table, et l'égalité garde la partie. 20 s entre deux votes ; bots exclus.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
@@ -665,6 +669,7 @@ python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://.
 python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
+python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
@@ -672,7 +677,7 @@ node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôle
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
-node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : alertes du Bingo, « Changer de jeu » ; tirage : « Ne vient plus »
+node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : alertes du Bingo, « Changer de jeu », vote ; tirage : « Ne vient plus »
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous

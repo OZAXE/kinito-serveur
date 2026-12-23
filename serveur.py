@@ -100,6 +100,7 @@ from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
+from vote import Votes, noter_joue
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
@@ -595,6 +596,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
     })
     await envoyer_indices(code_salon)
     await envoyer_instantane(code_salon, joueur, complet=True, nouveau=not retour)
+    await votes.montrer(salon, joueur)
     return joueur
 
 
@@ -1062,6 +1064,7 @@ async def depart(code_salon, joueur, ws):
         if jeu is not None and jeu.joueur_parti is not None:
             await jeu.joueur_parti(code_salon, index_parti)
         suivre_inactif(code_salon)
+    await votes.verifier(code_salon)
 
     # Plus personne de connecte : le salon sera libere s il le reste.
     if personne_a_table(salon):
@@ -1195,6 +1198,9 @@ async def traiter_message(code_salon, joueur, message):
         return
     if type_msg.split("_", 1)[0] in TYPES_COUCHES:
         await couche_action(soiree_de(code_salon), joueur["nom"], message)
+        return
+    if type_msg in ("vote_proposer", "vote_voter"):
+        await votes.traiter(code_salon, joueur, message)
         return
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
@@ -1580,6 +1586,9 @@ async def terminer_jeu(code_salon, raison):
     await envoyer_indices(code_salon)      # renumerote : on est en salle d attente
 
 
+votes = Votes(JEUX, terminer_jeu)      # le vote pour le jeu suivant (vote.py)
+
+
 async def lancer_jeu(code_salon, nom, message, joueur=None):
     """
     Regle UNIQUE de lancement, la meme pour tous les jeux :
@@ -1633,6 +1642,8 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
     await jeu.demarrer(code_salon, message)
     if salon.get("etat") is not None and salon.get("etat") is not avant and salon.get("jeu") == nom:
         salon["debut_jeu"] = time.time()
+        noter_joue(salon, nom)
+        await votes.annuler(code_salon)
         suivre_inactif(code_salon)
         # Les pages des AUTRES jeux ne comprennent pas le message de debut de
         # ce jeu : celui-ci leur dit lequel tourne et ou le rejoindre.
