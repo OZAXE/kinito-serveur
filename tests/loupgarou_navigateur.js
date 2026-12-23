@@ -181,6 +181,14 @@ async function attendreQue(test, delai, quoi) {
   const vivants = [L, C, V, H];
   // Un mort voit tous les rôles.
   await attendreQue(() => pages[B].evaluate(() => /fantôme/.test(document.getElementById('panneau').innerText)), 30000, 'le Braconnier mort est un fantôme');
+  // Les rôles sont cachés jusqu'à ce qu'il les demande (ses voisins regardent) ; l'ancien site les montrait d'office.
+  if (await cliquer(pages[B], /Voir les r.les/, 5000).catch(() => false)) {
+    await attendreQue(async () => (await panneau(pages[B])).includes('🐺 ' + noms[L]), 10000, 'rôles dévoilés au fantôme');
+    await cliquer(pages[B], /Cacher les r.les/);
+    await attendreQue(async () => !(await panneau(pages[B])).includes('🐺'), 10000, 'rôles recachés');
+    verifier(!/🐺/.test(await pages[B].locator('#joueurs').innerText()), 'rôles cachés : la liste des joueurs du fantôme ne trahit rien');
+    await cliquer(pages[B], /Voir les r.les/);
+  }
   verifier((await panneau(pages[B])).includes('🐺 ' + noms[L]), 'un fantôme voit le loup');
   // Changer d'avis : un vote enregistré, même identique au précédent, referme le mode « Changer ».
   for (const cible of [H, H, L]) {

@@ -70,6 +70,10 @@ Roles solitaires (venus des versions en ligne, seulement sur demande) :
 Capitaine (option) : elu au premier jour, sa voix compte double, il designe
 son successeur en mourant.
 
+Nuit calme (option, automatique a 8 joueurs) : la premiere nuit, personne ne
+meurt. Les loups font connaissance et touchent un joueur comme tout le monde
+(type_nuit « calme »), l Assassin aussi, et la Sorciere garde sa potion de mort.
+
 Deroulement :
   - « role » : chacun decouvre son role en secret et touche « Pret ».
   - « nuit » : TOUT LE MONDE en vie touche un joueur, pour que personne ne
@@ -82,7 +86,8 @@ Deroulement :
   - « aube » : les morts de la nuit et leur role. Puis les tirs du Chasseur
     (« tir »), la succession du Capitaine (« succession »), l election du
     Capitaine au premier jour (« election »), le « debat » (vote secret ou
-    blanc), le « verdict » (qui a vote quoi).
+    blanc ; compte a rebours une fois tous les votes recus, « +1 min » par
+    lg_prolonger : voir scrutin.py), le « verdict » (qui a vote quoi).
   - Victoire : le village quand il n y a plus de loup ; les loups des qu ils
     sont au moins aussi nombreux que les autres vivants (si ni Loup Blanc ni
     couple mixte n est en vie, sinon il faut qu il ne reste qu eux) ; le Loup
@@ -96,6 +101,8 @@ signaler). Les morts voient tous les roles (et se taisent).
 import json
 import os
 import random
+
+import scrutin
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "loupgarou_config.json"), encoding="utf-8") as _f:
@@ -239,6 +246,10 @@ def lg_capitaine_auto(n):
     return n >= LG_CONFIG["capitaine"]["a_partir_de"]
 
 
+def lg_nuit_calme_auto(n):
+    return n in LG_CONFIG["nuit_calme"]["joueurs"]
+
+
 def lg_composition(n, loups=None, speciaux=None):
     """
     Les roles de la partie (liste, pas encore melangee). `loups` : nombre ou
@@ -288,7 +299,7 @@ def _compte_roles(roles):
 # =============================================================
 # CREATION
 # =============================================================
-def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capitaine=None):
+def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capitaine=None, nuit_calme=None):
     alea = alea or random
     n = len(noms)
     roles = lg_composition(n, loups, speciaux)
@@ -298,6 +309,9 @@ def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capit
         "nb_joueurs": n,
         "noms": list(noms),
         "partis": [False] * n,
+        "scrutin": None,                     # le vote en cours (scrutin.py)
+        "oublies": [],                       # absents qu on n attend plus
+        "nuit_calme": bool(lg_nuit_calme_auto(n) if nuit_calme is None else nuit_calme is True),
         "roles": roles,                      # SECRET : jamais dans lg_etat tant que le joueur vit
         "composition": _compte_roles(roles),  # public, comme autour d une vraie table
         "vivants": [True] * n,
@@ -394,6 +408,8 @@ def lg_etat_public(etat, maintenant):
         "a_vote": [str(i) in etat["votes"] for i in range(n)] if phase in ("debat", "election") else [False] * n,
         # La nuit, un simple compte : tout le monde agit, rien ne se devine.
         "attente": {"fait": len([i for i in concernes if i not in attendus]), "total": len(concernes)},
+        "scrutin": scrutin.public(etat) if phase in ("debat", "election") else None,
+        "nuit_calme": etat["nuit_calme"],
         "suivants": etat["suivants"],
         "annonce": etat["annonce"] if phase in ("aube", "verdict", "tir", "succession") else None,
         "tireur": etat["tireur"] if phase in ("tir", "succession") else None,
@@ -415,17 +431,21 @@ def _morsure_possible(etat):
     return etat["nuit"] % 2 == 1
 
 
+def _nuit_calme(etat):
+    return etat["nuit_calme"] and etat["nuit"] == 1
+
+
 def _type_nuit(etat, j):
     """Ce que le joueur j fait cette nuit."""
     if _est_loup(etat, j):
-        return "meute"
+        return "calme" if _nuit_calme(etat) else "meute"
     if etat["vampires"][j]:
         return "vampire" if _morsure_possible(etat) else "suspect"
     r = _effectif(etat, j)
     if r == "pyromane":
         return "pyromane"
     if r == "assassin":
-        return "assassin"
+        return "calme" if _nuit_calme(etat) else "assassin"
     if r == "cartomancienne":
         return "vision"
     if r == "videur":
@@ -670,6 +690,8 @@ def _nouvelle_nuit(etat, ev, maintenant, alea):
     etat["annonce"] = None
     etat["corbeau_jour"] = None
     etat["message"] = f"Nuit {etat['nuit']} : le village s'endort, chacun touche un joueur."
+    if _nuit_calme(etat):
+        etat["message"] += " Personne ne mourra cette nuit."
     ev.append(_tous({"type": "lg_nuit", "nuit": etat["nuit"]}))
     _accord_meute(etat)
     _armer(etat, maintenant, alea)
@@ -742,7 +764,7 @@ def _fin_nuit(etat, ev, maintenant, alea):
         etat["allumer"] = False
     # L Assassin.
     asn = _role_vivant(etat, "assassin")
-    if asn is not None and not etat["vampires"][asn] and not _est_loup(etat, asn):
+    if asn is not None and not _nuit_calme(etat) and not etat["vampires"][asn] and not _est_loup(etat, asn):
         c = etat["actions"].get(str(asn))
         etat["cible_assassin"] = c if isinstance(c, int) else None
     victime = _choix_meute(etat, alea)
@@ -1055,6 +1077,8 @@ def _plus_de_proie(etat):
 
 
 def _accord_meute(etat):
+    if _nuit_calme(etat):
+        return                                   # chaque loup agit pour lui, rien a accorder
     if _plus_de_proie(etat):
         # La meute n a personne a choisir : on n attend que le loup que devore le Loup Blanc.
         for j in _loups_vivants(etat):
@@ -1178,6 +1202,8 @@ def _potion(etat, ev, i, message, maintenant, alea):
     if message.get("poison") is not None:
         if poison is None or not etat["vivants"][poison] or poison == i:
             return _erreur(i, "Empoisonne un autre joueur en vie.")
+        if _nuit_calme(etat):
+            return _erreur(i, "Personne ne meurt cette nuit : garde ta potion de mort.")
         if not etat["potions"]["poison"]:
             return _erreur(i, "Ta potion de mort est déjà utilisée.")
     etat["potion"] = {"soin": soin, "poison": poison}
@@ -1258,11 +1284,24 @@ def _voter(etat, ev, i, message, maintenant, alea):
             return _erreur(i, "Vote pour un joueur en vie (ou vote blanc).")
     etat["votes"][str(i)] = cible
     ev.append(_prive(i, {"type": "lg_vote", "index": i, "cible": cible}))
-    if not _attendus(etat):
-        if phase == "election":
-            _elire(etat, ev, maintenant, alea)
-        else:
-            _depouiller(etat, ev, maintenant, alea)
+    scrutin.armer(etat, maintenant, *_sans_vote(etat), vote=True)
+    return ev
+
+
+def _sans_vote(etat):
+    """Ceux qui peuvent voter et ne l ont pas fait : (presents, absents)."""
+    manquent = [j for j in _votants(etat) if str(j) not in etat["votes"]]
+    return [j for j in manquent if not etat["partis"][j]], [j for j in manquent if etat["partis"][j]]
+
+
+def _prolonger(etat, ev, i, message, maintenant, alea):
+    if etat["phase"] != "debat":
+        return _erreur(i, "Il n'y a pas de débat en cours.")
+    if not etat["vivants"][i]:
+        return _erreur(i, "Les fantômes ne débattent plus.")
+    if not scrutin.prolonger(etat, maintenant):
+        return _erreur(i, "Le débat a déjà été prolongé : il faut trancher.")
+    etat["message"] = f"{etat['noms'][i]} demande une minute de plus."
     return ev
 
 
@@ -1281,6 +1320,7 @@ LG_ACTIONS = {
     "lg_potion": _potion,
     "lg_tir": _tir,
     "lg_voter": _voter,
+    "lg_prolonger": _prolonger,
     "lg_suivant": _suivant,
 }
 
@@ -1343,7 +1383,7 @@ def _peut_soigner_ou_empoisonner(etat):
     if h is None:
         return False
     p = etat["potions"]
-    return p["poison"] or (p["soin"] and etat["victime"] is not None)
+    return (p["poison"] and not _nuit_calme(etat)) or (p["soin"] and etat["victime"] is not None)
 
 
 def _armer(etat, maintenant, alea=None):
@@ -1360,6 +1400,10 @@ def _armer(etat, maintenant, alea=None):
             # Sorciere morte, partie ou a sec : on attend quand meme un peu,
             # pour que la duree ne trahisse rien.
             etat["echeance"] = maintenant + alea.uniform(_D["potion_vide_min"], _D["potion_vide_max"])
+        return
+    if phase in ("debat", "election"):
+        scrutin.ouvrir(etat, maintenant, _D[phase])
+        scrutin.armer(etat, maintenant, *_sans_vote(etat))
         return
     cle = "tir" if phase == "succession" else phase
     delai = _D[cle] if _attendus(etat) else _D["absent"]
@@ -1393,8 +1437,10 @@ def lg_expirer(etat, maintenant, alea=None):
     elif phase == "succession":
         _resoudre_succession(etat, ev, None, maintenant, alea)
     elif phase == "election":
+        scrutin.oublier(etat, _sans_vote(etat)[1])
         _elire(etat, ev, maintenant, alea)
     elif phase == "debat":
+        scrutin.oublier(etat, _sans_vote(etat)[1])
         _depouiller(etat, ev, maintenant, alea)
     else:
         etat["echeance"] = None
@@ -1428,7 +1474,9 @@ def lg_joueur_parti(etat, index, maintenant):
     if etat["phase"] == "nuit" and _est_loup(etat, index):
         # La meute restante peut etre d accord sans lui.
         _accord_meute(etat)
-    if etat["phase"] not in ("fin", "potion") and etat["echeance"] is not None and not _attendus(etat):
+    if etat["phase"] in ("debat", "election"):
+        scrutin.armer(etat, maintenant, *_sans_vote(etat))
+    elif etat["phase"] not in ("fin", "potion") and etat["echeance"] is not None and not _attendus(etat):
         etat["echeance"] = min(etat["echeance"], maintenant + _D["absent"])
 
 
@@ -1436,6 +1484,11 @@ def lg_joueur_revenu(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return
     etat["partis"][index] = False
+    etat["oublies"] = [j for j in etat["oublies"] if j != index]
     etat["version"] += 1
-    if etat["phase"] in ("nuit", "debat", "election", "role", "tir", "succession") and index in _attendus(etat):
+    if etat["phase"] in ("debat", "election"):
+        if index in _attendus(etat):
+            scrutin.revenir(etat, index, maintenant)
+        scrutin.armer(etat, maintenant, *_sans_vote(etat))
+    elif etat["phase"] in ("nuit", "role", "tir", "succession") and index in _attendus(etat):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])

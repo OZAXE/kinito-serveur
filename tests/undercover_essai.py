@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import scrutin
 import undercover as U
 from undercover_mots import MOTS, paires
 
@@ -110,6 +111,8 @@ def partie(n, famille, graine, config=None):
                 i = random.choice(vivants)
             cands = etat["departage"] or vivants
             msg = {"type": "uc_voter", "cible": random.choice(cands + [None, -1, "x", 99])}
+            if random.random() < 0.05:
+                msg = {"type": "uc_prolonger"}
         elif ph == "mrwhite":
             if random.random() < 0.8:
                 i = etat["elimination"]["joueur"]
@@ -124,6 +127,42 @@ def partie(n, famille, graine, config=None):
         if etat["version"] == version:
             assert all(e["a"] is not None for e in ev), "un refus ne part qu au fautif"
     raise AssertionError("partie figee")
+
+
+def depouille(e):
+    """Tous ont vote : le compte a rebours se termine."""
+    assert e["phase"] == "vote" and e["scrutin"]["cloture"] == "vote"
+    U.uc_expirer(e, e["echeance"] + 0.1)
+
+
+def scenario_veille():
+    """Un telephone en veille : on lui laisse le temps de revenir, une fois."""
+    e = U.uc_initialiser(["A", "B", "C", "D"], 0, "classique")
+    e["roles"] = ["civil", "civil", "civil", "undercover"]
+    U.uc_expirer(e, e["echeance"])
+    a, b = e["ordre"][:2]
+    U.uc_joueur_parti(e, b, 100)
+    U.uc_action(e, a, {"type": "uc_fini"}, 100)
+    assert e["echeance"] == 100 + U.UC_DELAI_PAROLE_ABSENT
+    U.uc_joueur_revenu(e, b, 110)
+    assert e["echeance"] == 110 + U.UC_DELAI_INDICE, "revenu : il a tout son temps pour parler"
+    U.uc_joueur_parti(e, b, 115)
+    U.uc_expirer(e, e["echeance"])
+    assert e["oublies"] == [b]
+    while e["phase"] == "indices":
+        U.uc_action(e, e["ordre"][e["parole"]], {"type": "uc_fini"}, 150)
+    autres = [i for i in range(4) if i != b]
+    for i in autres:
+        U.uc_action(e, i, {"type": "uc_voter", "cible": b}, 160)
+    assert e["scrutin"]["cloture"] == "vote" and e["echeance"] == 160 + scrutin.DELAI_CLOTURE, "deja oublie"
+    U.uc_joueur_revenu(e, b, 162)
+    assert e["oublies"] == [] and e["echeance"] >= 162 + scrutin.DELAI_ABSENT, "revenu : on attend son vote"
+    U.uc_joueur_parti(e, b, 163)
+    assert e["scrutin"]["cloture"] == "absent" and e["phase"] == "vote"
+    U.uc_action(e, a, {"type": "uc_prolonger"}, 164)
+    assert e["echeance"] == 164 + scrutin.PROLONGATION and U.uc_etat_public(e, 164)["scrutin"]["prolongations"] == 1
+    U.uc_expirer(e, e["echeance"])
+    assert not e["vivants"][b]
 
 
 def tests_cibles():
@@ -180,6 +219,7 @@ def tests_cibles():
     # A et C votent B, B et D votent C, E vote A : egalite B / C.
     for v, c in ((0, 1), (2, 1), (1, 2), (3, 2), (4, 0)):
         U.uc_action(e, v, {"type": "uc_voter", "cible": c}, 3)
+    depouille(e)
     assert e["phase"] == "indices" and e["departage"] == [1, 2] and e["ordre"] == [1, 2]
     U.uc_action(e, 1, {"type": "uc_fini"}, 4)
     U.uc_action(e, 2, {"type": "uc_fini"}, 4)
@@ -188,6 +228,7 @@ def tests_cibles():
     assert ev and ev[0]["a"] == 0, "pendant un departage on vote entre les ex aequo"
     for v in range(5):
         U.uc_action(e, v, {"type": "uc_voter", "cible": 2 if v != 2 else 1}, 5)
+    depouille(e)
     assert not e["vivants"][2] and e["elimination"]["role"] == "civil"
     g = {b["joueur"]: b["gorgees"] for b in e["elimination"]["gorgees"]}
     assert g == {2: U.UC_GORGEES_CIVIL, 0: U.UC_GORGEES_ACCUSATEUR, 1: U.UC_GORGEES_ACCUSATEUR,
@@ -199,6 +240,7 @@ def tests_cibles():
         U.uc_action(e, e["ordre"][e["parole"]], {"type": "uc_fini"}, 20)
     for v in (0, 1, 3, 4):
         U.uc_action(e, v, {"type": "uc_voter", "cible": 3 if v != 3 else 0}, 21)
+    depouille(e)
     assert e["phase"] == "mrwhite" and e["elimination"]["role"] == "white"
     assert U.uc_action(e, 0, {"type": "uc_deviner", "mot": "x"}, 22)[0]["a"] == 0
     U.uc_action(e, 3, {"type": "uc_deviner", "mot": e["mots"]["civil"].upper()}, 22)
@@ -218,6 +260,7 @@ def tests_cibles():
         U.uc_action(e, e["ordre"][e["parole"]], {"type": "uc_fini"}, 50)
     for v, c in ((0, 1), (1, 2), (2, 1)):
         U.uc_action(e, v, {"type": "uc_voter", "cible": c}, 51)
+    depouille(e)
     assert e["phase"] == "fin" and e["resultat"]["vainqueur"] == "infiltres"
     assert e["resultat"]["gagnants"] == [2] and e["points"]["C"] == U.UC_POINTS["undercover"]
     print("scenarios diriges : ok")
@@ -225,6 +268,7 @@ def tests_cibles():
 
 def main():
     tests_cibles()
+    scenario_veille()
     nb = fins = 0
     vainqueurs = {}
     for g in range(700):

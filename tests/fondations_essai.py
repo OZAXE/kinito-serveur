@@ -617,7 +617,7 @@ async def essai_retardataires_au_tour_suivant():
     code, salon, assis = await table("lg_demarrer", loups=1)
     leo, wl = await entrer(code, "Leo")
     verifier(salon["etat"]["nb_joueurs"] == 6 and wl.recus[-1]["role"], "  Loup-Garou, avant la premiere nuit : roles redistribues avec lui")
-    salon["etat"]["phase"] = "debat"
+    salon["etat"]["phase"] = "aube"
     zoe, wz = await entrer(code, "Zoe")
     verifier(salon["etat"]["nb_joueurs"] == 6 and wz.recus[-1].get("tous_roles") == salon["etat"]["roles"], "  ensuite : elle suit en fantome")
     verifier(not any(m.get("tous_roles") for _, w in assis for m in w.recus), "  et les joueurs ne voient rien de plus")
