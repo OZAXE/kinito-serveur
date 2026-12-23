@@ -22,14 +22,22 @@ Regles :
     vote boit 1. Votes « anonymes » (par defaut) : seul le compte par joueur
     est montre ; « a decouvert » : on voit qui a vote pour qui.
   - On passe a la manche suivante quand tous les presents ont touche
-    « Suivant », ou a l echeance. Fin : classement aux points, le titre de
+    « Suivant », ou a l echeance.
+  - Carte « a deja... » : pendant la revelation, chaque designe repond.
+    « J avoue » : il boit ses 2 gorgees. « Jamais » : il ne les boit pas et en
+    distribue 2 a qui il veut. Sans reponse, il les boit (qui ne dit mot
+    consent) : elles sont comptees d office et retirees s il repond « Jamais ».
+  - Cartes ecrites par les joueurs avant la partie (paquet « perso ») : elles
+    remplacent des cartes du tirage et sont effacees a la fin.
+  - Fin : classement aux points, le titre de
     la soiree au plus designe, et le dernier au classement boit 2.
 """
 import json
 import os
 import random
 
-from quidenous_cartes import QN_PAQUETS, cartes, cle
+from distribution import dire_distribution, lire_distribution
+from quidenous_cartes import QN_PAQUETS, cartes, cle, est_aveu
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "quidenous_config.json"), encoding="utf-8") as _f:
@@ -73,7 +81,22 @@ def _indice(v, n):
 # =============================================================
 # CREATION
 # =============================================================
-def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None):
+def qn_carte_perso(texte):
+    """Une carte ecrite par un joueur, remise au format « Qui de nous... », ou None si elle ne va pas."""
+    if not isinstance(texte, str) or len(texte) > 400:
+        return None
+    t = " ".join("".join(c if c.isprintable() else " " for c in texte).split())
+    if t.casefold().startswith("qui de nous"):
+        t = t[len("qui de nous"):]
+    t = t.strip(" .…?!")
+    # Les telephones mettent une majuscule au premier mot : la carte continue une phrase.
+    if len(t) > 1 and t[0].isupper() and not t[1].isupper():
+        t = t[0].lower() + t[1:]
+    c = QN_CONFIG["cartes_perso"]
+    return t if c["longueur_min"] <= len(t) <= c["longueur_max"] else None
+
+
+def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None, perso=None):
     n = len(noms)
     choix = QN_CONFIG["manches"]["choix"]
     try:
@@ -93,7 +116,14 @@ def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, de
         deja = [d for d in deja if d not in {cle(c) for c in banque}]
         neuves = banque
     tirage = random.sample(neuves, min(manches, len(neuves)))
-    deja += [cle(c) for c in tirage]
+    # Les cartes des joueurs prennent la place des dernieres tirees (au hasard s il y en a trop).
+    perso = list(dict.fromkeys(perso or []))
+    perso = [("perso", t) for t in random.sample(perso, min(len(perso), len(tirage)))]
+    tirage = tirage[:len(tirage) - len(perso)]
+    deja += [cle(c) for c in tirage]      # jamais les cartes perso : elles s effacent
+    tirage += perso
+    if perso:
+        random.shuffle(tirage)
 
     etat = {
         "version": 0,
@@ -133,7 +163,7 @@ def qn_etat_public(etat, maintenant):
     carte = None
     if phase in ("vote", "revelation") and etat["manche"] < etat["nb_manches"]:
         p, texte = etat["tirage"][etat["manche"]]
-        carte = {"paquet": p, "texte": texte}
+        carte = {"paquet": p, "texte": texte, "aveu": est_aveu(texte)}
     return {
         "type": "qn_etat",
         "version": etat["version"],
@@ -204,6 +234,9 @@ def _reveler(etat, ev, maintenant):
         "paris": paris,
         "sans_vote": sans,
         "boit": boit,
+        # Carte « a deja... » : ce que chaque designe a repondu (None = pas encore).
+        "aveux": [{"joueur": j, "avoue": None, "distribue": _G["jamais_distribue"], "pour": []}
+                  for j in designes] if est_aveu(etat["tirage"][etat["manche"]][1]) else [],
     }
     if not etat["anonyme"]:
         resultat["votes"] = [{"joueur": int(k), "cible": v["cible"]}
@@ -254,6 +287,11 @@ def _terminer(etat, ev):
         "derniers": [{"joueur": j, "boit": _G["fin_dernier"]} for j in derniers],
         "titre": titre,
     }
+    # Les cartes des joueurs s effacent avec la partie.
+    etat["tirage"] = [c if c[0] != "perso" else ["perso", ""] for c in etat["tirage"]]
+    for h, c in zip(etat["historique"], etat["tirage"]):
+        if c[0] == "perso":
+            h["carte"] = ""
     etat["phase"] = "fin"
     etat["echeance"] = None
     etat["message"] = "Meilleur devin : " + ", ".join(etat["noms"][j] for j in gagnants) + " !"
@@ -290,7 +328,39 @@ def _suivant(etat, ev, i, message, maintenant):
     return ev
 
 
+def _avouer(etat, ev, i, message, maintenant):
+    """Un designe repond a « a deja... » : J avoue (il boit) ou Jamais (il distribue)."""
+    if etat["phase"] != "revelation":
+        return _erreur(i, "Trop tard pour répondre.")
+    aveu = next((a for a in etat["resultat"]["aveux"] if a["joueur"] == i), None)
+    if aveu is None or aveu["avoue"] is not None:
+        return []
+    avoue = message.get("avoue")
+    if not isinstance(avoue, bool):
+        return []
+    noms = etat["noms"]
+    if avoue:
+        etat["message"] = f"{noms[i]} avoue !"
+    else:
+        pour = lire_distribution(message.get("pour"), i, aveu["distribue"], etat["partis"])
+        if pour is None:
+            return _erreur(i, f"Choisis à qui tu donnes tes {aveu['distribue']} gorgées.")
+        aveu["pour"] = pour
+        etat["resultat"]["boit"][i] -= _G["designe"]
+        etat["gorgees"][i] -= _G["designe"]
+        for j in pour:
+            etat["resultat"]["boit"][j] += 1
+            etat["gorgees"][j] += 1
+        etat["message"] = f"{noms[i]} jure que jamais ! Gorgées : {dire_distribution(pour, noms)}."
+    aveu["avoue"] = avoue
+    ev.append(_tous({"type": "qn_aveu", **aveu}))
+    # Que la table ait le temps de lire (et de protester) avant la carte suivante.
+    etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["apres_aveu"])
+    return ev
+
+
 QN_ACTIONS = {
+    "qn_avouer": _avouer,
     "qn_voter": _voter,
     "qn_suivant": _suivant,
 }

@@ -1,6 +1,6 @@
 """
 Essai du moteur de Qui de nous ?, hors ligne : des centaines de parties jouees
-au hasard (votes valides et absurdes, absents, delais depasses), de 3 a 8
+au hasard (votes valides et absurdes, absents, delais depasses), de 3 a 12
 joueurs, avec tous les paquets. On verifie qu aucune ne plante ni ne se fige,
 que les votes ne fuient pas avant la revelation, et que les regles tiennent
 (plus designes, paris, gorgees, fin).
@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import quidenous as Q
-from quidenous_cartes import GENTIL, EPICE, cartes, cle
+from quidenous_cartes import GENTIL, EPICE, cartes, cle, est_aveu
 
 
 def verifier_cartes():
@@ -25,6 +25,7 @@ def verifier_cartes():
         assert "poitiers" not in t.lower(), t
         assert "—" not in t, t
         vues.add(t)
+    assert sum(est_aveu(t) for t in EPICE) >= 30, "cartes « a déjà » du paquet épicé"
     assert len(GENTIL) >= 60 and len(EPICE) >= 50
     assert len({cle(c) for c in cartes("melange")}) == len(GENTIL) + len(EPICE)
 
@@ -70,6 +71,8 @@ def verifier_revelation(etat, votes, presents, avant_points, avant_gorgees):
             attendu += Q._G["sans_vote"]
         assert res["boit"][j] == attendu, (j, res, votes)
         assert etat["gorgees"][j] - avant_gorgees[j] == attendu
+    aveu = est_aveu(etat["tirage"][etat["manche"]][1])
+    assert [a["joueur"] for a in res["aveux"]] == (res["designes"] if aveu else [])
 
 
 def vote_hasard(n, i):
@@ -118,7 +121,18 @@ def partie(n, graine):
             elif not any(e["msg"]["type"] == "erreur" for e in ev) and not etat["partis"][i]:
                 assert etat["votes"][str(i)]["cible"] != i
         else:
-            Q.qn_action(etat, i, {"type": random.choice(["qn_suivant", "qn_voter", "qn_rien"])}, t)
+            m = {"type": random.choice(["qn_suivant", "qn_voter", "qn_rien", "qn_avouer", "qn_avouer"])}
+            if m["type"] == "qn_avouer":
+                m["avoue"] = random.choice([True, False, False, None, "oui"])
+                m["pour"] = random.choice([[random.randrange(n), random.randrange(n)], None, [0], [i, i], [-1, n], ["a", 1], [True, 1]])
+            total = sum(etat["gorgees"])
+            ev = Q.qn_action(etat, i, m, t)
+            if etat["phase"] == "revelation":
+                # Un aveu ne change jamais le total : bues par lui, ou donnees.
+                assert sum(etat["gorgees"]) == total
+                for e in ev:
+                    if e["msg"]["type"] == "qn_aveu" and not e["msg"]["avoue"]:
+                        assert i not in e["msg"]["pour"] and len(e["msg"]["pour"]) == 2
         t += random.uniform(0, 3)
         if avant_phase == "vote" and etat["phase"] == "revelation":
             reveles += 1
@@ -190,11 +204,59 @@ def scenario():
     assert [d["joueur"] for d in e["final"]["derniers"]] == [3]
 
 
+def aveu():
+    """« a déjà... » : J avoue garde les gorgees, Jamais les distribue, le silence avoue."""
+    def manche():
+        e = Q.qn_initialiser(["A", "B", "C", "D"], 0, manches=5)
+        e["tirage"][0] = ["epice", "a déjà menti dans ce jeu"]
+        assert Q.qn_etat_public(e, 0)["carte"]["aveu"] is True
+        for i, c in enumerate([1, 0, 1, 1]):
+            Q.qn_action(e, i, {"type": "qn_voter", "cible": c, "pari": 1}, 1)
+        assert e["resultat"]["designes"] == [1] and e["gorgees"] == [0, 2, 0, 0]
+        return e
+    e = manche()
+    assert Q.qn_action(e, 0, {"type": "qn_avouer", "avoue": True}, 2) == [], "seul le désigné répond"
+    Q.qn_action(e, 1, {"type": "qn_avouer", "avoue": True}, 2)
+    assert e["resultat"]["aveux"][0]["avoue"] is True and e["gorgees"] == [0, 2, 0, 0]
+    assert Q.qn_action(e, 1, {"type": "qn_avouer", "avoue": False, "pour": [0, 0]}, 3) == [], "une seule réponse"
+    e = manche()
+    for faux in (None, [0], [0, 1], [0, 9], [0, 0, 0]):
+        assert Q.qn_action(e, 1, {"type": "qn_avouer", "avoue": False, "pour": faux}, 2)[0]["msg"]["type"] == "erreur"
+    Q.qn_joueur_parti(e, 3, 2)
+    assert Q.qn_action(e, 1, {"type": "qn_avouer", "avoue": False, "pour": [0, 3]}, 2)[0]["msg"]["type"] == "erreur"
+    fin = e["echeance"]
+    Q.qn_action(e, 1, {"type": "qn_avouer", "avoue": False, "pour": [2, 0]}, fin - 1)
+    assert e["gorgees"] == [1, 0, 1, 0] and e["resultat"]["boit"] == [1, 0, 1, 0]
+    assert e["echeance"] == fin - 1 + Q._D["apres_aveu"], "le temps de lire à qui il donne"
+    e = manche()
+    Q.qn_expirer(e, e["echeance"] + 1)
+    assert e["phase"] == "vote" and e["gorgees"] == [0, 2, 0, 0], "sans réponse, il boit"
+
+
+def perso():
+    """Cartes des joueurs : mises au propre, toutes jouees, puis effacees."""
+    assert Q.qn_carte_perso("  Qui de nous  Ronfle le plus fort ?? ") == "ronfle le plus fort"
+    assert Q.qn_carte_perso("DJ de la soirée") == "DJ de la soirée"
+    for faux in (None, 3, "", "ab", "x" * 91, "x" * 5000, "Qui de nous ?"):
+        assert Q.qn_carte_perso(faux) is None, faux
+    miennes = ["ronfle le plus fort", "a déjà raté un train"]
+    e = Q.qn_initialiser(["A", "B", "C"], 0, manches=5, perso=miennes)
+    assert e["nb_manches"] == 5 and sorted(c[1] for c in e["tirage"] if c[0] == "perso") == sorted(miennes)
+    assert not set(miennes) & set(e["deja"]) and len(e["deja"]) == 3
+    while e["phase"] != "fin":
+        Q.qn_expirer(e, e["echeance"] + 1)
+    assert not any(t in repr(e) for t in miennes), "une carte perso survit à la partie"
+    e = Q.qn_initialiser(["A", "B", "C"], 0, manches=5, perso=[f"carte numéro {k}" for k in range(24)])
+    assert e["nb_manches"] == 5 and all(c[0] == "perso" for c in e["tirage"])
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     verifier_cartes()
     soiree()
     scenario()
+    aveu()
+    perso()
     for k in range(nb):
         partie(random.Random(k).randint(Q.QN_JOUEURS_MIN, Q.QN_JOUEURS_MAX), k)
     print(f"Qui de nous ? : {nb} parties au hasard OK, {len(GENTIL)} cartes gentilles, "

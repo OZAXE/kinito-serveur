@@ -165,10 +165,10 @@ PARTIES = {
         # continue jusqu a ce que chacun ait joue. Un bot vraiment bloque echoue toujours, au chrono.
         lambda s, ws: nb(ws, "bt_manche_fin") >= 3 and all(j.get("actions", 0) for j in s["joueurs"] if j.get("bot"))),
     "justepinte": lambda: partie(
-        "JUST", "justepinte", {"type": "jp_demarrer", "manches": 5}, 4,
+        "JUST", "justepinte", {"type": "jp_demarrer", "manches": 5}, 11,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "quidenous": lambda: partie(
-        "QUID", "quidenous", {"type": "qn_demarrer", "manches": 5}, 4,
+        "QUID", "quidenous", {"type": "qn_demarrer", "manches": 5, "paquet": "epice"}, 11,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "mime": lambda: partie(
         "MIME", "mime", {"type": "mm_demarrer", "mots": 20}, 4,

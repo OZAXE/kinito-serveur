@@ -14,7 +14,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   chiffres dans `telephone_config.json`, phrases de départ dans `telephone_phrases.py`), `conquete.py` (Royaumes : chiffres
   dans `conquete_config.json`, cartes dans `conquete_cartes.json`, fabriquées par `conquete_cartes.py`), `justepinte.py` (Le Juste Pinte : chiffres dans
   `justepinte_config.json`, questions dans `justepinte_questions.py`), `quidenous.py` (Qui de nous ? : chiffres dans
-  `quidenous_config.json`, cartes dans `quidenous_cartes.py`), `tournee.py` (La Tournée : chiffres dans
+  `quidenous_config.json`, cartes dans `quidenous_cartes.py`), `distribution.py` (gorgées données à qui on veut,
+  commun à ces deux jeux), `tournee.py` (La Tournée : chiffres dans
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
@@ -295,14 +296,15 @@ Le métier du badge est purement visuel, sans effet en jeu.
   - `speedrun` : comme Normal avec des minuteurs très courts (dessin 8 / 12 / 15 s) et 4 étapes par défaut ;
     à chaque étape, l'album de chacun est tiré au hasard (jamais un album déjà touché, tous jouent).
 - `td_demarrer` : `vitesse` (`flash`, `normal`, `long`), `source` des phrases de départ (`libre`, `banque` :
-  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (1 à N-1, N en
-  Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
+  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
+  un album finit toujours sur une phrase ; 1 à N en Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
   présent le remplace.
-- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Étape 0 : phrase,
+- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Avec N
+  étapes (nombre pair de joueurs), chacun dessine d'abord sa propre phrase, puis l'album (i + k - 1) % N. Étape 0 : phrase,
   impaires : dessin, paires : description. L'étape finit quand tous les présents ont envoyé, ou à
   l'échéance (+ `delai_grace`) : ce qui manque est rempli par le brouillon, sinon page vide ou « ... ».
 - Messages : `td_contribuer` (`contenu` : texte de 80 caractères au plus, ou dessin ; `auto: true` quand la
-  page envoie seule à zéro, compte comme un retard ; `etape` : facultatif, l'étape visée, un envoi arrivé
+  page envoie seule à zéro, coûte 1 gorgée seulement si la page est vide ; `etape` : facultatif, l'étape visée, un envoi arrivé
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
@@ -311,14 +313,15 @@ Le métier du badge est purement visuel, sans effet en jeu.
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
   2500 points : le dessin tient dans un message de 16 Ko. Aucune image n'est acceptée.
 - Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `vote_album`
-  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris),
+  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris, parmi
+  un seul par album : `candidats`, celui dont la description suivante ressemble le moins à la phrase d'avant),
   `fin` (`resultats`, `final`).
 - Secret : `td_etat` ne contient que l'album en cours de révélation, jusqu'à la contribution dévoilée ;
   chacun reçoit par `td_tache` la SEULE contribution précédente de son album. En Knock-Off, `td_tache` a `copie` et `vision` (secondes de
   visionnage restantes) ; passé ce délai, le serveur ne renvoie plus le modèle (une page rechargée non plus). Tous les albums (`td_galerie`)
   ne partent qu'au vote final.
 - Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : la plus votée d'un album distribue 2, la plus votée de la
-  partie distribue 3, le dessin le plus mal compris boit 1, une contribution pas envoyée à temps boit 1
+  partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
   (`td_gorgees` à chaque fois).
 
 ## Royaumes (conquête, préfixe `sw_`)
@@ -381,7 +384,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 
 ## Le Juste Pinte (estimation, préfixe `jp_`)
 
-- 2 à 8 joueurs, page `justepinte-3d-jeu.html`. Une question à réponse chiffrée par manche (fête, alcool,
+- 2 à 12 joueurs, page `justepinte-3d-jeu.html`. Une question à réponse chiffrée par manche (fête, alcool,
   ciné et musique, bouffe, jeux de bar, insolite ; jamais une ville en particulier), chacun tape un nombre
   en secret. Toutes les valeurs sont dans `justepinte_config.json`.
 - `jp_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `categories` (liste parmi `alcool`, `fete`,
@@ -389,31 +392,41 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   ne reviennent pas tant qu'il en reste. Au plus 3 questions d'année et 3 de degré d'alcool par partie
   (`limites` dans la config), sauf si les catégories choisies n'ont rien d'autre.
 - Actions : `jp_repondre` (`valeur` : nombre, ou texte « 12,5 », modifiable jusqu'à la révélation ; réponse
-  privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché).
+  privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché),
+  `jp_distribuer` (`pour` : 3 index de joueurs présents, soi exclu, un même joueur peut revenir ; événement
+  `jp_distribution`, et la révélation dure encore au moins 8 s).
 - Phases (`jp_etat.phase`) : `question` (30 s, finit dès que tous les présents ont répondu), `revelation`
   (30 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
   `fin` (`final` : classement, gagnants, derniers). Événements `jp_revelation` et `jp_fin`.
 - Classement par écart à la bonne réponse, ex aequo au même rang. Points 3 / 2 / 1, +1 « dans le mille »
   (5 % de la réponse, un an pour une année, ou la tolérance propre à la question).
 - Gorgées : le plus loin boit 2, l'avant-dernier 1 dès 5 répondants, un présent sans réponse boit 2 ;
-  « dans le mille » distribue 3 (jamais de gorgée pour lui) ; en fin de partie, le dernier au classement boit 3
+  « dans le mille » ne boit jamais, et le plus proche d'entre eux distribue 3 (à égalité, le premier à avoir
+  répondu) à qui il veut (`resultat.distribution` : `joueur`, `nb`, `pour`, `egalite`) ; en fin de partie, le dernier au classement boit 3
   (seules ces gorgées de fin partent dans `signaler` : celles des manches sont déjà bues).
 - Secret : `jp_etat` n'a ni la bonne réponse ni les réponses des joueurs avant la révélation.
 
 ## Qui de nous ? (vote social, préfixe `qn_`)
 
-- 3 à 8 joueurs, page `quidenous-3d-jeu.html`. Chaque manche tire une carte « Qui de nous… » (« …finit la
+- 3 à 12 joueurs, page `quidenous-3d-jeu.html`. Chaque manche tire une carte « Qui de nous… » (« …finit la
   soirée en dansant sur une table ») ; chacun désigne en secret un autre joueur et parie sur le plus désigné.
   Toutes les valeurs sont dans `quidenous_config.json`, les cartes dans `quidenous_cartes.py`.
 - `qn_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `paquet` (`gentil` par défaut, `epice` ou `melange`),
   `anonyme` (par défaut ; `false` = votes à découvert). Les cartes déjà tirées ce soir dans le salon ne
   reviennent pas tant qu'il en reste.
+- Cartes écrites : hors partie, chacun envoie `qn_cartes` (`cartes` : 1 ou 2 textes de 5 à 90 caractères, liste
+  vide = effacer, champ absent = relire les siennes). Réponse privée `qn_mes_cartes` (`cartes`, `nb` ou `refus`),
+  et à tous `qn_nb_cartes` (`nb` seulement, jamais le texte). Elles remplacent autant de cartes tirées (paquet
+  `perso`, au hasard s'il y en a trop) et sont effacées après la partie, jamais écrites en base.
 - Actions : `qn_voter` (`cible` : index d'un autre joueur présent, `pari` : index de n'importe quel joueur,
-  soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`.
+  soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`, `qn_avouer`
+  (`avoue`, et `pour` : 2 index si « Jamais » ; événement `qn_aveu`, la révélation dure encore au moins 8 s).
 - Phases (`qn_etat.phase`) : `vote` (25 s, finit dès que tous les présents ont voté ; `a_vote` dit qui a
   voté, jamais pour qui), `revelation` (30 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
   `bon`, `sans_vote`, `boit` par joueur, et `votes` (qui pour qui) seulement à découvert), `fin` (`final` :
   classement, gagnants, derniers, `titre` = le plus désigné de la partie). Événements `qn_revelation`, `qn_fin`.
+- Carte « a déjà… » (`carte.aveu`) : chaque plus désigné répond (`resultat.aveux`). « J'avoue » : il boit ses 2.
+  « Jamais » : il ne les boit pas et en donne 2 à qui il veut. Sans réponse, il boit.
 - Le ou les plus désignés (ex aequo) boivent 2. Bon pari +1 point, mauvais pari 1 gorgée, présent sans vote
   1 gorgée. Fin : meilleur devin = plus de points ; le dernier au classement boit 2 (seules ces gorgées de fin
   partent dans `signaler`).
@@ -621,7 +634,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   formations) sont dans `pichenette_config.json`.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
-  table (ordre des places) regarde (`spectateurs`).
+  table regarde (`spectateurs`), puis chacun son tour : qui vient de regarder joue forcément le match suivant.
 - `pf_demarrer` : `buts` (3, 4 ou 5 ; défaut 3), `mode` (`"pur"` par défaut, ou `"objets"`).
 - Phases (`pf_etat.phase`) :
   - `formation` (45 s) : `pf_formation` (`attaque`, `defense` : identifiants parmi les 6 formations, `valider` :
@@ -643,7 +656,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     même équipe, pas tirée ce tour, juste après une capsule tirée de cette équipe. Contrôle
     (`physique.controle_passe`, vrai par défaut) : le bouchon s'arrête alors collé à la receveuse, sans la pousser. Puis il pivote autour d'elle (quelques
     images en plus) pour se placer face au but adverse, ou le plus près possible si une capsule ou une bande gêne.
-  - `fin` : `final` (`gagnante`, `gagnants`, `perdants`, `derniers`, `score`).
+  - `fin` : `final` (`gagnante`, `gagnants`, `perdants`, `derniers`, `score`, `raison`).
+- Durée : 8 min de jeu après le premier coup d'envoi (`match` dans la config ; `pf_etat.match` : `reste` en secondes,
+  `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
+  but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
   son tireur boit 2 de plus (contre son camp). Replacement : formation d'attaque pour l'équipe qui a marqué,
@@ -699,7 +715,7 @@ python tests/undercover_essai.py             # règles, mot de Mr White (toléra
 python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigées, parties au hasard (invariants)
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
-python tests/quidenous_essai.py 300      # Qui de nous ? : cartes, non-fuite des votes, désignés, paris, gorgées
+python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
