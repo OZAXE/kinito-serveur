@@ -12,6 +12,11 @@
     "absent": 2,
     "retour": 8
   },
+  "match": {
+    "_note": "duree : temps de jeu apres le premier coup d envoi. Egalite a la fin : but en or pendant but_en_or secondes au plus, puis l equipe qui a le bouchon dans le camp adverse gagne.",
+    "duree": 480,
+    "but_en_or": 180
+  },
   "terrain": {
     "largeur": 1.0,
     "longueur": 1.6,

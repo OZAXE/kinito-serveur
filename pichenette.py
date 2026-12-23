@@ -33,6 +33,9 @@ Regles :
     l autre), bouchon au centre.
   - Premiere equipe a N buts (3, 4 ou 5) : chaque joueur de l equipe perdante
     boit 5 gorgees.
+  - Le match dure 8 min au plus : l equipe qui mene au premier tir joue apres
+    le temps gagne. A egalite, but en or ; toujours rien 3 min plus tard,
+    l equipe qui a pousse le bouchon dans le camp adverse gagne.
 """
 import json
 import math
@@ -47,6 +50,7 @@ PF_JOUEURS_MIN = PF_CONFIG["joueurs"]["min"]
 PF_JOUEURS_MAX = PF_CONFIG["joueurs"]["max"]
 NB_PALETS = PF_CONFIG["palets_par_equipe"]
 _D = PF_CONFIG["delais"]
+_M = PF_CONFIG["match"]
 _G = PF_CONFIG["gorgees"]
 _T = PF_CONFIG["terrain"]
 _P = PF_CONFIG["physique"]
@@ -539,8 +543,16 @@ def simuler(palets, balle, tirs, opts=None):
 # =============================================================
 # CREATION
 # =============================================================
-def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None):
-    """noms : dans l ordre d arrivee a la table (le dernier regarde si impair)."""
+def choisir_spectateur(noms, regards=None, exempts=()):
+    """Nombre impair : qui regarde ? Celui qui a le moins regarde (regards : {nom: matchs
+    regardes}), le dernier arrive a egalite, mais pas ceux qui sortent d un match sans jouer."""
+    regards = regards or {}
+    choix = [i for i, nom in enumerate(noms) if nom not in exempts] or list(range(len(noms)))
+    return min(choix, key=lambda i: (regards.get(noms[i], 0), -i))
+
+
+def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=None):
+    """noms : dans l ordre d arrivee a la table. spectateur : qui regarde si impair (defaut : le dernier)."""
     rng = rng or random.Random()
     n = len(noms)
     try:
@@ -552,7 +564,7 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None):
     joueurs = list(range(n))
     spectateurs = []
     if n % 2 == 1:
-        spectateurs = [joueurs.pop()]
+        spectateurs = [joueurs.pop(spectateur if spectateur in joueurs else -1)]
     rng.shuffle(joueurs)
     moitie = len(joueurs) // 2
     equipes = [sorted(joueurs[:moitie]), sorted(joueurs[moitie:])]
@@ -581,6 +593,8 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None):
         "visees": {},
         "prets": [False] * n,
         "tir": None,              # dernier tir joue (public) : images, tirs, but, gorgees
+        "fin_match": None,        # heure de fin du temps de jeu, connue au premier coup d envoi
+        "but_en_or": False,       # temps ecoule a egalite : le prochain but gagne
         "buts": [],               # [{tour, equipe, contre_son_camp, tireur}]
         "final": None,
         "echeance": None,
@@ -608,6 +622,14 @@ def _visees_equipe(etat, e):
     return {int(j): v for j, v in etat["visees"].items() if etat["equipe_de"][int(j)] == e}
 
 
+def _reste_match(etat, maintenant):
+    """Secondes de jeu restantes (pendant le but en or : avant la decision au terrain)."""
+    if etat["fin_match"] is None:
+        return _M["duree"]
+    fin = etat["fin_match"] + (_M["but_en_or"] if etat["but_en_or"] else 0)
+    return max(0, round(fin - maintenant))
+
+
 def pf_etat_public(etat, maintenant):
     delai = None
     if etat["echeance"] is not None:
@@ -623,6 +645,7 @@ def pf_etat_public(etat, maintenant):
         "noms_equipes": NOMS_EQUIPES,
         "spectateurs": etat["spectateurs"],
         "buts_victoire": etat["buts_victoire"],
+        "match": {"reste": _reste_match(etat, maintenant), "but_en_or": etat["but_en_or"]},
         "score": etat["score"],
         "gorgees": etat["gorgees"],
         "phase": phase,
@@ -686,6 +709,7 @@ def _coup_envoi(etat, ev, maintenant):
     etat["prets"] = [False] * etat["nb_joueurs"]
     etat["tir"] = None
     if etat["tour"] == 1:
+        etat["fin_match"] = maintenant + _M["duree"]
         etat["message"] = "Coup d'envoi ! Visez en secret."
     if etat.get("mode") == "objets":
         etat["activations"] = {}
@@ -1007,7 +1031,7 @@ def _tirer(etat, ev, maintenant):
         pause = _D["apres_but"]
         if etat["score"][marque] >= etat["buts_victoire"]:
             _terminer(etat, marque)
-        else:
+        elif not _fin_du_temps(etat, maintenant):
             f = etat["formations"]
             if marque == 0:
                 _placer(etat, f[0]["attaque"], f[1]["defense"])
@@ -1017,6 +1041,7 @@ def _tirer(etat, ev, maintenant):
         etat["message"] = "Pas de but. On revise !" if tirs else "Personne n'a tiré !"
         if tir["passe"]:
             etat["message"] = f"Belle passe de {noms[tir['passe']['de']]} !"
+        _fin_du_temps(etat, maintenant)
     etat["tir"] = tir
     if etat["phase"] != "fin":
         etat["phase"] = "tir"
@@ -1024,7 +1049,28 @@ def _tirer(etat, ev, maintenant):
     ev.append(_tous({"type": "pf_tir", "tir": tir, "score": etat["score"]}))
 
 
-def _terminer(etat, gagnante):
+def _fin_du_temps(etat, maintenant):
+    """Apres un tir : le temps de jeu est-il ecoule ? Vrai si le match est fini."""
+    if maintenant < etat["fin_match"]:
+        return False
+    a, b = etat["score"]
+    if a != b:
+        _terminer(etat, 0 if a > b else 1, "but_en_or" if etat["but_en_or"] else "temps")
+        return True
+    if not etat["but_en_or"]:
+        etat["but_en_or"] = True
+        etat["message"] = "Temps écoulé, égalité : but en or !"
+        return False
+    if maintenant < etat["fin_match"] + _M["but_en_or"]:
+        return False
+    # Toujours rien : l equipe qui a le bouchon dans le camp adverse gagne.
+    y = etat["balle"][1]
+    gagnante = 0 if y > 0 else 1 if y < 0 else _rng(etat, "terrain").randrange(2)
+    _terminer(etat, gagnante, "terrain")
+    return True
+
+
+def _terminer(etat, gagnante, raison="buts"):
     perdante = 1 - gagnante
     derniers = []
     for j in etat["equipes"][perdante]:
@@ -1036,6 +1082,7 @@ def _terminer(etat, gagnante):
         "perdants": list(etat["equipes"][perdante]),
         "derniers": derniers,
         "score": list(etat["score"]),
+        "raison": raison,         # buts, temps, but_en_or ou terrain
     }
     etat["phase"] = "fin"
     etat["echeance"] = None

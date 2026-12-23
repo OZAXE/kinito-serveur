@@ -5,7 +5,7 @@ Ton : la fete, l alcool, les soirees, et un peu de culture de comptoir.
 Pas de question sur une ville en particulier (choix d Enzo).
 
 Chaque question : (categorie, texte, reponse, unite, tolerance, info)
-  - unite : affichee apres le nombre ("%", "ans", "cl"...). "année" = une
+  - unite : affichee apres le nombre ("%", "ans", "cl"..., "" = sans unite). "année" = une
     date : la tolerance « dans le mille » est alors d un an (config).
   - tolerance : None = la regle de la config (5 % de la reponse) ; sinon
     l ecart absolu maximal pour etre « dans le mille ».
@@ -97,6 +97,22 @@ QUESTIONS = [
     ("alcool", "Combien de litres de vin un Français boit-il en moyenne par an ?", 40, "litres", 6, None),
     ("alcool", "Combien de verres de 25 cl peut-on tirer d'un fût de 30 litres ?", 120, "verres", 0,
      "Sans compter la mousse ratée du début."),
+    ("alcool", "Combien de secondes faut-il pour servir une Guinness parfaite, selon la marque ?", 119.5, "secondes", 10,
+     "119,5 secondes en deux fois. Au-delà, c'est juste un barman qui parle trop."),
+    ("alcool", "À quelle distance est parti le bouchon de champagne le plus long du monde ?", 54.18, "mètres", 4,
+     "54,18 mètres, en 1988. Vise le voisin d'en face."),
+    ("alcool", "Combien de bières différentes proposait le Delirium Café de Bruxelles pour son record du monde ?", 2004, "bières", 100,
+     "2 004 bières, record de 2004. Compte cinq ans et demi à une par soir."),
+    ("alcool", "Combien de plantes et d'ingrédients dans la recette du Jägermeister ?", 56, "ingrédients", 3,
+     "56. Donc techniquement, c'est une salade."),
+    ("alcool", "Combien de dollars a coûté la bouteille de Romanée-Conti 1945 vendue aux enchères en 2018 ?", 558000, "dollars", 50000,
+     "558 000 dollars. Et le mec n'a même pas ramené de chips."),
+    ("alcool", "Combien de litres de bière ont été bus à l'Oktoberfest 2024 ?", 7, "millions", 0.7, None),
+    ("alcool", "Combien de litres de bière un Tchèque boit-il en moyenne par an ?", 128, "litres", 10,
+     "128 litres en 2023, bébés compris dans la moyenne."),
+    ("alcool", "Combien de bouteilles de champagne ont été sabrées en une minute pour le record du monde de 2026 ?", 91, "bouteilles", 6, None),
+    ("alcool", "Combien de bouchons de champagne le record du monde fait-il sauter en une minute, à la main ?", 12, "bouchons", 0, None),
+    ("alcool", "À quelle distance a été lancée la capsule de bière du record du monde ?", 69.9, "mètres", 5, None),
 
     # --- Fête et soirées ---------------------------------------------------
     ("fete", "En quelle année a eu lieu le premier Oktoberfest ?", 1810, "année", None,
@@ -127,6 +143,22 @@ QUESTIONS = [
     ("fete", "Combien de secondes dure « Bohemian Rhapsody » ?", 355, "secondes", 15,
      "5 minutes 55 : de quoi finir ton verre."),
     ("fete", "En quelle année est sorti l'album « Thriller » de Michael Jackson ?", 1982, "année", None, None),
+    ("fete", "Combien de fois Daft Punk répète « Around the World » dans la version album ?", 144, "fois", 8,
+     "144 fois. Et tu ne connais toujours pas les paroles."),
+    ("fete", "Combien de semaines la Macarena est-elle restée numéro 1 aux États-Unis ?", 14, "semaines", 1, None),
+    ("fete", "Quel est le tempo de « Stayin' Alive », parfait pour un massage cardiaque ?", 103, "battements/min", 4,
+     "103 par minute : la chanson conseillée pour garder le rythme d'un massage cardiaque."),
+    ("fete", "Combien de dollars coûte l'autorisation de se marier à Las Vegas ?", 102, "dollars", 8,
+     "102 dollars. Le divorce est plus cher."),
+    ("fete", "Combien de préservatifs ont été prévus pour les athlètes des JO de Rio 2016 ?", 450000, "préservatifs", 40000,
+     "450 000. Il restait du temps pour le sport ?"),
+    ("fete", "Quel est le niveau sonore maximum autorisé en boîte de nuit en France ?", 102, "décibels", 2, None),
+    ("fete", "À quelle hauteur est passé le recordman du monde de limbo ?", 15.25, "cm", 2,
+     "15,25 cm. Toi, tu te fais mal au dos en ramassant une fourchette."),
+    ("fete", "Combien de raisins avale-t-on à minuit le 31 décembre en Espagne ?", 12, "raisins", 0,
+     "Un par coup de cloche. Le vrai sport du réveillon."),
+    ("fete", "Combien de tonnes de tomates se sont jetées dessus les fêtards de la Tomatina 2026 ?", 165, "tonnes", 15,
+     "165 tonnes en une heure environ, en Espagne."),
 
     # --- Ciné et musique ---------------------------------------------------
     ("culture", "En quelle année est sorti le film « Very Bad Trip » ?", 2009, "année", None, None),
@@ -151,6 +183,19 @@ QUESTIONS = [
     ("culture", "Combien de fois Ross se marie-t-il dans « Friends » ?", 3, "fois", 0,
      "Carol, Emily et Rachel (à Las Vegas, évidemment)."),
     ("culture", "Combien de saisons compte « How I Met Your Mother » ?", 9, "saisons", 0, None),
+    ("culture", "Combien de fois entend-on « fuck » dans « Le Loup de Wall Street » ?", 506, "fois", 65,
+     "506 fois selon le décompte le plus cité, soit près de trois par minute."),
+    ("culture", "Quel est le numéro du laissez-passer A… dans « Les Douze Travaux d'Astérix » ?", 38, "", 0,
+     "Le laissez-passer A-38. Bon courage pour trouver le guichet."),
+    ("culture", "Combien de dollars touchait chaque acteur de « Friends » par épisode à la fin de la série ?", 1000000, "dollars", 0,
+     "Un million par épisode, pour boire des cafés sur un canapé."),
+    ("culture", "Combien d'Oscars a gagnés « Titanic » ?", 11, "Oscars", 0,
+     "11 Oscars, et toujours pas de place sur la planche."),
+    ("culture", "À quel âge meurt Yoda ?", 900, "ans", 0, None),
+    ("culture", "À combien de miles à l'heure la DeLorean voyage-t-elle dans le temps dans « Retour vers le futur » ?", 88, "miles/h", 0, None),
+    ("culture", "Combien d'enfants y a-t-il dans la famille Weasley, dans « Harry Potter » ?", 7, "enfants", 0, None),
+    ("culture", "Combien de Pokémon dans la toute première génération ?", 151, "Pokémon", 1, "151 en comptant Mew."),
+    ("culture", "Combien de films James Bond officiels sont sortis, de « Dr No » à « Mourir peut attendre » ?", 25, "films", 1, None),
 
     # --- Bouffe ------------------------------------------------------------
     ("bouffe", "En quelle année a ouvert le premier McDonald's en France ?", 1972, "année", None, None),
@@ -162,6 +207,26 @@ QUESTIONS = [
     ("bouffe", "À quelle température cuit une vraie pizza napolitaine au feu de bois ?", 450, "°C", 40, None),
     ("bouffe", "Combien d'unités Scoville en moyenne pour le piment Carolina Reaper ?", 1.6, "millions", 0.3, None),
     ("bouffe", "Quel pourcentage d'eau contient un concombre ?", 96, "%", 2, None),
+    ("bouffe", "Combien de hot-dogs Joey Chestnut a-t-il avalés en 10 minutes pour son record de 2021 ?", 76, "hot-dogs", 5,
+     "76 hot-dogs, pain compris. Un toutes les 8 secondes."),
+    ("bouffe", "Combien de mètres mesure la plus longue baguette du monde, cuite à Suresnes en 2024 ?", 140.53, "mètres", 10,
+     "140,53 mètres. Le quignon a quand même disparu en rentrant."),
+    ("bouffe", "Combien de Big Mac Don Gorske avait-il mangés dans sa vie quand son record a été mis à jour en 2024 ?", 34000, "Big Mac", 2500,
+     "Environ 34 000, à 70 ans. Il en mange presque tous les jours depuis 1972."),
+    ("bouffe", "Combien de grammes pèse une baguette classique ?", 250, "g", 20, None),
+    ("bouffe", "Combien de grammes de sucre dans une canette de Coca de 33 cl ?", 35, "g", 3, "35 g, soit environ 7 morceaux."),
+    ("bouffe", "Combien de kebabs mange-t-on en France chaque année ?", 350, "millions", 50,
+     "Environ 350 millions, soit 11 par seconde. Salade, tomate, oignons ?"),
+    ("bouffe", "Toutes les combien de secondes un pot de Nutella est-il vendu dans le monde ?", 2.5, "secondes", 0.5, None),
+    ("bouffe", "Combien de litres de lait faut-il pour une meule de comté ?", 400, "litres", 50,
+     "400 litres pour une meule de 40 kg."),
+    ("bouffe", "Combien de grammes de fromage prévoir par personne pour une raclette ?", 250, "g", 50,
+     "Autour de 200 à 250 g. « Par personne », pas « par poêlon »."),
+    ("bouffe", "Combien de kilos de fromage un Français mange-t-il en moyenne par an ?", 27.4, "kg", 2, None),
+    ("bouffe", "Combien de plis compte la toque d'un grand chef, selon la tradition ?", 100, "plis", 0,
+     "100, comme les 100 façons de cuisiner un œuf, dit la légende."),
+    ("bouffe", "Combien de « variétés » sont annoncées sur une bouteille de ketchup Heinz ?", 57, "variétés", 0,
+     "57, un nombre choisi parce qu'il sonnait bien. La marque en vendait déjà plus."),
 
     # --- Jeux de bar et sport ---------------------------------------------
     ("jeux", "Quel est le meilleur score possible avec 3 fléchettes ?", 180, "points", 0, "« One hundred and eightyyyy ! »"),
@@ -182,6 +247,18 @@ QUESTIONS = [
     ("jeux", "Combien de kilomètres fait un marathon ?", 42.195, "km", 0.5, None),
     ("jeux", "À quelle hauteur se trouve un panier de basket ?", 305, "cm", 5, None),
     ("jeux", "Combien de kilomètres fait environ le Tour de France ?", 3400, "km", 250, None),
+    ("jeux", "Combien de cartons rouges ont été sortis au match de foot du record du monde, au Brésil en 2026 ?", 53, "cartons rouges", 4,
+     "53, joueurs, staff et même deux dirigeants. L'arbitre a dû avoir mal au bras."),
+    ("jeux", "Combien de buts a marqués le vainqueur du match de foot le plus déséquilibré de l'histoire ?", 149, "buts", 8,
+     "149 à 0 à Madagascar en 2002 : les perdants marquaient contre leur camp pour protester."),
+    ("jeux", "Au bout de combien de secondes a été donné le carton rouge le plus rapide du foot ?", 2, "secondes", 0,
+     "2 secondes : Lee Todd a juré en trouvant le coup de sifflet trop fort."),
+    ("jeux", "À quelle distance a été craché le noyau de cerise du record du monde ?", 28.51, "mètres", 2, None),
+    ("jeux", "Combien de minutes a duré le match de tennis le plus long de l'histoire ?", 665, "minutes", 35,
+     "11 h 05 entre Isner et Mahut, sur trois jours. Dernier set : 70 à 68."),
+    ("jeux", "Combien de mètres fait la course du championnat du monde de porter d'épouse, en Finlande ?", 253.5, "mètres", 20, None),
+    ("jeux", "Combien d'alvéoles compte une balle de golf classique ?", 336, "alvéoles", 40, None),
+    ("jeux", "Combien de points vaut la lettre K au Scrabble français ?", 10, "points", 0, "Kebab, kir, karaoké : le vocabulaire de ce soir."),
 
     # --- Insolite ----------------------------------------------------------
     ("insolite", "Combien de fois par jour pète-t-on en moyenne ?", 15, "fois", 7, "Entre 10 et 20 fois. Toi aussi."),
@@ -198,6 +275,32 @@ QUESTIONS = [
     ("insolite", "Combien de pays sont membres de l'ONU ?", 193, "pays", 0, None),
     ("insolite", "Quel est le record de vitesse du TGV ?", 574.8, "km/h", 15, "En 2007."),
     ("insolite", "Combien d'habitants compte la France ?", 68, "millions", 3, None),
+    ("insolite", "Combien de crottes en forme de cube un wombat peut-il faire en une nuit ?", 100, "crottes", 20,
+     "Jusqu'à 100. Oui, des cubes."),
+    ("insolite", "Combien de jours un paresseux attend-il en moyenne entre deux passages aux toilettes ?", 7, "jours", 1,
+     "Une fois par semaine, et il peut y perdre un tiers de son poids."),
+    ("insolite", "Combien de secondes dure le pipi de la plupart des mammifères, de la chèvre à l'éléphant ?", 21, "secondes", 4,
+     "21 secondes environ, étude récompensée par un Ig Nobel. Tu chronomètreras tout à l'heure."),
+    ("insolite", "Combien d'années a duré le hoquet le plus long du monde ?", 68, "ans", 4, "68 ans, de 1922 à 1990."),
+    ("insolite", "Combien d'heures a duré le baiser le plus long du monde ?", 58, "heures", 4,
+     "Plus de 58 heures, en Thaïlande en 2013. Le couple s'est séparé depuis."),
+    ("insolite", "Combien de mètres mesurait la moustache du record du monde de 2010 ?", 4.29, "mètres", 0.4, None),
+    ("insolite", "Combien de fois Roy Sullivan a-t-il été frappé par la foudre ?", 7, "fois", 0, "7 fois, et il a survécu à toutes."),
+    ("insolite", "Combien d'heures Randy Gardner est-il resté éveillé pour son record de 1964 ?", 264, "heures", 15,
+     "264 heures, soit 11 jours. Et toi, tu piques du nez à 2 h."),
+    ("insolite", "À combien de dollars s'est vendue en 2024 la banane scotchée au mur ?", 6.2, "millions", 0.5,
+     "6,2 millions. L'acheteur l'a mangée."),
+    ("insolite", "Combien de minutes a duré la guerre la plus courte de l'histoire ?", 38, "minutes", 4,
+     "38 minutes environ, entre le Royaume-Uni et Zanzibar en 1896."),
+    ("insolite", "Combien de fois Elizabeth Taylor s'est-elle mariée ?", 8, "fois", 0, "8 mariages pour 7 maris : elle a épousé Richard Burton deux fois."),
+    ("insolite", "Combien de cerveaux a une pieuvre ?", 9, "cerveaux", 0, "Un central et un par bras. Et trois cœurs."),
+    ("insolite", "Combien d'heures par jour dort un koala ?", 20, "heures", 2, None),
+    ("insolite", "Combien de fois l'escroc Victor Lustig a-t-il vendu la tour Eiffel ?", 2, "fois", 0, None),
+    ("insolite", "Combien de mois le poulet Mike a-t-il vécu sans tête ?", 18, "mois", 1, "18 mois, nourri à la pipette, dans les années 1940."),
+    ("insolite", "Combien de centimètres mesure la langue d'une girafe ?", 48, "cm", 4, "Entre 45 et 50 cm."),
+    ("insolite", "Combien de mètres mesure en moyenne le pénis d'une baleine bleue ?", 3, "mètres", 0.5, "Entre 2,5 et 3 mètres. Pas de commentaire."),
+    ("insolite", "Combien de vélos a mangés Michel Lotito, alias « Monsieur Mangetout » ?", 18, "vélos", 1,
+     "18 vélos, 15 chariots de supermarché et 7 télés à son palmarès."),
 ]
 
 
@@ -207,6 +310,15 @@ def questions(categories=None):
     if not choix:
         choix = list(JP_CATEGORIES)
     return [q for q in QUESTIONS if q[0] in choix]
+
+
+def famille(q):
+    """« annee », « degre » ou None : les deux types de questions limités par partie (justepinte_config.json)."""
+    if q[3] == "année":
+        return "annee"
+    if q[3] == "%" and q[1].startswith("Quel est le degré"):
+        return "degre"
+    return None
 
 
 def cle(q):

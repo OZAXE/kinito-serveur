@@ -16,6 +16,9 @@ Deroule (mode Normal) :
   - Etape k >= 1 : le joueur i travaille sur l album (i + k) % N. Etapes
     impaires : il dessine la phrase precedente ; paires : il decrit le
     dessin precedent. Il ne voit QUE la contribution precedente.
+  - Le nombre d etapes est toujours pair : un album finit sur une phrase, a
+    comparer a celle du depart. A nombre pair de joueurs et N etapes, chacun
+    dessine donc d abord sa propre phrase, puis l album (i + k - 1) % N.
   - Une etape finit quand tous les presents ont envoye, ou a l echeance
     (+ un delai de grace pour l envoi automatique des pages). Qui n a rien
     envoye : son brouillon, sinon une page vide ou "...".
@@ -36,16 +39,19 @@ Gorgees (x multiplicateur de la vitesse, pas de plafond) :
   - contribution la plus votee d un album : son auteur distribue ;
   - la plus votee de toute la partie : son auteur distribue ;
   - dessin le plus mal compris : son auteur boit ;
-  - contribution pas envoyee a temps (joueur present) : il boit.
+  - page vide a la fin du temps (joueur present) : il boit. Un travail
+    commence, envoye tout seul a zero, ne coute rien.
 
 Secret : td_etat n a jamais le contenu d un album avant sa revelation (seul
 l album courant, jusqu a la contribution devoilee) ; td_tache ne donne a
 chacun que la contribution precedente de son album du moment.
 """
+import difflib
 import json
 import os
 import random
 import re
+import unicodedata
 
 from telephone_phrases import PHRASES
 
@@ -155,6 +161,18 @@ def _defaut(nature):
     return [] if nature == "dessin" else TD_CONFIG["texte_vide"]
 
 
+def _vide(nature, contenu):
+    """Page blanche (ou seulement gommee), texte absent."""
+    if nature == "dessin":
+        return all(t["c"] == GOMME for t in contenu)
+    return contenu in ("", TD_CONFIG["texte_vide"])
+
+
+def etapes_max(mode, n):
+    """Knock-Off : N copies. Sinon un nombre pair, pour finir sur une phrase."""
+    return n if mode == "knockoff" else n - n % 2
+
+
 def nature_etape(k, mode="normal"):
     if k == 0:
         return "phrase"
@@ -172,7 +190,12 @@ def album_de(etat, i, k=None):
     aff = etat.get("affectations") or []
     if k < len(aff) and aff[k] is not None:
         return aff[k][i]              # Speedrun : repartition tiree au hasard
-    return (i + k) % etat["nb_joueurs"]
+    return (i + k - _decalage(etat, k)) % etat["nb_joueurs"]
+
+
+def _decalage(etat, k):
+    """1 si chacun commence par dessiner sa propre phrase (autant d etapes que de joueurs)."""
+    return int(etat["mode"] != "knockoff" and k >= 1 and etat["nb_etapes"] == etat["nb_joueurs"])
 
 
 def _repartir(etat, rng=random):
@@ -183,6 +206,8 @@ def _repartir(etat, rng=random):
     cherche au hasard, avec retour en arriere (8 joueurs au plus).
     """
     n = etat["nb_joueurs"]
+    if etat["etape"] == 1 and _decalage(etat, 1) and etat["albums"][0][0]["auteur"] is not None:
+        return list(etat["affectations"][0])   # chacun dessine d abord sa propre phrase
     deja = [{c["auteur"] for c in album if c["auteur"] is not None} for album in etat["albums"]]
     ordre = list(range(n))
     rng.shuffle(ordre)
@@ -232,14 +257,15 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
     mode = mode if mode in TD_CONFIG["modes"] else TD_CONFIG["modes"][0]
     if mode == "knockoff":
         source = "banque"            # tout le monde part de la MEME phrase de la banque
-    # Knock-Off : la phrase vient de la banque, chacun peut toucher chaque album (N copies).
-    maxi = n if mode == "knockoff" else n - 1
+    maxi = etapes_max(mode, n)
     if mode == "speedrun":
         defaut = min(maxi, TD_CONFIG["speedrun"]["etapes_defaut"])
     else:
         defaut = maxi
     nb = _entier(etapes)
     nb = defaut if nb is None or not 1 <= nb <= maxi else nb
+    if mode != "knockoff":
+        nb += nb % 2                 # un album finit toujours sur une phrase
     hote = hote if isinstance(hote, int) and 0 <= hote < n else 0
     etat = {
         "version": 0,
@@ -485,7 +511,7 @@ def _enregistrer(etat, ev, i, contenu, en_retard):
                   "contenu": contenu, "auto": en_retard})
     etat["envoyes"][i] = True
     etat["brouillons"][i] = None
-    if en_retard and not etat["partis"][i]:
+    if en_retard and not etat["partis"][i] and _vide(nature, contenu):
         etat["retards"][i] += 1
         n = _dose(etat, TD_CONFIG["gorgees"]["retard"])
         if n:
@@ -616,9 +642,33 @@ def _candidats_album(etat, i):
     return [k for k, c in enumerate(album) if c["auteur"] is not None and c["auteur"] != i]
 
 
+def _mots(texte):
+    sans = unicodedata.normalize("NFD", texte.lower())
+    return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in sans if not unicodedata.combining(c))))
+
+
+def _ressemblance(etat, a, k):
+    """De 0 a 1 : la description qui suit le dessin k dit-elle la meme chose que la phrase d avant ?"""
+    album = etat["albums"][a]
+    if k + 1 >= len(album) or album[k - 1]["type"] != "texte" or album[k + 1]["type"] != "texte":
+        return 1.0                   # Knock-Off, ou dernier dessin : on ne sait pas
+    return difflib.SequenceMatcher(None, _mots(album[k - 1]["contenu"]), _mots(album[k + 1]["contenu"])).ratio()
+
+
 def _candidats_final(etat):
-    return [[a, k] for a, album in enumerate(etat["albums"])
-            for k, c in enumerate(album) if c["type"] == "dessin" and c["auteur"] is not None]
+    """
+    Un seul dessin par album (il y en avait 32 a huit joueurs) : celui que la
+    suite a le moins bien compris, puis celui qui a eu le plus de voix. Une
+    page blanche ne sort que s il n y a rien d autre.
+    """
+    voix = {r["album"]: r["votes"] for r in etat["resultats"]}
+    choix = []
+    for a, album in enumerate(etat["albums"]):
+        ks = [k for k, c in enumerate(album) if c["type"] == "dessin" and c["auteur"] is not None]
+        if ks:
+            choix.append([a, min(ks, key=lambda k: (_vide("dessin", album[k]["contenu"]), _ressemblance(etat, a, k),
+                                                    -voix.get(a, {}).get(str(k), 0), -k))])
+    return choix
 
 
 def _votants_attendus(etat):

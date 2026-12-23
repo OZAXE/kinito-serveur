@@ -6,7 +6,7 @@ import asyncio
 import time
 
 from pichenette import (
-    PF_JOUEURS_MAX, PF_JOUEURS_MIN, pf_action, pf_catalogue, pf_etat_public, pf_expirer,
+    PF_JOUEURS_MAX, PF_JOUEURS_MIN, choisir_spectateur, pf_action, pf_catalogue, pf_etat_public, pf_expirer,
     pf_initialiser, pf_prochaine_echeance, pf_vue,
 )
 from jeux.table import (
@@ -40,9 +40,17 @@ async def pf_demarrer(code_salon, message):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    # Ordre d arrivee a la table : si on est impair, le dernier regarde.
-    salon["etat"] = pf_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), buts=message.get("buts"),
-        mode=message.get("mode"))
+    # Nombre impair : le dernier arrive regarde, puis chacun son tour. Qui sort d un match
+    # sans jouer (tire pour regarder, ou arrive en cours de partie) joue le suivant.
+    noms = [j["nom"] for j in salon["joueurs"]]
+    regards = salon.setdefault("pf_regards", {})
+    exempts = set()
+    if etat is not None:
+        exempts = {etat["noms"][i] for i in etat["spectateurs"]} | {n for n in noms if n not in etat["noms"]}
+    salon["etat"] = pf_initialiser(noms, time.time(), buts=message.get("buts"), mode=message.get("mode"),
+        spectateur=choisir_spectateur(noms, regards, exempts))
+    for i in salon["etat"]["spectateurs"]:
+        regards[noms[i]] = regards.get(noms[i], 0) + 1
     salon["jeu"] = "pichenette"
     await diffuser(code_salon, {"type": "pf_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await diffuser(code_salon, pf_catalogue())
