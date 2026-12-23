@@ -555,6 +555,10 @@ def cerveau_casino(etat, i, mem):
     jetons = etat["jetons"][i]
     if t is None:
         return None
+    # Quelqu un veut rentrer au hall : le bot suit, sinon un joueur seul avec
+    # des bots n aurait jamais la majorite.
+    if etat["votes_hall"][i] is None and any(v is not None for v in etat["votes_hall"]):
+        return lent({"type": "cs_hall"}, 1.0, 3.0)
     if jeu_cs in ("roulette", "blackjack") and phase == "mises":
         a_mise = bool(t["mises"][i])
         if not a_mise and jetons >= CS_MISE_MIN:
@@ -569,8 +573,8 @@ def cerveau_casino(etat, i, mem):
         if not t["prets"][i]:
             return lent({"type": "cs_pret"}, 1.0, 3.0)
         return None
-    if jeu_cs == "blackjack" and phase == "jeu" and t.get("courant") == i:
-        main = t["mains"][i][t["main_courante"]]
+    if jeu_cs == "blackjack" and phase == "jeu" and t["courantes"][i] is not None:
+        main = t["mains"][i][t["courantes"][i]]
         total, souple = cs_valeur_bj(main["cartes"])
         visible = t["croupier"][0] if t["croupier"] else "T"
         v_crp = 10 if visible[0] in "TJQK" else (11 if visible[0] == "A" else int(visible[0]))

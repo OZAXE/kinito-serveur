@@ -82,7 +82,7 @@ logging.getLogger("serveur").setLevel(logging.ERROR)
 DEM = {
     "kinito": [{"type": "demarrer", "difficulte": "normal"}], "beerbattle": [{"type": "bb_demarrer"}], "buckshot": [{"type": "bt_demarrer"}],
     "picolopoly": [{"type": "pp_demarrer", "difficulte": d} for d in ("facile", "normal", "difficile")],
-    "menteur": [{"type": "mt_demarrer", "mode": m} for m in ("classique", "diable", "chaos")], "casino": [{"type": "cs_demarrer"}],
+    "menteur": [{"type": "mt_demarrer", "mode": m} for m in ("classique", "diable", "chaos")], "casino": [{"type": "cs_demarrer"}, {"type": "cs_demarrer", "mode": "tournoi", "intensite": "corse"}],
     "undercover": [{"type": "uc_demarrer", "famille": "melange"}, {"type": "uc_demarrer", "white": 1, "undercover": 1}, {"type": "uc_demarrer", "white": 2, "undercover": 0}],
     "telephone": [{"type": "td_demarrer", "vitesse": v, "mode": m} for v in ("flash", "rapide") for m in ("normal", "knockoff", "speedrun")],
     "conquete": [{"type": "sw_demarrer", "vitesse": v} for v in ("flash", "normale")],
@@ -146,7 +146,7 @@ def extra(jeu, e, i, rnd):
             return {"type": "cs_choisir", "jeu": rnd.choice(["roulette", "blackjack", "poker"])}
         if p in ("mises", "resultat") and rnd.random() < .02:
             return {"type": "cs_hall"}
-        if p == "jeu" and e["jeu"] == "blackjack" and e["t"]["courant"] == i and rnd.random() < .3:
+        if p == "jeu" and e["jeu"] == "blackjack" and e["t"]["courantes"][i] is not None and rnd.random() < .3:
             return {"type": "cs_bj_splitter"}
     return None
 
