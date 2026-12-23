@@ -10,8 +10,9 @@ minuteur sur cs_prochaine_echeance.
 
 Le casino :
   - Tout le salon est a la meme table. Depuis le hall, n importe qui choisit
-    la roulette, le blackjack ou le poker ; entre deux coups, n importe qui
-    peut ramener tout le monde au hall pour changer de jeu.
+    la roulette, le blackjack ou le poker. Le retour au hall se vote : il faut
+    plus de la moitie des presents. On vote quand on veut, et on ne bouge
+    qu entre deux coups.
   - Chacun part avec CS_JETONS_DEPART jetons, gardes d un jeu a l autre.
   - A la fin de chaque coup, le bilan de chacun se paie en gorgees :
         perte : rien sous le seuil (50 jetons au moins), puis 1 gorgee par
@@ -24,10 +25,17 @@ Le casino :
 
 Roulette europeenne (0 a 36) : chacun mise pendant CS_DELAI_MISES secondes
 (ou jusqu a ce que tous les presents soient prets), puis la bille tombe.
-Blackjack : mise, deux cartes, tirer / rester / doubler, le croupier tire
-jusqu a 17. Blackjack naturel paye 3 pour 2.
+Blackjack : mise, deux cartes, tirer / rester / doubler. Chacun joue sa main
+en meme temps que les autres, a son propre chrono ; quand tout le monde a fini,
+le croupier tire jusqu a 17. Blackjack naturel paye 3 pour 2.
 Poker : Texas Hold'em sans limite, blinds CS_PETITE_BLIND / CS_GROSSE_BLIND,
 pots secondaires pour les tapis.
+
+Tournoi (mode "tournoi" au lancement) : CS_TOURNOI_DUREE secondes a partir de la
+premiere table choisie, blinds du poker qui montent (CS_TOURNOI_BLINDS), puis le
+coup en cours se finit et la partie s arrete (phase "fin"). Gagne le meilleur
+bilan (jetons moins ce que la banque a prete), parmi ceux qui ont joue au moins
+la moitie des coups : sans ca, ne jamais miser serait la meilleure tactique.
 """
 import itertools
 import math
@@ -69,6 +77,12 @@ CS_DELAI_POKER_CARTE = 0.9   # chaque carte du tableau distribuee d un coup (tap
 
 CS_PETITE_BLIND = 10
 CS_GROSSE_BLIND = 20
+
+CS_MODES = ("libre", "tournoi")
+CS_TOURNOI_MIN = 2           # seul, un tournoi n a pas de sens
+CS_TOURNOI_DUREE = 1200
+CS_TOURNOI_PALIER = 240      # les blinds montent toutes les 4 min
+CS_TOURNOI_BLINDS = ((10, 20), (20, 40), (30, 60), (50, 100), (100, 200))
 
 # Roulette europeenne
 CS_ROUGES = (1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36)
@@ -137,15 +151,22 @@ def _presents(etat):
 # =============================================================
 # INITIALISATION ET HALL
 # =============================================================
-def cs_initialiser(noms, maintenant, intensite=None):
+def cs_initialiser(noms, maintenant, intensite=None, mode=None):
     if not isinstance(intensite, str) or intensite not in CS_INTENSITES:
         intensite = CS_INTENSITE_DEFAUT
     n = len(noms)
+    tournoi = None
+    if mode == "tournoi" and n >= CS_TOURNOI_MIN:
+        tournoi = {"debut": None, "fin": None,   # le chrono part a la premiere table
+                   "coups": 0, "joues": [0] * n, "gagnants": None}
     etat = {
         "version": 0,
         "nb_joueurs": n,
         "noms": list(noms),
         "intensite": intensite,
+        "tournoi": tournoi,
+        # Vote pour rentrer au hall : numero du coup pendant lequel on a vote.
+        "votes_hall": [None] * n,
         "partis": [False] * n,
         "jetons": [CS_JETONS_DEPART] * n,
         "gorgees": [0] * n,
@@ -155,7 +176,8 @@ def cs_initialiser(noms, maintenant, intensite=None):
         "phase": "hall",
         "manche": 0,
         "echeance": None,
-        "message": "Bienvenue au casino : choisissez une table.",
+        "message": "Tournoi : choisissez une table, le chrono part aussitôt." if tournoi
+                   else "Bienvenue au casino : choisissez une table.",
         "bilan": None,          # dernier bilan en gorgees, public
         "num_bilan": 0,
         "historique": [],       # derniers numeros de la roulette
@@ -174,6 +196,9 @@ def cs_ajouter_joueur(etat, nom):
     etat["gorgees"].append(0)
     etat["distribuees"].append(0)
     etat["recharges"].append(0)
+    etat["votes_hall"].append(None)
+    if etat["tournoi"] is not None:
+        etat["tournoi"]["joues"].append(0)
     t = etat["t"]
     if t is not None:
         if etat["jeu"] == "roulette":
@@ -183,6 +208,8 @@ def cs_ajouter_joueur(etat, nom):
             t["mises"].append(0)
             t["prets"].append(False)
             t["mains"].append([])
+            t["courantes"].append(None)
+            t["limites"].append(None)
         elif etat["jeu"] == "poker":
             # Il regarde ce coup-ci : hors du coup, considere comme couche.
             for cle, vide in (("dans_coup", False), ("couches", True), ("tapis", False),
@@ -198,7 +225,9 @@ def _aller_au_hall(etat, message):
     etat["jeu"] = None
     etat["phase"] = "hall"
     etat["t"] = None
-    etat["echeance"] = None
+    etat["votes_hall"] = [None] * etat["nb_joueurs"]
+    # En tournoi, le chrono court aussi au hall.
+    etat["echeance"] = etat["tournoi"]["fin"] if etat["tournoi"] else None
     etat["message"] = message
 
 
@@ -210,22 +239,50 @@ def _choisir(etat, ev, i, message, maintenant):
         return _erreur(i, "Table inconnue.")
     if jeu == "poker" and len(_presents(etat)) < 2:
         return _erreur(i, "Le poker se joue à 2 au moins.")
+    if etat["tournoi"] is not None and etat["tournoi"]["fin"] is None:
+        etat["tournoi"]["debut"] = maintenant
+        etat["tournoi"]["fin"] = maintenant + CS_TOURNOI_DUREE
     etat["jeu"] = jeu
     ev.append(_tous({"type": "cs_table", "jeu": jeu, "par": i}))
     _nouveau_coup(etat, ev, maintenant)
     return ev
 
 
+def cs_votes_hall(etat):
+    """(ceux qui veulent rentrer au hall, nombre de voix qu il faut)."""
+    presents = _presents(etat)
+    return [j for j in presents if etat["votes_hall"][j] is not None], len(presents) // 2 + 1
+
+
+def _vote_acquis(etat):
+    votants, requis = cs_votes_hall(etat)
+    return len(votants) >= requis
+
+
+def _rentrer_si_vote(etat):
+    """Majorite atteinte entre deux coups : mises rendues, tout le monde au hall."""
+    if etat["phase"] not in ("mises", "resultat") or not _vote_acquis(etat):
+        return False
+    if etat["phase"] == "mises":
+        _rendre_mises(etat)
+    _aller_au_hall(etat, "Vote : tout le monde retourne au hall.")
+    return True
+
+
 def _hall(etat, ev, i, message, maintenant):
-    """Retour au hall : entre deux coups seulement (mises rendues)."""
+    """Voter (ou retirer sa voix) pour le retour au hall."""
     if etat["phase"] == "hall":
         return _erreur(i, "Vous êtes déjà au hall.")
-    if etat["phase"] not in ("mises", "resultat"):
-        return _erreur(i, "Attendez la fin du coup.")
-    t = etat["t"]
-    if etat["phase"] == "mises" and t is not None:
-        _rendre_mises(etat)
-    _aller_au_hall(etat, etat["noms"][i] + " ramène tout le monde au hall.")
+    if etat["phase"] == "fin":
+        return _erreur(i, "Le tournoi est fini.")
+    contre = etat["votes_hall"][i] is not None
+    etat["votes_hall"][i] = None if contre else etat["manche"]
+    if _rentrer_si_vote(etat):
+        return ev
+    if etat["phase"] == "mises":
+        votants, requis = cs_votes_hall(etat)
+        etat["message"] = etat["noms"][i] + (" ne veut plus rentrer" if contre else " veut rentrer") \
+            + " au hall (" + str(len(votants)) + "/" + str(requis) + ")."
     return ev
 
 
@@ -242,6 +299,14 @@ def _rendre_mises(etat):
 
 
 def _nouveau_coup(etat, ev, maintenant):
+    if _temps_ecoule(etat, maintenant):
+        _finir_tournoi(etat)
+        return
+    if _vote_acquis(etat):      # vote pendant le coup, applique a la fin
+        _aller_au_hall(etat, "Vote : tout le monde retourne au hall.")
+        return
+    # Une voix vaut jusqu a la fin du coup suivant, pas toute la soiree.
+    etat["votes_hall"] = [v if v is not None and v >= etat["manche"] else None for v in etat["votes_hall"]]
     etat["manche"] += 1
     jeu = etat["jeu"]
     if jeu == "roulette":
@@ -250,6 +315,60 @@ def _nouveau_coup(etat, ev, maintenant):
         _bj_nouveau(etat, maintenant)
     elif jeu == "poker":
         _pk_nouveau(etat, ev, maintenant)
+
+
+# =============================================================
+# TOURNOI
+# =============================================================
+def _temps_ecoule(etat, maintenant):
+    tn = etat["tournoi"]
+    return tn is not None and tn["fin"] is not None and maintenant >= tn["fin"]
+
+
+def cs_blinds(etat, maintenant):
+    """(petite, grosse) : fixes en partie libre, elles montent en tournoi."""
+    tn = etat["tournoi"]
+    if tn is None or tn["debut"] is None:
+        return CS_PETITE_BLIND, CS_GROSSE_BLIND
+    palier = int((maintenant - tn["debut"]) // CS_TOURNOI_PALIER)
+    return CS_TOURNOI_BLINDS[max(0, min(palier, len(CS_TOURNOI_BLINDS) - 1))]
+
+
+def cs_net(etat, j):
+    """Ce que j a vraiment gagne : ses jetons, moins ceux que la banque lui a donnes."""
+    return etat["jetons"][j] - CS_JETONS_DEPART - etat["recharges"][j] * CS_RECHARGE
+
+
+def _finir_tournoi(etat):
+    tn = etat["tournoi"]
+    en_course = [j for j in _presents(etat) if tn["joues"][j] and tn["joues"][j] * 2 >= tn["coups"]]
+    mieux = max((cs_net(etat, j) for j in en_course), default=None)
+    tn["gagnants"] = [j for j in en_course if cs_net(etat, j) == mieux]
+    etat["jeu"] = None
+    etat["t"] = None
+    etat["phase"] = "fin"
+    etat["echeance"] = None
+    etat["votes_hall"] = [None] * etat["nb_joueurs"]
+    noms = [etat["noms"][j] for j in tn["gagnants"]]
+    etat["message"] = (" et ".join(noms) + (" gagnent" if len(noms) > 1 else " gagne") + " le tournoi !") if noms \
+        else "Tournoi fini, sans vainqueur."
+
+
+def _tournoi_public(etat, maintenant):
+    tn = etat["tournoi"]
+    if tn is None:
+        return None
+    petite, grosse = cs_blinds(etat, maintenant)
+    reste = CS_TOURNOI_DUREE if tn["fin"] is None else max(0, round(tn["fin"] - maintenant))
+    if etat["phase"] == "fin":
+        reste = 0
+    hausse = None      # dans combien de secondes les blinds montent, et a combien
+    if tn["debut"] is not None and grosse < CS_TOURNOI_BLINDS[-1][1]:
+        k = CS_TOURNOI_BLINDS.index((petite, grosse)) + 1
+        hausse = {"dans": max(0, round(tn["debut"] + k * CS_TOURNOI_PALIER - maintenant)),
+                  "petite": CS_TOURNOI_BLINDS[k][0], "grosse": CS_TOURNOI_BLINDS[k][1]}
+    return {"duree": CS_TOURNOI_DUREE, "reste": reste, "petite": petite, "grosse": grosse, "hausse": hausse,
+            "coups": tn["coups"], "joues": tn["joues"], "gagnants": tn["gagnants"]}
 
 
 # =============================================================
@@ -276,6 +395,10 @@ def _solder(etat, deltas, details):
     distributions et recharges, et publie le bilan.
     """
     lignes = []
+    if etat["tournoi"] is not None and deltas:
+        etat["tournoi"]["coups"] += 1
+        for j in deltas:
+            etat["tournoi"]["joues"][j] += 1
     for j in sorted(deltas):
         d = deltas[j]
         g = _gorgees_perte(etat, -d)
@@ -423,7 +546,8 @@ def _peut_lancer(etat, ev, maintenant):
         # Tout le monde passe (seul a table, par exemple) : rien a lancer, on
         # ouvre le coup suivant tout de suite au lieu de laisser la table figee.
         _nouveau_coup(etat, ev, maintenant)
-        etat["message"] = "Personne n'a misé : nouveau coup, misez !"
+        if etat["phase"] == "mises":
+            etat["message"] = "Personne n'a misé : nouveau coup, misez !"
         return True
     _lancer(etat, ev, maintenant)
     return True
@@ -479,8 +603,10 @@ def _bj_nouveau(etat, maintenant):
         "mains": [[] for _ in range(n)],
         "croupier": [],
         "cache": True,             # la 2e carte du croupier est cachee
-        "courant": None,           # joueur qui joue...
-        "main_courante": None,     # ... et laquelle de ses mains
+        # Tout le monde joue en meme temps : pour chacun, la main qu il joue
+        # (None : il a fini) et l heure limite de sa prochaine decision.
+        "courantes": [None] * n,
+        "limites": [None] * n,
         "paquet": [],
         "tires_croupier": 0,
     }
@@ -538,26 +664,45 @@ def _bj_distribuer(etat, ev, maintenant):
         if _bj_naturel(t["mains"][j][0]["cartes"]):
             t["mains"][j][0]["statut"] = "blackjack"
     etat["phase"] = "jeu"
-    etat["message"] = "Cartes distribuées."
     ev.append(_tous({"type": "cs_bj_donne", "manche": etat["manche"]}))
-    _bj_suivant(etat, ev, maintenant, -1, -1)
+    for j in joueurs:
+        _bj_prochaine_main(etat, j, 0, maintenant)
+    _bj_suite(etat, ev, maintenant)
 
 
-def _bj_suivant(etat, ev, maintenant, j0, h0):
-    """La prochaine main a jouer apres (j0, h0), dans l ordre des sieges."""
+def cs_bj_attendus(etat):
+    """Ceux qui jouent encore leur main."""
+    return [j for j, h in enumerate(etat["t"]["courantes"]) if h is not None]
+
+
+def _bj_limite(etat, j, maintenant):
+    etat["t"]["limites"][j] = maintenant + (CS_DELAI_ABSENT if etat["partis"][j] else CS_DELAI_TOUR)
+
+
+def _bj_prochaine_main(etat, j, depuis, maintenant):
+    """La main que j joue a partir de la numero depuis, ou None s il a fini."""
     t = etat["t"]
-    for j in range(max(0, j0), etat["nb_joueurs"]):
-        depart = h0 + 1 if j == j0 else 0
-        for h in range(depart, len(t["mains"][j])):
-            if t["mains"][j][h]["statut"] == "joue":
-                t["courant"], t["main_courante"] = j, h
-                _armer(etat, maintenant)
-                nb = len(t["mains"][j])
-                etat["message"] = "Au tour de " + etat["noms"][j] + \
-                    (" (main " + str(h + 1) + "/" + str(nb) + ")" if nb > 1 else "") + "."
-                return
-    t["courant"] = t["main_courante"] = None
-    _bj_croupier(etat, ev, maintenant)
+    for h in range(depuis, len(t["mains"][j])):
+        if t["mains"][j][h]["statut"] == "joue":
+            t["courantes"][j] = h
+            _bj_limite(etat, j, maintenant)
+            return
+    t["courantes"][j] = t["limites"][j] = None
+
+
+def _bj_suite(etat, ev, maintenant):
+    """Quelqu un joue encore : on l attend. Sinon le croupier abat."""
+    t = etat["t"]
+    attendus = cs_bj_attendus(etat)
+    if not attendus:
+        _bj_croupier(etat, ev, maintenant)
+        return
+    etat["echeance"] = min(t["limites"][j] for j in attendus)
+    engages = [j for j in range(etat["nb_joueurs"]) if t["mains"][j]]
+    if len(attendus) == len(engages) and len(engages) > 1:
+        etat["message"] = "Tout le monde joue en même temps contre le croupier."
+    else:
+        etat["message"] = "On attend " + ", ".join(etat["noms"][j] for j in attendus) + "."
 
 
 def _bj_croupier(etat, ev, maintenant):
@@ -614,24 +759,22 @@ def _bj_croupier(etat, ev, maintenant):
 def _bj_main_courante(etat, i):
     """La main que i doit jouer, ou un texte d erreur."""
     t = etat["t"]
-    if etat["jeu"] != "blackjack" or etat["phase"] != "jeu" or t["courant"] != i:
+    if etat["jeu"] != "blackjack" or etat["phase"] != "jeu" or t["courantes"][i] is None:
         return None, "Ce n'est pas à toi de jouer."
-    return t["mains"][i][t["main_courante"]], None
+    return t["mains"][i][t["courantes"][i]], None
 
 
 def _bj_fin_main(etat, ev, i, maintenant):
-    """La main courante est finie (ou continue) selon son total."""
+    """La main que joue i est finie (ou continue) selon son total."""
     t = etat["t"]
-    m = t["mains"][i][t["main_courante"]]
+    m = t["mains"][i][t["courantes"][i]]
     total = cs_valeur_bj(m["cartes"])[0]
     if total > 21:
         m["statut"] = "saute"
     elif total == 21 or m["double"]:
         m["statut"] = "reste"
-    if m["statut"] == "joue":
-        _armer(etat, maintenant)
-    else:
-        _bj_suivant(etat, ev, maintenant, i, t["main_courante"])
+    _bj_prochaine_main(etat, i, t["courantes"][i], maintenant)
+    _bj_suite(etat, ev, maintenant)
 
 
 def _bj_tirer(etat, ev, i, message, maintenant):
@@ -649,7 +792,8 @@ def _bj_rester(etat, ev, i, message, maintenant):
     if err:
         return _erreur(i, err)
     m["statut"] = "reste"
-    _bj_suivant(etat, ev, maintenant, i, etat["t"]["main_courante"])
+    _bj_prochaine_main(etat, i, etat["t"]["courantes"][i], maintenant)
+    _bj_suite(etat, ev, maintenant)
     return ev
 
 
@@ -689,7 +833,7 @@ def _bj_splitter(etat, ev, i, message, maintenant):
             return _erreur(i, "Pas assez de jetons pour séparer.")
         return _erreur(i, "Quatre mains au plus.")
     etat["jetons"][i] -= m["mise"]
-    h = t["main_courante"]
+    h = t["courantes"][i]
     as_ = m["cartes"][0][0] == "A"
     seconde = _bj_main([m["cartes"].pop()], m["mise"], split=True)
     m["split"] = True
@@ -697,11 +841,11 @@ def _bj_splitter(etat, ev, i, message, maintenant):
     seconde["cartes"].append(t["paquet"].pop())
     t["mains"][i].insert(h + 1, seconde)
     ev.append(_tous({"type": "cs_bj_split", "joueur": i}))
-    etat["message"] = etat["noms"][i] + " sépare sa main."
     if as_:
         # Des As separes : une seule carte chacun, on reste.
         m["statut"] = seconde["statut"] = "reste"
-        _bj_suivant(etat, ev, maintenant, i, h + 1)
+        _bj_prochaine_main(etat, i, h + 2, maintenant)
+        _bj_suite(etat, ev, maintenant)
     else:
         if cs_valeur_bj(seconde["cartes"])[0] == 21:
             seconde["statut"] = "reste"
@@ -777,7 +921,9 @@ def _pk_nouveau(etat, ev, maintenant):
     if sum(dans) < 2:
         _aller_au_hall(etat, "Pas assez de joueurs pour le poker : retour au hall.")
         return
+    petite_blind, grosse_blind = cs_blinds(etat, maintenant)
     t = {
+        "blinds": [petite_blind, grosse_blind],
         "dans_coup": dans,
         "cartes": [[] for _ in range(n)],    # SECRETES
         "tableau": [],
@@ -788,7 +934,7 @@ def _pk_nouveau(etat, ev, maintenant):
         "engage": [0] * n,                   # total mis dans le coup
         "a_parle": [False] * n,
         "mise_max": 0,
-        "relance_min": CS_GROSSE_BLIND,
+        "relance_min": grosse_blind,
         "tour": "preflop",
         "courant": None,
         "montrees": None,                    # a l abattage
@@ -809,11 +955,11 @@ def _pk_nouveau(etat, ev, maintenant):
     for _ in range(2):
         for j in actifs:
             t["cartes"][j].append(t["paquet"].pop())
-    _pk_payer(etat, petite, CS_PETITE_BLIND)
-    _pk_payer(etat, grosse, CS_GROSSE_BLIND)
+    _pk_payer(etat, petite, petite_blind)
+    _pk_payer(etat, grosse, grosse_blind)
     t["mise_max"] = max(t["mise_tour"])
     etat["phase"] = "jeu"
-    etat["message"] = "Nouvelle donne : blinds " + str(CS_PETITE_BLIND) + "/" + str(CS_GROSSE_BLIND) + "."
+    etat["message"] = "Nouvelle donne : blinds " + str(petite_blind) + "/" + str(grosse_blind) + "."
     ev.append(_tous({"type": "cs_pk_donne", "manche": etat["manche"]}))
     _pk_donner_parole(etat, ev, grosse, maintenant)
 
@@ -856,7 +1002,7 @@ def _pk_donner_parole(etat, ev, depuis, maintenant):
         _pk_tour_suivant(etat, ev, maintenant)
         return
     t["courant"] = j
-    _armer(etat, maintenant)
+    _armer(etat, j, maintenant)
 
 
 def _pk_tour_suivant(etat, ev, maintenant):
@@ -1075,10 +1221,21 @@ def cs_main_poker(etat, i):
 # =============================================================
 # ETAT PUBLIC
 # =============================================================
-def cs_etat_public(etat, maintenant):
-    delai = None
-    if etat["echeance"] is not None:
-        delai = max(0, round(etat["echeance"] - maintenant))
+def cs_etat_public(etat, maintenant, pour=None):
+    """
+    L etat que voit le joueur pour (ou n importe qui). Rien de secret n en
+    depend : au blackjack, ou tout le monde joue a la fois, chacun recoit
+    seulement SON chrono, et sa main dans courant / main_courante.
+    """
+    limite = etat["echeance"]
+    bj_joueur = None
+    if etat["phase"] == "jeu" and etat["jeu"] == "blackjack":
+        limites = {j: etat["t"]["limites"][j] for j in cs_bj_attendus(etat)}
+        bj_joueur = pour if pour in limites else min(limites)
+        limite = limites[pour] if pour in limites else max(limites.values())
+    delai = None if limite is None else max(0, round(limite - maintenant))
+    petite, grosse = etat["t"]["blinds"] if etat["jeu"] == "poker" and etat["t"] else cs_blinds(etat, maintenant)
+    votants, requis = cs_votes_hall(etat)
     bareme = CS_INTENSITES[etat["intensite"]]
     pub = {
         "type": "cs_etat",
@@ -1097,11 +1254,14 @@ def cs_etat_public(etat, maintenant):
         "bilan": etat["bilan"],
         "historique": etat["historique"],
         "intensite": etat["intensite"],
+        "tournoi": _tournoi_public(etat, maintenant),
+        "votes_hall": votants,
+        "votes_requis": requis,
         "regles": {"depart": CS_JETONS_DEPART, "mise_min": CS_MISE_MIN, "par_gorgee": bareme["par_gorgee"],
                    "par_distrib": bareme["par_distrib"], "recharge": CS_RECHARGE,
                    "max": bareme["max"], "sans_gorgee": bareme["seuil"],
                    "poker_conseil": CS_POKER_CONSEIL,
-                   "petite": CS_PETITE_BLIND, "grosse": CS_GROSSE_BLIND},
+                   "petite": petite, "grosse": grosse},
         "table": None,
     }
     t = etat["t"]
@@ -1118,7 +1278,8 @@ def cs_etat_public(etat, maintenant):
                   for m in t["mains"][j]] for j in range(etat["nb_joueurs"])]
         pub["table"] = {
             "mises": t["mises"], "prets": t["prets"], "mains": mains, "croupier": croupier,
-            "courant": t["courant"], "main_courante": t["main_courante"],
+            "a_jouer": cs_bj_attendus(etat), "mains_courantes": t["courantes"],
+            "courant": bj_joueur, "main_courante": None if bj_joueur is None else t["courantes"][bj_joueur],
             "valeur_croupier": cs_valeur_bj([c for c in croupier if c != "??"])[0] if croupier else 0,
             "tires_croupier": t["tires_croupier"],
         }
@@ -1171,23 +1332,23 @@ def cs_action(etat, i, message, maintenant):
 # =============================================================
 # MINUTEUR : choix par defaut d un joueur absent ou trop lent
 # =============================================================
-def cs_attendu(etat):
-    """Index du joueur que la table attend, ou None."""
+def cs_attendus(etat):
+    """Les joueurs que la table attend (un seul au poker)."""
     t = etat["t"]
     if t is None or etat["phase"] != "jeu":
-        return None
-    return t.get("courant")
+        return []
+    if etat["jeu"] == "blackjack":
+        return cs_bj_attendus(etat)
+    return [] if t["courant"] is None else [t["courant"]]
 
 
-def _armer(etat, maintenant):
-    """Echeance du tour du joueur attendu (court s il est parti)."""
-    i = cs_attendu(etat)
-    if i is None:
-        return
-    if etat["partis"][i]:
-        etat["echeance"] = maintenant + CS_DELAI_ABSENT
+def _armer(etat, i, maintenant):
+    """Rearme le chrono de i, attendu par la table (court s il est parti)."""
+    if etat["jeu"] == "blackjack":
+        _bj_limite(etat, i, maintenant)
+        etat["echeance"] = min(etat["t"]["limites"][j] for j in cs_bj_attendus(etat))
     else:
-        etat["echeance"] = maintenant + (CS_DELAI_POKER if etat["jeu"] == "poker" else CS_DELAI_TOUR)
+        etat["echeance"] = maintenant + (CS_DELAI_ABSENT if etat["partis"][i] else CS_DELAI_POKER)
 
 
 def cs_prochaine_echeance(etat):
@@ -1204,6 +1365,8 @@ def cs_expirer(etat, maintenant):
     if phase == "mises":
         if any(_a_mise(etat, j) for j in range(etat["nb_joueurs"])):
             _lancer(etat, ev, maintenant)
+        elif _temps_ecoule(etat, maintenant):
+            _finir_tournoi(etat)
         else:
             # Personne n a mise : on attend encore (sans rien jouer), et ceux
             # qui avaient passe retrouvent le choix.
@@ -1213,8 +1376,9 @@ def cs_expirer(etat, maintenant):
     elif phase == "resultat":
         _nouveau_coup(etat, ev, maintenant)
     elif phase == "jeu" and jeu == "blackjack":
-        i = etat["t"]["courant"]
-        _bj_rester(etat, ev, i, {}, maintenant)
+        # Reste d office, pour tous ceux dont le temps est passe.
+        for i in [j for j in cs_bj_attendus(etat) if etat["t"]["limites"][j] <= maintenant]:
+            _bj_rester(etat, ev, i, {}, maintenant)
     elif phase == "jeu" and jeu == "poker":
         t = etat["t"]
         i = t["courant"]
@@ -1222,6 +1386,8 @@ def cs_expirer(etat, maintenant):
             _pk_suivre(etat, ev, i, {}, maintenant)
         else:
             _pk_coucher(etat, ev, i, {}, maintenant)
+    elif phase == "hall" and _temps_ecoule(etat, maintenant):
+        _finir_tournoi(etat)
     else:
         etat["echeance"] = None
         return ev
@@ -1239,8 +1405,10 @@ def cs_joueur_parti(etat, index, maintenant):
         return ev
     etat["partis"][index] = True
     etat["version"] += 1
-    if cs_attendu(etat) == index:
-        _armer(etat, maintenant)
+    if index in cs_attendus(etat):
+        _armer(etat, index, maintenant)
+    elif _rentrer_si_vote(etat):
+        pass      # il manquait sa voix : sans lui, la majorite y est
     elif etat["phase"] == "mises":
         # Celui qui part ne bloque plus le « tous prets ».
         _peut_lancer(etat, ev, maintenant)
@@ -1252,5 +1420,5 @@ def cs_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if cs_attendu(etat) == index:
-        _armer(etat, maintenant)
+    if index in cs_attendus(etat):
+        _armer(etat, index, maintenant)

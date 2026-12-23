@@ -52,6 +52,7 @@ casino.CS_DELAI_BJ_FIN = 0.1
 casino.CS_DELAI_PAR_CARTE = 0.01
 casino.CS_DELAI_POKER_FIN = 0.1
 casino.CS_DELAI_POKER_CARTE = 0.01
+casino.CS_TOURNOI_DUREE = 6
 
 ECHECS = []
 ERREURS_CERVEAU = []
@@ -190,6 +191,10 @@ PARTIES = {
     "casino_blackjack": lambda: partie(
         "CSBJ", "casino", {"type": "cs_demarrer"}, 3,
         lambda s, ws: (s.get("etat") or {}).get("manche", 0) >= 4, apres={"type": "cs_choisir", "jeu": "blackjack"},
+        extra=casino_humain),
+    "casino_tournoi": lambda: partie(
+        "CSTO", "casino", {"type": "cs_demarrer", "mode": "tournoi"}, 3,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", apres={"type": "cs_choisir", "jeu": "blackjack"},
         extra=casino_humain),
     "casino_poker": lambda: partie(
         "CSPK", "casino", {"type": "cs_demarrer"}, 4,
