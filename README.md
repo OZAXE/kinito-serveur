@@ -245,6 +245,16 @@ Le métier du badge est purement visuel, sans effet en jeu.
   mêmes clés pour tous ; solution et console factices, de même forme, pour les enquêteurs
   (`tests/enquete_essai.py`, `tests/non_fuite_essai.py`).
 
+## Casino (roulette, blackjack, poker, préfixe `cs_`)
+
+- 1 à 8 joueurs, tous à la même table, 1000 jetons chacun. Règles dans `casino.py`, réseau et minuteurs dans `jeux/casino.py`.
+- `cs_demarrer` : `intensite` (`doux`, `normal`, `corse` ; `normal` si absent ou inconnu), rappelée dans `cs_etat`.
+- **Gorgées** (`CS_INTENSITES`) : rien sous 50 jetons perdus (100 en doux), puis 1 par tranche entamée de 200 / 100 / 50, 3 / 6 / 10
+  au plus ; 1 à distribuer par 400 / 200 / 100 gagnés. Mesuré avec les bots à la roulette, par heure et par joueur :
+  environ 17 bues en doux, 55 en normal, 75 en corsé (115 avec l'ancien barème, qui faisait boire dès 10 jetons).
+- **Temps** : 30 s pour miser et pour jouer au blackjack, 20 s pour parler au poker. Le poker est conseillé jusqu'à 5
+  joueurs (`regles.poker_conseil`) : c'est un conseil affiché, pas une limite.
+
 ## Undercover
 
 - 3 à 15 joueurs. Civils (même mot), Undercover (mot proche, sans le savoir), Mr White (aucun mot).
@@ -366,11 +376,12 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   en secret. Toutes les valeurs sont dans `justepinte_config.json`.
 - `jp_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `categories` (liste parmi `alcool`, `fete`,
   `culture`, `bouffe`, `jeux`, `insolite` ; vide = toutes). Les questions déjà posées ce soir dans le salon
-  ne reviennent pas tant qu'il en reste.
+  ne reviennent pas tant qu'il en reste. Au plus 3 questions d'année et 3 de degré d'alcool par partie
+  (`limites` dans la config), sauf si les catégories choisies n'ont rien d'autre.
 - Actions : `jp_repondre` (`valeur` : nombre, ou texte « 12,5 », modifiable jusqu'à la révélation ; réponse
   privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché).
 - Phases (`jp_etat.phase`) : `question` (30 s, finit dès que tous les présents ont répondu), `revelation`
-  (12 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
+  (30 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
   `fin` (`final` : classement, gagnants, derniers). Événements `jp_revelation` et `jp_fin`.
 - Classement par écart à la bonne réponse, ex aequo au même rang. Points 3 / 2 / 1, +1 « dans le mille »
   (5 % de la réponse, un an pour une année, ou la tolérance propre à la question).
@@ -390,7 +401,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Actions : `qn_voter` (`cible` : index d'un autre joueur présent, `pari` : index de n'importe quel joueur,
   soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`.
 - Phases (`qn_etat.phase`) : `vote` (25 s, finit dès que tous les présents ont voté ; `a_vote` dit qui a
-  voté, jamais pour qui), `revelation` (12 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
+  voté, jamais pour qui), `revelation` (30 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
   `bon`, `sans_vote`, `boit` par joueur, et `votes` (qui pour qui) seulement à découvert), `fin` (`final` :
   classement, gagnants, derniers, `titre` = le plus désigné de la partie). Événements `qn_revelation`, `qn_fin`.
 - Le ou les plus désignés (ex aequo) boivent 2. Bon pari +1 point, mauvais pari 1 gorgée, présent sans vote
