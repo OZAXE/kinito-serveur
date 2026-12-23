@@ -30,6 +30,8 @@ Gorgees :
   - infiltre demasque : il boit UC_GORGEES_DEMASQUE ;
   - Civil elimine par erreur : il boit UC_GORGEES_CIVIL, et chacun de ceux
     qui ont vote contre lui boit UC_GORGEES_ACCUSATEUR ;
+  - pari d un elimine sur le prochain a sortir (uc_parier, paris.py) : bon, il
+    donne UC_GORGEES_PARI a qui il veut (a l oral) ; faux, il les boit ;
   - fin de partie : chaque perdant boit UC_GORGEES_PERDANT (UC_GORGEES_WHITE
     si Mr White a devine le mot).
 
@@ -39,6 +41,7 @@ Points (bareme de l appli d origine, cumules sur la soiree) : Civil gagnant
 import random
 import unicodedata
 
+import paris
 import scrutin
 from undercover_mots import UC_FAMILLES, paires
 
@@ -62,6 +65,7 @@ UC_GORGEES_DEMASQUE = 3
 UC_GORGEES_CIVIL = 1
 UC_GORGEES_ACCUSATEUR = 2
 UC_GORGEES_PERDANT = 2
+UC_GORGEES_PARI = 1
 UC_GORGEES_WHITE = 3
 
 UC_POINTS = {"civil": 2, "white": 6, "undercover": 10}
@@ -231,6 +235,7 @@ def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=
         "parole": 0,
         "departage": None,     # [candidats] pendant un departage
         "votes": {},           # str(votant) -> cible : SECRET jusqu au depouillement
+        "paris": {},           # elimine -> joueur vise : SECRET jusqu a la prochaine sortie
         "num_elimination": 0,
         "elimination": None,   # la derniere, publique
         "eliminations": [],    # l historique {joueur, role, tour}
@@ -278,6 +283,8 @@ def uc_etat_public(etat, maintenant):
         "departage": etat["departage"],
         "scrutin": scrutin.public(etat) if etat["phase"] == "vote" else None,
         "a_vote": [str(i) in etat["votes"] for i in range(etat["nb_joueurs"])],
+        # On sait qui a parie, jamais sur qui (un elimine en sait parfois trop).
+        "a_parie": [str(i) in etat["paris"] for i in range(etat["nb_joueurs"])],
         "roles": [r if fin or i in connus else None for i, r in enumerate(etat["roles"])],
         "elimination": etat["elimination"],
         "devinette": etat["devinette"],
@@ -289,13 +296,14 @@ def uc_etat_public(etat, maintenant):
 
 
 def uc_mot(etat, i):
-    """Le mot secret du joueur i (None pour Mr White)."""
+    """Le mot secret du joueur i (None pour Mr White), et son pari s il est elimine."""
     if not 0 <= i < etat["nb_joueurs"]:
         return None
     role = etat["roles"][i]
     if role == "white":
-        return {"type": "uc_mot", "index": i, "mot": None, "white": True}
-    return {"type": "uc_mot", "index": i, "mot": etat["mots"][role], "white": False}
+        return {"type": "uc_mot", "index": i, "mot": None, "white": True, "pari": etat["paris"].get(str(i))}
+    return {"type": "uc_mot", "index": i, "mot": etat["mots"][role], "white": False,
+            "pari": etat["paris"].get(str(i))}
 
 
 # =============================================================
@@ -405,6 +413,8 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
                 bus.append({"joueur": v, "gorgees": UC_GORGEES_ACCUSATEUR})
     else:
         bus.append({"joueur": j, "gorgees": UC_GORGEES_DEMASQUE})
+    pari = paris.resoudre(etat["paris"], [j]) or {"gagnants": [], "perdants": []}
+    bus += [{"joueur": p, "gorgees": UC_GORGEES_PARI} for p in pari["perdants"]]
     for b in bus:
         etat["gorgees"][b["joueur"]] += b["gorgees"]
     etat["num_elimination"] += 1
@@ -415,6 +425,7 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
         "votes": [{"votant": v, "cible": c} for v, c in votes],
         "sort": sort,
         "gorgees": bus,
+        "paris": pari,
         "tour": etat["tour"],
     }
     etat["eliminations"].append({"joueur": j, "role": role, "tour": etat["tour"]})
@@ -524,6 +535,14 @@ def _prolonger(etat, ev, i, message, maintenant):
     return ev
 
 
+def _parier(etat, ev, i, message, maintenant):
+    if etat["phase"] not in ("indices", "vote"):
+        return _erreur(i, "Attends le prochain tour pour parier.")
+    if not paris.placer(etat["paris"], i, _entier(message.get("cible")), etat["vivants"]):
+        return _erreur(i, "Pari impossible : un seul par tour, réservé aux éliminés, sur un joueur en lice.")
+    return ev
+
+
 def _deviner(etat, ev, i, message, maintenant):
     elim = etat["elimination"]
     if etat["phase"] != "mrwhite" or elim is None or elim["joueur"] != i:
@@ -553,6 +572,7 @@ UC_ACTIONS = {
     "uc_voter": _voter,
     "uc_prolonger": _prolonger,
     "uc_deviner": _deviner,
+    "uc_parier": _parier,
 }
 
 
@@ -560,7 +580,7 @@ def uc_action(etat, i, message, maintenant):
     fn = UC_ACTIONS.get(message.get("type"))
     if fn is None or not 0 <= i < etat["nb_joueurs"]:
         return []
-    if not etat["vivants"][i] and fn is not _deviner:
+    if not etat["vivants"][i] and fn not in (_deviner, _parier):
         return _erreur(i, "Tu es éliminé : tu peux encore débattre, mais plus voter.")
     ev = []
     avant = etat["version"]
