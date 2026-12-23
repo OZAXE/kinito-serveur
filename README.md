@@ -412,8 +412,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - 4 à 20 joueurs, page `mime-3d-jeu.html`, identifiant `mime`. Trois manches avec les MÊMES mots : décrire, un seul
   mot, mimer. Toutes les valeurs sont dans `mime_config.json`, les mots dans `mime_mots.py`.
 - `mm_demarrer` : `mots` (20, 30 ou 40 ; défaut 30, 40 à partir de 13 joueurs). Les mots déjà joués ce soir dans le
-  salon ne reviennent pas tant qu'il en reste. `_composer_pile()` est le seul endroit qui choisit les mots : c'est là
-  que se brancheraient des mots écrits par les joueurs.
+  salon ne reviennent pas tant qu'il en reste.
 - Phases (`mm_etat.phase`) : `equipes` (90 s, au moins 2 joueurs par équipe), `pret` (40 s pour lancer son tour, 15 s
   si le téléphone est déconnecté), `tour` (40 s), `manche` (bilan, 25 s), `fin` (`final`).
 - Actions : `mm_camp` (changer d'équipe), `mm_melanger`, `mm_lancer`, `mm_commencer`, `mm_trouve`, `mm_passer`,
