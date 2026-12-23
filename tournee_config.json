@@ -126,7 +126,16 @@
     }
   },
   "duel": {
-    "pieces": 5
+    "pieces": 5,
+    "consignes": 4,
+    "marge": 4,
+    "jeux": [
+      {"id": "degaine", "nom": "Dégaine", "regle": "Touche l'écran dès que « TCHIN ! » s'affiche. Une seule manche : trop tôt, c'est raté.", "duree": 7, "sens": "petit", "max": 2000},
+      {"id": "tape_tonneau", "nom": "Tape-Tonneau", "regle": "Tape le plus vite possible pendant 5 secondes.", "duree": 9, "sens": "grand", "max": 150},
+      {"id": "chrono_mousse", "nom": "Chrono-Mousse", "regle": "Garde le doigt appuyé et relâche pile à 4 secondes. Le chrono disparaît vite.", "duree": 11, "sens": "petit", "max": 5000},
+      {"id": "flechettes", "nom": "Fléchettes", "regle": "Le viseur tremble : touche pour lancer au bon moment. 3 fléchettes, le centre vaut 50.", "duree": 10, "sens": "grand", "max": 150},
+      {"id": "remplis_pinte", "nom": "Remplis la pinte", "regle": "Appuie pour tirer la bière, relâche pile sur le trait. Une seule pinte.", "duree": 9, "sens": "grand", "max": 100}
+    ]
   },
   "evenements": [
     {
@@ -292,6 +301,9 @@
     "absent": 3,
     "retour": 10,
     "boutique": 15,
+    "distribution": 12,
+    "apres_distribution": 2.5,
+    "duel_fin": 4.5,
     "deplacement_par_case": 0.18,
     "deplacement_par_effet": 0.6,
     "rythme_plein": 4,

@@ -58,7 +58,7 @@ TYPES = [
     # Qui de nous ?
     "qn_demarrer", "qn_voter", "qn_suivant",
     # La Tournee
-    "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant",
+    "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
     "lg_demarrer", "lg_pret", "lg_nuit", "lg_potion", "lg_tir", "lg_voter", "lg_suivant",
     # Pichenette FC
