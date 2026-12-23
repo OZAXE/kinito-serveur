@@ -446,6 +446,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      5...). Chaque téléphone joue en local avec la même graine, puis envoie `tr_score` (`score`, borné à
      `[0, max]`, une seule fois ; `gorgees` bues pendant le jeu, bornées à `gorgees_max`, jamais de cul sec ;
      réponse privée `tr_score_recu`). `a_joue` dit qui a joué, jamais son score. Événement `tr_minijeu`.
+     Un joueur coupé pendant le mini-jeu, sans score, est attendu 10 s après sa coupure (`attente_coupure`) quand tous
+     les autres ont fini ; revenu, il retrouve le délai normal. Jamais au-delà de la fin prévue.
   4. `resultats` (10 s, ou `tr_suivant` de tous) : `resultat_minijeu.lignes` (score, rang, pièces, gorgées du
      classement `boit`, gorgées du jeu `boit_jeu`, `equipe`) ; selon `sens` (`grand` : le plus haut gagne,
      `petit` : le plus bas). Chacun pour soi : 10 / 6 / 3 pièces, le dernier boit (`boire.minijeu_dernier`) ;

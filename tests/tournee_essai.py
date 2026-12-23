@@ -468,6 +468,51 @@ def scenario_deux_des():
     assert e["phase"] != "des" or len(e["des_detail"]["3"]) == 1
 
 
+def scenario_coupure_minijeu():
+    """Un joueur coupe en plein mini-jeu est attendu 10 s ; revenu, il finit ; absent depuis plus longtemps, on avance."""
+    def en_minijeu(n=3):
+        e = T.tr_initialiser(["A", "B", "C"][:n], 0, tours=5, plateau="pub")
+        T._lancer_minijeu(e, [], 100.0)
+        assert e["phase"] == "minijeu"
+        return e, e["echeance"]
+    score = {"type": "tr_score", "score": 5}
+    # Coupe a 110, les autres finissent a 112 : attente jusqu a 120, puis on avance sans lui.
+    e, fin = en_minijeu()
+    T.tr_joueur_parti(e, 2, 110.0)
+    T.tr_action(e, 0, score, 111.0)
+    assert e["echeance"] == fin
+    T.tr_action(e, 1, score, 112.0)
+    assert e["phase"] == "minijeu" and e["echeance"] == 120.0
+    T.tr_expirer(e, 120.1)
+    assert e["phase"] == "resultats" and "2" not in e["scores"]
+    # Il revient a temps : il retrouve son delai, et son score compte.
+    e, fin = en_minijeu()
+    T.tr_action(e, 0, score, 109.0)
+    T.tr_action(e, 1, score, 109.0)
+    T.tr_joueur_parti(e, 2, 110.0)
+    assert e["echeance"] == 120.0
+    T.tr_joueur_revenu(e, 2, 115.0)
+    assert e["echeance"] == fin
+    T.tr_action(e, 2, score, 116.0)
+    assert e["phase"] == "resultats" and e["scores"]["2"] == 5
+    # Parti depuis plus de 10 s, ou parti avec son score deja donne : personne a attendre.
+    e, fin = en_minijeu()
+    T.tr_joueur_parti(e, 2, 101.0)
+    T.tr_action(e, 0, score, 112.0)
+    T.tr_action(e, 1, score, 112.0)
+    assert e["phase"] == "resultats"
+    e, fin = en_minijeu(2)
+    T.tr_action(e, 1, score, 109.0)
+    T.tr_joueur_parti(e, 1, 110.0)
+    T.tr_action(e, 0, score, 110.5)
+    assert e["phase"] == "resultats"
+    # Jamais au-dela de la fin prevue du mini-jeu.
+    e, fin = en_minijeu(2)
+    T.tr_action(e, 0, score, fin - 2)
+    T.tr_joueur_parti(e, 1, fin - 1)
+    assert e["echeance"] == fin
+
+
 def scenario_messages_tordus():
     """Nombre de des ou plateau absurdes, et evenement de plateau quand tout le monde est parti."""
     for des in (2.0, 1.0, "2", None, float("inf"), [2]):
@@ -496,6 +541,7 @@ def main():
     scenario_objets()
     scenario_deux_des()
     scenario_messages_tordus()
+    scenario_coupure_minijeu()
     scenario_boutique()
     scenario_retournements()
     scenario_variete()

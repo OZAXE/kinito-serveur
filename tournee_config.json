@@ -278,7 +278,8 @@
     "cagnotte_equipe": 16,
     "egalite_equipes": 3,
     "consignes": 7,
-    "marge": 6
+    "marge": 6,
+    "attente_coupure": 10
   },
   "delais": {
     "des": 20,
