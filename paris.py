@@ -26,7 +26,7 @@ def resoudre(paris, sortis):
     """Des joueurs sortent : rend {"gagnants", "perdants"} et vide les paris. None si personne n avait mise."""
     if not paris:
         return None
-    resultat = {"gagnants": [int(i) for i, c in paris.items() if c in sortis],
-                "perdants": [int(i) for i, c in paris.items() if c not in sortis]}
+    resultat = {"gagnants": sorted(int(i) for i, c in paris.items() if c in sortis),
+                "perdants": sorted(int(i) for i, c in paris.items() if c not in sortis)}
     paris.clear()
     return resultat
