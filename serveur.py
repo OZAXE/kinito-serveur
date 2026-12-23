@@ -1511,7 +1511,7 @@ JEUX = {
         min_joueurs=MT_JOUEURS_MIN, max_joueurs=MT_JOUEURS_MAX),
     "casino": Jeu(
         "casino", "Casino", "casino-3d-jeu.html", "cs_demarrer", _prefixe("cs_"),
-        lambda code, m: cs_demarrer(code), cs_traiter, _casino_instantane,
+        lambda code, m: cs_demarrer(code, m.get("intensite")), cs_traiter, _casino_instantane,
         joueur_parti=_cs_parti, joueur_revenu=_cs_revenu, arrivee=_casino_arrivee,
         minuteurs=("cs_minuteur",),
         programmer=cs_programmer,

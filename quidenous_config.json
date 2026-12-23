@@ -20,7 +20,7 @@
   "paquet_defaut": "gentil",
   "delais": {
     "vote": 25,
-    "revelation": 12,
+    "revelation": 30,
     "absent": 3,
     "retour": 10,
     "arrivee": 20

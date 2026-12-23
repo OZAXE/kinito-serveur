@@ -19,7 +19,8 @@ def verifier(etat):
     vivants = [i for i in range(n) if etat["vivants"][i]]
     assert vivants, "il reste toujours au moins un joueur"
     for i in range(n):
-        assert 0 <= etat["tirs"][i] <= M.MT_CHAMBRES
+        assert 0 <= etat["tirs"][i] <= etat["chambres"]
+        assert 0 <= etat["balles"][i] < etat["chambres"]
         if not etat["vivants"][i]:
             assert etat["mains"][i] == []
     if etat["phase"] == "fin":
@@ -52,6 +53,8 @@ def partie(mode, n, graine):
     random.seed(graine)
     t = 1000.0
     etat = M.mt_initialiser(["J%d" % k for k in range(n)], t, mode)
+    # Barillet raccourci des 6 joueurs, et annonce tel quel a la page.
+    assert etat["chambres"] == M.mt_etat_public(etat, t)["chambres"] == (4 if n >= 6 else 6)
     total = sum(len(m) for m in etat["mains"])
     assert total == n * M.MT_MAIN[mode]
     if mode == "diable":

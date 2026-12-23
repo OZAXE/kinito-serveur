@@ -21,7 +21,7 @@ from jeux.table import (
 # ou trop lent, et enchaine les coups.
 # =============================================================
 
-async def cs_demarrer(code_salon):
+async def cs_demarrer(code_salon, intensite=None):
     salon = salons[code_salon]
     # Le casino n a pas de fin : on l ouvre depuis la salle d attente, ou a
     # la place d un autre jeu fini du salon. Un double clic ne rouvre rien.
@@ -41,7 +41,7 @@ async def cs_demarrer(code_salon):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    salon["etat"] = cs_initialiser([j["nom"] for j in salon["joueurs"]], time.time())
+    salon["etat"] = cs_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), intensite)
     salon["jeu"] = "casino"
     await diffuser(code_salon, {"type": "cs_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)

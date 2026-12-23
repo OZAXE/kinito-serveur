@@ -165,6 +165,59 @@ async def essai_cartes():
     serveur.arreter_minuteurs(salon)
 
 
+async def essai_tournee():
+    print("BeerBattle : derniere tournee, victime nommee, gros coups annonces")
+    code = "TOUR"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    noms = ["Lea", "Tom", "Zoe"]
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = bb_preparer(salon)
+    seuil, dose = beerbattle.BB_TOURS_AVANT_TOURNEE, beerbattle.BB_GORGEES_TOURNEE
+
+    async def tour(i):
+        await serveur.traiter_message(code, j[noms[i]], {"type": "bb_ne_rien_faire"})
+        await serveur.traiter_message(code, j[noms[i]], {"type": "bb_ramasser", "decision": "rien"})
+
+    for k in range(seuil):
+        verifier(ws["Tom"].de_type("bb_etat")[-1]["tour"] == k + 1, f"tour de table {k + 1} annonce")
+        for i in range(3):
+            verifier(not e["derniere_tournee"] and e["verres"] == [0, 0, 0], "  personne ne boit encore")
+            await tour(i)
+    pub = ws["Tom"].de_type("bb_etat")[-1]
+    verifier(pub["derniere_tournee"] and pub["verres"] == [0, 0, 0], f"apres {seuil} tours chacun : derniere tournee")
+    await tour(0)
+    verifier(e["verres"] == [dose, 0, 0] and "Lea prend 2 gorgées" in e["message"], "Lea finit son tour : elle boit, elle seule")
+    e["verres"][1] = 19
+    await tour(1)
+    coup = ws["Lea"].de_type("bb_coup")[-1]
+    verifier(e["elimine"][1] and e["joueur_courant"] == 2 and coup["nature"] == "tournee" and coup["ko"]
+             and coup["cible"] == 1 and coup["auteur"] is None, "Tom tombe a la fin de son tour : annonce, au suivant")
+
+    # Seul present face a un absent : la tournee ne l elimine pas pendant qu il attend.
+    await partir(code, salon, j["Lea"])
+    e["verres"][2] = 19
+    await tour(2)
+    verifier(not e["elimine"][2] and e["verres"][2] == 19, "Zoe attend seule : elle ne boit pas")
+    ws["Lea"], j["Lea"] = await revenir(code, salon, "Lea")
+    e["joueur_courant"], e["action_faite"] = 2, False
+    await tour(2)
+    verifier(e["phase"] == "fini" and e["gagnant_nom"] == "Lea", "Lea revient, Zoe tombe a la fin de son tour : Lea gagne")
+    serveur.arreter_minuteurs(salon)
+
+    code = "COUP"
+    salon, ws, j = await asseoir(code, noms)
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    for v, gros in ((6, False), (9, True)):
+        e = bb_preparer(salon)
+        e["mains"][0], e["verres"][1] = [carte("gorgee", v)], 0
+        await serveur.traiter_message(code, j["Lea"], {"type": "bb_attaquer", "cible": 1, "type_attaque": "cc_gorgee", "index_carte": 0})
+        coup = ws["Zoe"].de_type("bb_coup")[-1]
+        verifier(coup["auteur"] == 0 and coup["cible"] == 1 and coup["gorgees"] == v and coup["gros"] == gros and not coup["ko"],
+                 f"attaque a {v} : " + ("annoncee en grand" if gros else "sans grande annonce"))
+        verifier(e["message"] == f"Lea attaque Tom ({v} gorgées)", "  la victime est nommee")
+    serveur.arreter_minuteurs(salon)
+
+
 async def essai_seul():
     print("BeerBattle : dernier joueur present")
     beerbattle.BB_DELAI_SEUL = 0.2
@@ -357,6 +410,7 @@ async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
     await essai_cartes()
+    await essai_tournee()
     await essai_seul()
     await essai_tous_partis()
     await essai_inactif()

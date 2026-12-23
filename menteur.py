@@ -19,8 +19,8 @@ Regles (le jeu de cartes classique du « menteur », a la roulette) :
         tout est vrai                          -> celui qui a crie tire.
   - Un joueur sans carte est saute. Si plus personne d autre n a de carte, le
     suivant est oblige de crier « Menteur ».
-  - Tirer : chaque joueur a son barillet de 6 coups, une seule balle placee au
-    hasard, qui avance d un cran a chaque tir. « Clic » : une gorgee. La
+  - Tirer : chaque joueur a son barillet de 6 coups (4 si la partie commence a
+    6 joueurs ou plus), une seule balle placee au hasard, qui avance d un cran a chaque tir. « Clic » : une gorgee. La
     balle : cul sec, et le joueur est elimine. Dernier en vie : gagnant.
 
 Modes (cartes speciales) :
@@ -44,7 +44,9 @@ MT_JOUEURS_MAX = 8
 MT_MODES = ("classique", "diable", "chaos")
 MT_MODE_DEFAUT = "classique"
 
-MT_CHAMBRES = 6               # barillet
+MT_CHAMBRES = 6               # barillet...
+MT_CHAMBRES_GRANDE_TABLE = 4  # ... raccourci a partir de MT_GRANDE_TABLE joueurs,
+MT_GRANDE_TABLE = 6           # sinon le premier elimine regarde trop longtemps
 MT_GORGEES_CLIC = 1           # un tir a vide
 MT_POSE_MAX = 3
 
@@ -136,6 +138,8 @@ def mt_initialiser(noms, maintenant, mode=None):
     if mode not in MT_MODES:
         mode = MT_MODE_DEFAUT
     n = len(noms)
+    # Fixe au lancement : il ne change pas quand des joueurs tombent.
+    chambres = MT_CHAMBRES if n < MT_GRANDE_TABLE else MT_CHAMBRES_GRANDE_TABLE
     etat = {
         "version": 0,
         "nb_joueurs": n,
@@ -144,8 +148,9 @@ def mt_initialiser(noms, maintenant, mode=None):
         "mode": mode,
         "vivants": [True] * n,
         "tirs": [0] * n,
+        "chambres": chambres,
         # Position de la balle dans chaque barillet : SECRET, jamais diffuse.
-        "balles": [random.randrange(MT_CHAMBRES) for _ in range(n)],
+        "balles": [random.randrange(chambres) for _ in range(n)],
         "gorgees": [0] * n,
         "mains": [[] for _ in range(n)],
         "phase": "jeu",
@@ -205,7 +210,7 @@ def mt_etat_public(etat, maintenant):
         "mode": etat["mode"],
         "vivants": etat["vivants"],
         "tirs": etat["tirs"],
-        "chambres": MT_CHAMBRES,
+        "chambres": etat["chambres"],
         "gorgees": etat["gorgees"],
         "nb_cartes": [len(m) for m in etat["mains"]],
         "phase": etat["phase"],
@@ -272,7 +277,7 @@ def _tirer(etat, j):
     """Un coup de barillet pour j. Renvoie le resultat public."""
     numero = etat["tirs"][j]
     etat["tirs"][j] += 1
-    if numero == etat["balles"][j] or etat["tirs"][j] >= MT_CHAMBRES:
+    if numero == etat["balles"][j] or etat["tirs"][j] >= etat["chambres"]:
         etat["vivants"][j] = False
         etat["mains"][j] = []
         return {"joueur": j, "numero": numero + 1, "resultat": "balle"}
