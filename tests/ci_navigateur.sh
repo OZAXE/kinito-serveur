@@ -8,9 +8,11 @@ SITE_DIR=$(cd "${1:?dossier du site table-de-jeu}" && pwd); shift
 cd "$(dirname "$0")/.."
 
 # Tests au délai de silence normal (12 s), puis ceux qui demandent DELAI_SILENCE=30 ENQ_RAPIDE=1.
-NORMAUX="presents_navigateur profils_navigateur salon_navigateur mode_test_navigateur menteur_annonces_navigateur beerbattle_navigateur singe_navigateur solo_navigateur undercover_navigateur conquete_navigateur telephone_navigateur telephone_modes_navigateur justepinte_navigateur quidenous_navigateur tournee_navigateur tournee_duel_navigateur loupgarou_navigateur pichenette_navigateur pichenette_objets_navigateur navigateur"
+NORMAUX="presents_navigateur profils_navigateur salon_navigateur mode_test_navigateur menteur_annonces_navigateur beerbattle_navigateur singe_navigateur solo_navigateur undercover_navigateur conquete_navigateur telephone_navigateur telephone_modes_navigateur justepinte_navigateur quidenous_navigateur tournee_navigateur loupgarou_navigateur pichenette_navigateur pichenette_objets_navigateur casino_navigateur navigateur"
 LENTS="soiree_navigateur enquete_navigateur"
 LG_LENT="loupgarou_roles_navigateur"
+# Sur sa propre ligne : la liste ci-dessus entre en conflit à chaque test ajouté par un autre chantier.
+NORMAUX="$NORMAUX tournee_duel_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.
 for t in $CHOIX; do

@@ -102,7 +102,7 @@ from jeux.inactif import suivre_inactif
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
-from jeux.quidenous import qn_demarrer, qn_programmer, qn_publier, qn_traiter
+from jeux.quidenous import qn_demarrer, qn_ecrire_cartes, qn_programmer, qn_publier, qn_traiter
 from jeux.tournee import tr_demarrer, tr_programmer, tr_publier, tr_traiter
 from jeux.loupgarou import lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
@@ -1016,7 +1016,7 @@ async def _casino_instantane(code_salon, joueur, complet, nouveau):
     if complet or nouveau:
         await cs_publier(code_salon, [])
     else:
-        await envoyer(joueur, cs_etat_public(etat, time.time()))
+        await envoyer(joueur, cs_etat_public(etat, time.time(), idx))
         main = cs_main_poker(etat, idx)
         if main is not None:
             await envoyer(joueur, main)
@@ -1180,6 +1180,8 @@ async def traiter_message(code_salon, joueur, message):
       vaut None ou appartient a un autre jeu, et l action plantait) ;
     - "<prefixe>_..." d une couche (l Enquete) va a la couche, quel que soit
       le jeu en cours ;
+    - quelques messages d un jeu valent aussi sans partie (hors_partie : les
+      cartes ecrites en salle d attente de Qui de nous ?) ;
     - "retour_salon" ramene tout le monde en salle d attente.
     """
     type_msg = message.get("type")
@@ -1198,6 +1200,9 @@ async def traiter_message(code_salon, joueur, message):
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
             await lancer_jeu(code_salon, nom, message, joueur)
+            return
+        if type_msg in jeu.hors_partie:
+            await jeu.hors_partie[type_msg](code_salon, joueur, message)
             return
         if jeu.possede(type_msg):
             if salon.get("etat") is not None and salon.get("jeu") == nom:
@@ -1218,7 +1223,7 @@ class Jeu:
     def __init__(self, nom, titre, page, demarrage, possede, demarrer, traiter, instantane,
                  joueur_parti=None, joueur_revenu=None, arrivee=None,
                  peut_relancer=None, minuteurs=(), programmer=None, etat_public=None,
-                 min_joueurs=2, max_joueurs=8):
+                 min_joueurs=2, max_joueurs=8, hors_partie=None):
         self.nom = nom
         self.titre = titre
         self.page = page                    # page du site qui joue ce jeu
@@ -1238,6 +1243,7 @@ class Jeu:
         self.etat_public = etat_public      # (etat, maintenant) : envoye aux autres quand un joueur revient
         self.min_joueurs = min_joueurs
         self.max_joueurs = max_joueurs
+        self.hors_partie = hors_partie or {}   # type -> async (code, joueur, message) : permis sans partie en cours
 
 
 ACTIONS_KINITO = ("lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche")
@@ -1487,8 +1493,9 @@ JEUX = {
         min_joueurs=MT_JOUEURS_MIN, max_joueurs=MT_JOUEURS_MAX),
     "casino": Jeu(
         "casino", "Casino", "casino-3d-jeu.html", "cs_demarrer", _prefixe("cs_"),
-        lambda code, m: cs_demarrer(code, m.get("intensite")), cs_traiter, _casino_instantane,
+        lambda code, m: cs_demarrer(code, m.get("intensite"), m.get("mode")), cs_traiter, _casino_instantane,
         joueur_parti=_cs_parti, joueur_revenu=_cs_revenu, arrivee=_casino_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin",
         minuteurs=("cs_minuteur",),
         programmer=cs_programmer,
         min_joueurs=CS_JOUEURS_MIN, max_joueurs=CS_JOUEURS_MAX),
@@ -1526,7 +1533,7 @@ JEUX = {
         joueur_parti=_qn_parti, joueur_revenu=_qn_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("qn_minuteur",),
         programmer=qn_programmer, etat_public=qn_etat_public,
-        min_joueurs=QN_JOUEURS_MIN, max_joueurs=QN_JOUEURS_MAX),
+        min_joueurs=QN_JOUEURS_MIN, max_joueurs=QN_JOUEURS_MAX, hors_partie={"qn_cartes": qn_ecrire_cartes}),
     "tournee": Jeu(
         "tournee", "La Tournée", "tournee-3d-jeu.html", "tr_demarrer", _prefixe("tr_"),
         tr_demarrer, tr_traiter, _tournee_instantane,

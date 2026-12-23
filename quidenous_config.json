@@ -2,7 +2,7 @@
   "_note": "Qui de nous ? : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
   "joueurs": {
     "min": 3,
-    "max": 8
+    "max": 12
   },
   "manches": {
     "defaut": 10,
@@ -18,11 +18,18 @@
     "melange"
   ],
   "paquet_defaut": "gentil",
+  "cartes_perso": {
+    "_note": "Cartes écrites par les joueurs avant la partie, effacées à la fin.",
+    "par_joueur": 2,
+    "longueur_min": 5,
+    "longueur_max": 90
+  },
   "delais": {
     "vote": 25,
     "revelation": 30,
     "absent": 3,
-    "retour": 10
+    "retour": 10,
+    "apres_aveu": 8
   },
   "points": {
     "bon_pari": 1
@@ -31,6 +38,7 @@
     "designe": 2,
     "mauvais_pari": 1,
     "sans_vote": 1,
-    "fin_dernier": 2
+    "fin_dernier": 2,
+    "jamais_distribue": 2
   }
 }
