@@ -194,7 +194,9 @@ def jouer(rnd, n):
                 L.lg_expirer(etat, t, rnd)
         elif ph in ("debat", "election"):
             cible = rnd.choice(vivants + [None])
-            L.lg_action(etat, i, {"type": "lg_voter", "cible": cible}, t, rnd)
+            genre = "lg_voter" if etat["vivants"][i] else "lg_parier"
+            L.lg_action(etat, i, {"type": genre, "cible": cible}, t, rnd)
+            assert "paris" not in L.lg_etat_public(etat, t)
         elif ph in ("aube", "verdict"):
             L.lg_action(etat, i, {"type": "lg_suivant"}, t, rnd)
         t += rnd.random() * 2
@@ -394,6 +396,33 @@ def scenario_fin_du_vote():
     vote(1, 0, debut + 45)
     depouille(etat)
     assert etat["annonce"]["elimine"] == 0 and len(etat["annonce"]["votes"]) == 4
+
+
+def scenario_pari():
+    """Un fantome parie sur l elimine du jour, en secret ; personne ne sort : rien n est bu."""
+    etat = partie(["loup", "villageois", "villageois", "villageois", "villageois", "villageois", "villageois"])
+    parier = lambda i, c: L.lg_action(etat, i, {"type": "lg_parier", "cible": c}, 0)  # noqa: E731
+    tous_prets(etat)
+    faire_nuit(etat, {0: 6})
+    assert parier(6, 1)[0]["msg"]["type"] == "erreur", "pas a l aube"
+    suite(etat)
+    assert parier(1, 2)[0]["msg"]["type"] == "erreur", "un vivant ne parie pas"
+    parier(6, 1)
+    assert parier(6, 2)[0]["msg"]["type"] == "erreur", "un pari pose ne change plus"
+    assert L.lg_etat_public(etat, 0)["a_parie"][6] and L.lg_vue(etat, 6)["pari"] == 1
+    assert all(L.lg_vue(etat, i)["pari"] is None for i in range(6))
+    avant = etat["gorgees"][6]
+    voter(etat, {})
+    assert etat["annonce"]["paris"] == {"gagnants": [], "perdants": []}
+    assert etat["paris"] == {} and etat["gorgees"][6] == avant
+    suite(etat)
+    faire_nuit(etat, {0: 5})
+    suite(etat)
+    parier(6, 1), parier(5, 2)
+    avant = list(etat["gorgees"])
+    voter(etat, {i: 1 for i in range(5) if i != 1})
+    assert etat["annonce"]["paris"] == {"gagnants": [6], "perdants": [5]}
+    assert etat["gorgees"][5] == avant[5] + L._G["pari"] and etat["gorgees"][6] == avant[6]
 
 
 def scenario_nuit_calme():
@@ -823,6 +852,7 @@ def main():
     scenario_loups_gagnent()
     scenario_egalite_et_absents()
     scenario_fin_du_vote()
+    scenario_pari()
     scenario_nuit_calme()
     scenario_cupidon_et_couple_mixte()
     scenario_ancien_et_pouvoirs()

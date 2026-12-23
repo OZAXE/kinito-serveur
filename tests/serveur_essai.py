@@ -121,6 +121,12 @@ async def etat(code: str):
                "tireur": e.get("tireur"), "gorgees": e.get("gorgees"), "convertis": e.get("convertis"),
                "amoureux": e.get("amoureux"), "capitaine": e.get("capitaine")}
               if salon.get("jeu") == "loupgarou" else None,
+        # Casino : la table en cours, pour savoir qui doit jouer.
+        "cs": {"table": e.get("jeu"), "manche": e.get("manche"), "intensite": e.get("intensite"),
+               "tournoi": e.get("tournoi"), "votes_hall": e.get("votes_hall"), "jetons": e.get("jetons"),
+               "courantes": (e.get("t") or {}).get("courantes"), "blinds": (e.get("t") or {}).get("blinds"),
+               "mises": (e.get("t") or {}).get("mises")}
+              if salon.get("jeu") == "casino" else None,
         # Pichenette FC : equipes, score, positions et visees, pour jouer depuis les pages.
         "pf": {"equipes": e.get("equipes"), "spectateurs": e.get("spectateurs"), "score": e.get("score"),
                "palets": e.get("palets"), "balle": e.get("balle"), "visees": e.get("visees"),
@@ -166,6 +172,23 @@ async def pf_objets(code: str, blondes: str = "", brunes: str = "", pastille: in
             e["pastille"] = [0.0, -0.25]
         e["version"] += 1
         await serveur.pf_publier(code, [])
+    return {"ok": True}
+
+
+@serveur.app.get("/test/cs_avancer/{code}/{secondes}")
+async def cs_avancer(code: str, secondes: float):
+    """Casino : avance le chrono du tournoi, sans attendre les 20 minutes."""
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "casino" or not e.get("tournoi") or e["tournoi"]["fin"] is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["tournoi"]["debut"] -= secondes
+        e["tournoi"]["fin"] -= secondes
+        if e["phase"] == "hall":
+            e["echeance"] = e["tournoi"]["fin"]
+        e["version"] += 1
+        await serveur.cs_publier(code, [])
     return {"ok": True}
 
 
@@ -259,6 +282,7 @@ tournee._D["des"] = float(os.environ.get("TR_DES", "60"))
 import pichenette  # noqa: E402
 pichenette._D["visee"] = float(os.environ.get("PF_VISEE", "300"))
 pichenette._D["formation"] = float(os.environ.get("PF_FORMATION", "300"))
+pichenette._M["duree"] = float(os.environ.get("PF_MATCH", "3600"))
 
 
 if os.environ.get("LG_NUIT"):

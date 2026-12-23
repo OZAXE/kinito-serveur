@@ -54,9 +54,9 @@ TYPES = [
     "sw_demarrer", "sw_choisir", "sw_declin", "sw_abandonner", "sw_conquerir", "sw_tenter", "sw_dragon",
     "sw_fin_conquete", "sw_redeployer", "sw_reaction",
     # Le Juste Pinte
-    "jp_demarrer", "jp_repondre", "jp_suivant",
+    "jp_demarrer", "jp_repondre", "jp_suivant", "jp_distribuer",
     # Qui de nous ?
-    "qn_demarrer", "qn_voter", "qn_suivant",
+    "qn_demarrer", "qn_voter", "qn_suivant", "qn_avouer", "qn_cartes",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant",
     # Loup-Garou
@@ -82,7 +82,7 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "famille", "undercover", "white", "mot", "contenu", "auto", "actif", "emoji", "album",
           "source", "etapes", "rang", "region", "pions", "fortin", "camp", "gardiens", "emissaire",
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
-          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret"]
+          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour"]
 
 
 def valeur_bizarre(rnd):

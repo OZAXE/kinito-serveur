@@ -54,6 +54,9 @@ def essais_mains():
     assert sorted(C.CS_ORDRE_ROUE) == list(range(37))
     essai_split()
     essai_bareme()
+    essai_vote_hall()
+    essai_bj_ensemble()
+    essai_tournoi()
     print("regles : ok")
 
 
@@ -73,6 +76,127 @@ def essai_bareme():
             assert C._gorgees_gain(etat, gain) == g, (nom, gain)
     for faux in (None, "fou", 3, [], {}):
         assert C.cs_initialiser(["A"], 0, faux)["intensite"] == "normal"
+
+
+def ouvrir(n, jeu, mode=None):
+    etat = C.cs_initialiser(["J%d" % k for k in range(n)], 0.0, None, mode)
+    C.cs_action(etat, 0, {"type": "cs_choisir", "jeu": jeu}, 0.0)
+    return etat
+
+
+def essai_vote_hall():
+    """Un joueur seul ne ramene plus la table au hall : il faut la majorite des presents."""
+    hall = {"type": "cs_hall"}
+    for n, requis in ((1, 1), (2, 2), (3, 2), (4, 3), (8, 5)):
+        etat = ouvrir(n, "roulette")
+        C.cs_action(etat, 0, {"type": "cs_rl_miser", "pari": "rouge", "montant": 100}, 1.0)
+        for j in range(requis):
+            assert etat["phase"] == "mises", (n, j)
+            C.cs_action(etat, j, hall, 1.0)
+        assert etat["phase"] == "hall" and etat["jetons"] == [1000] * n, n     # mises rendues
+        assert etat["votes_hall"] == [None] * n
+    # On retire sa voix en revotant.
+    etat = ouvrir(4, "roulette")
+    for j in (0, 1, 0, 2):
+        C.cs_action(etat, j, hall, 1.0)
+    assert etat["phase"] == "mises" and C.cs_etat_public(etat, 1.0)["votes_hall"] == [1, 2]
+    assert C.cs_etat_public(etat, 1.0)["votes_requis"] == 3
+    # Un absent ne compte plus : 2 voix sur 3 presents suffisent.
+    C.cs_joueur_parti(etat, 3, 2.0)
+    assert etat["phase"] == "hall"
+    # Pendant une donne de poker : on finit le coup, puis on rentre.
+    etat = ouvrir(3, "poker")
+    C.cs_action(etat, 0, hall, 1.0)
+    C.cs_action(etat, 1, hall, 1.0)
+    assert etat["phase"] == "jeu"
+    while etat["phase"] == "jeu":
+        C.cs_action(etat, etat["t"]["courant"], {"type": "cs_pk_coucher"}, 2.0)
+    C.cs_expirer(etat, etat["echeance"] + 1)
+    assert etat["phase"] == "hall" and sum(etat["jetons"]) == 3000
+    # Une voix oubliee s efface : elle vaut jusqu a la fin du coup suivant.
+    etat = ouvrir(3, "roulette")
+    C.cs_action(etat, 0, hall, 1.0)
+    for attendu in ([1, None, None], [None, None, None]):
+        for j in range(3):
+            C.cs_action(etat, j, {"type": "cs_pret"}, 1.0)
+        assert etat["votes_hall"] == attendu, etat["votes_hall"]
+
+
+def essai_bj_ensemble():
+    """Au blackjack, chacun joue quand il veut, avec son propre chrono."""
+    vrai_paquet = C._paquet
+    C._paquet = lambda: ["5D", "6C", "7H", "4S"] * 13      # ni As ni figure : pas de naturel
+    try:
+        etat = ouvrir(3, "blackjack")
+        for j in range(3):
+            C.cs_action(etat, j, {"type": "cs_bj_miser", "montant": 100}, 0.0)
+        for j in range(3):
+            C.cs_action(etat, j, {"type": "cs_pret"}, 0.0)
+    finally:
+        C._paquet = vrai_paquet
+    t = etat["t"]
+    for j in range(3):
+        t["mains"][j][0]["cartes"] = ["5D", "6C"]
+    t["paquet"] = ["2C"] * 20
+    assert C.cs_bj_attendus(etat) == [0, 1, 2] and etat["echeance"] == 30
+    # Le dernier siege joue en premier ; son chrono repart, pas celui des autres.
+    C.cs_action(etat, 2, {"type": "cs_bj_tirer"}, 10.0)
+    assert len(t["mains"][2][0]["cartes"]) == 3 and t["limites"] == [30, 30, 40]
+    C.cs_action(etat, 2, {"type": "cs_bj_rester"}, 11.0)
+    assert C.cs_bj_attendus(etat) == [0, 1]
+    assert C.cs_action(etat, 2, {"type": "cs_bj_tirer"}, 11.0)[0]["msg"]["type"] == "erreur"
+    # Chacun se voit comme « courant » (les anciennes pages s en servent).
+    vues = [C.cs_etat_public(etat, 20.0, j) for j in range(3)]
+    assert [v["table"]["courant"] for v in vues] == [0, 1, 0]
+    assert vues[2]["table"]["a_jouer"] == [0, 1] and vues[0]["delai"] == 10
+    # Celui qui part ne retient la table que 3 s ; l autre garde son temps.
+    C.cs_action(etat, 1, {"type": "cs_bj_tirer"}, 20.0)
+    C.cs_joueur_parti(etat, 0, 21.0)
+    assert t["limites"] == [24, 50, None] and etat["echeance"] == 24
+    C.cs_expirer(etat, 24.1)
+    assert C.cs_bj_attendus(etat) == [1] and etat["phase"] == "jeu"
+    C.cs_expirer(etat, 50.1)
+    assert etat["phase"] == "resultat" and len(etat["bilan"]["lignes"]) == 3
+
+
+def essai_tournoi():
+    assert C.cs_initialiser(["A"], 0, None, "tournoi")["tournoi"] is None      # seul : partie libre
+    assert C.cs_initialiser(["A", "B"], 0, None, "autre")["tournoi"] is None
+    # Les blinds montent toutes les 4 min, puis restent au plafond.
+    etat = ouvrir(3, "poker", "tournoi")
+    for t, b in ((0, (10, 20)), (239, (10, 20)), (240, (20, 40)), (500, (30, 60)), (960, (100, 200)), (9999, (100, 200))):
+        assert C.cs_blinds(etat, t) == b, t
+    assert C.cs_etat_public(etat, 100)["tournoi"]["hausse"] == {"dans": 140, "petite": 20, "grosse": 40}
+    t = 0.0
+    while etat["phase"] != "fin":
+        if etat["phase"] == "jeu":
+            C.cs_action(etat, etat["t"]["courant"], {"type": "cs_pk_coucher"}, t)
+            t += 5
+        else:
+            t = etat["echeance"] + 0.01
+            C.cs_expirer(etat, t)
+            if etat["phase"] == "jeu":
+                assert sorted(etat["t"]["mise_tour"])[-2:] == list(C.cs_blinds(etat, t))
+                assert C.cs_etat_public(etat, t)["regles"]["grosse"] == C.cs_blinds(etat, t)[1]
+    assert C.CS_TOURNOI_DUREE <= t < C.CS_TOURNOI_DUREE + 60, t
+    mieux = max(C.cs_net(etat, j) for j in range(3))
+    assert etat["tournoi"]["gagnants"] == [j for j in range(3) if C.cs_net(etat, j) == mieux]
+    for m in ({"type": "cs_choisir", "jeu": "poker"}, {"type": "cs_hall"}, {"type": "cs_pret"}):
+        assert C.cs_action(etat, 0, m, t)[0]["msg"]["type"] == "erreur", m
+    # Le chrono court aussi au hall, et la recharge de la banque ne fait pas gagner.
+    etat = ouvrir(3, "roulette", "tournoi")
+    for j in range(3):
+        C.cs_action(etat, j, {"type": "cs_hall"}, 1.0)
+    assert etat["phase"] == "hall" and etat["echeance"] == C.CS_TOURNOI_DUREE
+    etat["jetons"], etat["recharges"] = [1500, 900, 1000], [1, 0, 0]
+    etat["tournoi"].update(coups=10, joues=[10, 5, 4])      # le 3e n a presque pas joue
+    C.cs_expirer(etat, C.CS_TOURNOI_DUREE + 0.1)
+    assert etat["phase"] == "fin" and etat["tournoi"]["gagnants"] == [1], etat["tournoi"]
+    # Personne ne mise jusqu au bout : le tournoi finit quand meme, sans vainqueur.
+    etat = ouvrir(2, "blackjack", "tournoi")
+    while etat["phase"] == "mises":
+        C.cs_expirer(etat, etat["echeance"] + 0.01)
+    assert etat["phase"] == "fin" and etat["tournoi"]["gagnants"] == []
 
 
 def essai_split():
@@ -95,13 +219,13 @@ def essai_split():
     t["mains"][0] = [C._bj_main(["8S", "8H"], 100)]
     t["croupier"] = ["TS", "7D"]
     t["paquet"] = ["2C", "5C", "3D", "TC"]   # tirees par la fin : TC, 3D, 5C, 2C
-    t["courant"], t["main_courante"] = 0, 0
+    t["courantes"], t["limites"] = [0], [C.CS_DELAI_TOUR]
     etat["phase"] = "jeu"
     C.cs_action(etat, 0, {"type": "cs_bj_splitter"}, 0)
     assert [m["cartes"] for m in t["mains"][0]] == [["8S", "TC"], ["8H", "3D"]], t["mains"][0]
     assert etat["jetons"][0] == 800
     C.cs_action(etat, 0, {"type": "cs_bj_rester"}, 0)          # 18 sur la main 1
-    assert t["main_courante"] == 1
+    assert t["courantes"] == [1]
     C.cs_action(etat, 0, {"type": "cs_bj_doubler"}, 0)         # 11 + 5 = 16, double
     assert etat["phase"] == "resultat"
     # Croupier 17 : main 1 (18) gagne 200, main 2 (16, doublee a 200) perd.
@@ -167,11 +291,11 @@ def jetons_en_jeu(etat):
 
 def verifier(etat, banque):
     n = etat["nb_joueurs"]
-    for k in ("noms", "partis", "jetons", "gorgees", "recharges", "distribuees"):
+    for k in ("noms", "partis", "jetons", "gorgees", "recharges", "distribuees", "votes_hall"):
         assert len(etat[k]) == n, k
     assert all(j >= 0 for j in etat["jetons"]), etat["jetons"]
-    assert etat["phase"] == "hall" or etat["echeance"] is not None, "la table attend toujours quelque chose"
-    if etat["phase"] == "hall":
+    assert etat["phase"] in ("hall", "fin") or etat["echeance"] is not None, "la table attend toujours quelque chose"
+    if etat["phase"] in ("hall", "fin"):
         assert etat["jeu"] is None and etat["t"] is None
     t = etat["t"]
     if etat["jeu"] == "poker" and etat["phase"] == "jeu":
@@ -182,10 +306,17 @@ def verifier(etat, banque):
         for j in range(n):
             assert len(t[ "cartes"][j]) == (2 if t["dans_coup"][j] else 0)
     if etat["jeu"] == "blackjack" and etat["phase"] == "jeu":
-        c, h = t["courant"], t["main_courante"]
-        m = t["mains"][c][h]
-        assert m["statut"] == "joue" and C.cs_valeur_bj(m["cartes"])[0] < 21 and not m["double"]
-        assert len(t["mains"][c]) <= C.CS_BJ_MAINS_MAX
+        assert C.cs_bj_attendus(etat), "plus personne ne joue : le croupier aurait du abattre"
+        for c, h in enumerate(t["courantes"]):
+            assert len(t["mains"][c]) <= C.CS_BJ_MAINS_MAX
+            assert (h is None) == (t["limites"][c] is None)
+            if h is None:
+                assert all(mm["statut"] != "joue" for mm in t["mains"][c])
+                continue
+            m = t["mains"][c][h]
+            assert m["statut"] == "joue" and C.cs_valeur_bj(m["cartes"])[0] < 21 and not m["double"]
+            assert C.cs_etat_public(etat, 0, c)["table"]["courant"] == c
+        assert etat["echeance"] == min(x for x in t["limites"] if x is not None)
         for mains in t["mains"]:
             for mm in mains:
                 assert len(mm["cartes"]) >= 2
@@ -266,11 +397,14 @@ def action_au_hasard(etat, i):
 def soiree(n, graine):
     random.seed(graine)
     t = 1000.0
-    etat = C.cs_initialiser(["J%d" % k for k in range(n)], t, random.choice(list(C.CS_INTENSITES)))
+    etat = C.cs_initialiser(["J%d" % k for k in range(n)], t, random.choice(list(C.CS_INTENSITES)),
+                             random.choice(C.CS_MODES))
     banque = {"total": sum(etat["jetons"])}
     coups = {"roulette": 0, "blackjack": 0, "poker": 0}
-    for pas in range(4000):
+    for _ in range(4000):
         verifier(etat, banque)
+        if etat["phase"] == "fin":
+            break
         avant = etat["bilan"]["num"] if etat["bilan"] else 0
         r = random.random()
         if r < 0.02 and etat["nb_joueurs"] < C.CS_JOUEURS_MAX:
@@ -288,8 +422,8 @@ def soiree(n, graine):
                 C.cs_expirer(etat, t)
         else:
             # Le joueur attendu agit plus souvent que les autres.
-            att = C.cs_attendu(etat)
-            i = att if att is not None and random.random() < 0.7 else random.randrange(etat["nb_joueurs"])
+            att = C.cs_attendus(etat)
+            i = random.choice(att) if att and random.random() < 0.7 else random.randrange(etat["nb_joueurs"])
             if etat["partis"][i]:
                 continue
             msg = action_au_hasard(etat, i)

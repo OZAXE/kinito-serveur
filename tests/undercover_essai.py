@@ -90,6 +90,13 @@ def partie(n, famille, graine, config=None):
             continue
         i = random.randrange(n)
         ph = etat["phase"]
+        if not etat["vivants"][i] and ph in ("indices", "vote") and random.random() < 0.5:
+            c = random.choice([j for j in range(n)] + [None, -1, "x"])
+            bon = str(i) not in etat["paris"] and isinstance(c, int) and c >= 0 and etat["vivants"][c]
+            U.uc_action(etat, i, {"type": "uc_parier", "cible": c}, t)
+            assert (etat["paris"].get(str(i)) == c) or not bon
+            assert "paris" not in U.uc_etat_public(etat, t) or etat["phase"] == "fin"
+            continue
         if ph == "lecture":
             msg = {"type": "uc_pret"}
         elif ph == "indices":
@@ -124,6 +131,41 @@ def depouille(e):
     """Tous ont vote : le compte a rebours se termine."""
     assert e["phase"] == "vote" and e["scrutin"]["cloture"] == "vote"
     U.uc_expirer(e, e["echeance"] + 0.1)
+
+
+def scenario_pari():
+    """Un elimine parie sur le prochain : bon, rien a boire ; faux, 1 gorgee ; secret d ici la."""
+    e = U.uc_initialiser(["A", "B", "C", "D", "E", "F", "G"], 0, "classique")
+    e["roles"] = ["civil", "civil", "civil", "civil", "civil", "civil", "undercover"]
+    parier = lambda i, c: U.uc_action(e, i, {"type": "uc_parier", "cible": c}, 2)  # noqa: E731
+
+    def tour(cible):
+        while e["phase"] == "indices":
+            U.uc_action(e, e["ordre"][e["parole"]], {"type": "uc_fini"}, 2)
+        for v in range(7):
+            if e["vivants"][v]:
+                U.uc_action(e, v, {"type": "uc_voter", "cible": cible if v != cible else 6}, 2)
+        depouille(e)
+    U.uc_expirer(e, e["echeance"])
+    assert parier(0, 1)[0]["msg"]["type"] == "erreur", "un vivant ne parie pas"
+    tour(0)
+    assert parier(0, 1)[0]["msg"]["type"] == "erreur", "pas pendant la revelation"
+    U.uc_expirer(e, e["echeance"])
+    assert parier(0, 0)[0]["msg"]["type"] == "erreur", "sur un joueur en lice"
+    parier(0, 1)
+    assert parier(0, 2)[0]["msg"]["type"] == "erreur", "un pari pose ne change plus"
+    pub = U.uc_etat_public(e, 2)
+    assert pub["a_parie"] == [True] + [False] * 6 and "paris" not in pub
+    assert U.uc_mot(e, 0)["pari"] == 1 and U.uc_mot(e, 1)["pari"] is None
+    avant = e["gorgees"][0]
+    tour(1)
+    assert e["elimination"]["paris"] == {"gagnants": [0], "perdants": []} and e["gorgees"][0] == avant
+    U.uc_expirer(e, e["echeance"])
+    assert e["paris"] == {}
+    parier(0, 2), parier(1, 3)
+    tour(3)
+    assert e["elimination"]["paris"] == {"gagnants": [1], "perdants": [0]}
+    assert e["gorgees"][0] == avant + U.UC_GORGEES_PARI
 
 
 def scenario_veille():
@@ -259,6 +301,7 @@ def tests_cibles():
 
 def main():
     tests_cibles()
+    scenario_pari()
     scenario_veille()
     nb = fins = 0
     vainqueurs = {}

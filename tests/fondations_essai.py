@@ -569,8 +569,29 @@ async def essai_retours_en_partie():
     serveur.salons.clear()
 
 
+async def essai_cartes_ecrites():
+    print("Qui de nous ? : les cartes écrites en salle d'attente restent secrètes, puis s'effacent")
+    await serveur.demarrage(StockageMemoire())
+    code = (await serveur.creer_salon())["code"]
+    assis = [await entrer(code, n) for n in ("Lea", "Max", "Zoe")]
+    salon = serveur.salons[code]
+    lea, max_ = assis[0], assis[1]
+    await envoyer(code, lea[0], {"type": "qn_cartes", "cartes": ["Ronfle le plus fort ?", " ", "trop"]})
+    verifier(salon["qn_cartes"] == {"Lea": ["ronfle le plus fort"]}, "  deux lignes lues au plus, les vides ignorées")
+    verifier("ronfle" not in repr(max_[1].recus) and any(m == {"type": "qn_nb_cartes", "nb": 1} for m in max_[1].recus),
+             "  Max sait qu'il y a une carte, pas laquelle")
+    await envoyer(code, lea[0], {"type": "qn_cartes", "cartes": ["x"]})
+    verifier(lea[1].recus[-1].get("refus") and salon["qn_cartes"]["Lea"], "  une carte trop courte est refusée, l'ancienne reste")
+    await envoyer(code, lea[0], {"type": "qn_demarrer", "manches": 5})
+    verifier("qn_cartes" not in salon and any(c[0] == "perso" for c in salon["etat"]["tirage"]),
+             "  au lancement, la carte entre dans la partie et quitte le salon")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def principal():
     await essai_changement_de_jeu()
+    await essai_cartes_ecrites()
     await essai_couches()
     await essai_base_en_panne_au_demarrage()
     await essai_reprendre_la_main()
