@@ -6,12 +6,12 @@ import asyncio
 import time
 
 from undercover import (
-    UC_JOUEURS_MAX, UC_JOUEURS_MIN, uc_action, uc_etat_public, uc_expirer, uc_initialiser,
-    uc_mot, uc_prochaine_echeance,
+    UC_JOUEURS_MAX, UC_JOUEURS_MIN, uc_action, uc_ajouter_joueur, uc_etat_public, uc_expirer,
+    uc_initialiser, uc_mot, uc_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
-    verrou,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
+    salons, signaler, verrou,
 )
 
 
@@ -48,6 +48,13 @@ async def uc_demarrer(code_salon, message):
     await diffuser(code_salon, {"type": "uc_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
     await uc_publier(code_salon, [])
+
+
+def uc_asseoir(salon, _joueur=None, avant_tour=False):
+    """Les retardataires entrent pendant la lecture des mots, ou juste avant un nouveau tour."""
+    phase = salon["etat"]["phase"]
+    return (phase == "lecture" or (avant_tour and phase == "revelation")) and asseoir_spectateurs(
+        salon, UC_JOUEURS_MAX, lambda etat, nom: uc_ajouter_joueur(etat, nom, time.time()))
 
 
 async def uc_publier(code_salon, evenements):
@@ -105,6 +112,8 @@ async def uc_minuteur(code_salon, salon, echeance):
         etat = salon["etat"]
         if personne_a_table(salon):
             return
+        if uc_asseoir(salon, avant_tour=True):
+            await envoyer_indices(code_salon)
         version = etat["version"]
         evenements = uc_expirer(etat, time.time())
         if etat["version"] != version:

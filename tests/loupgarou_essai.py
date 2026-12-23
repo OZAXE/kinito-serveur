@@ -100,7 +100,8 @@ def verifier_vues(etat):
                 assert i in etat["amoureux"] or role == "cupidon", "un tiers voit les amoureux"
             if role not in L.LG_GROUPES:
                 assert v["famille"] is None
-    assert L.lg_vue(etat, n) is None
+    invite = L.lg_vue(etat, n)
+    assert L.lg_vue(etat, -1) is None and invite["role"] is None and invite["tous_roles"] == etat["roles"], "l invite suit en fantome"
 
 
 def jouer(rnd, n):
@@ -699,6 +700,19 @@ def scenario_assassin():
     assert etat["final"]["gagnants"] == [1]
 
 
+def scenario_retardataire():
+    """Avant la premiere nuit, on redistribue avec lui ; l absent reste absent."""
+    etat = L.lg_initialiser(["A", "B", "C", "D", "E"], 0, loups=1, speciaux=["cartomancienne"], alea=random.Random(1))
+    L.lg_joueur_parti(etat, 1, 0)
+    L.lg_action(etat, 0, {"type": "lg_pret"}, 0)
+    version = etat["version"]
+    L.lg_ajouter_joueur(etat, "F", 5, {"loups": 1, "speciaux": ["cartomancienne"]}, random.Random(2))
+    assert etat["nb_joueurs"] == 6 and etat["phase"] == "role" and etat["version"] > version
+    assert etat["partis"] == [False, True, False, False, False, False] and not any(etat["prets"])
+    assert etat["composition"] == {"loup": 1, "cartomancienne": 1, "villageois": 4}
+    assert L.lg_vue(etat, 5)["role"] == etat["roles"][5]
+
+
 def scenario_ange_nuit_2():
     # Mort la nuit 2, l Ange a passe le premier tour : il n est plus qu un villageois.
     etat = partie(["loup", "ange", "villageois", "villageois", "villageois", "villageois"])
@@ -761,6 +775,7 @@ def main():
     scenario_vampire()
     scenario_pyromane()
     scenario_assassin()
+    scenario_retardataire()
     scenario_ange_nuit_2()
     scenario_assassin_mordu()
     scenario_chasseur_revient()

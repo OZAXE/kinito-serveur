@@ -215,6 +215,7 @@ def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=
         "mots": {"civil": a, "undercover": b},
         "roles": roles,
         "deja": deja,
+        "retardataires": [],   # assis en cours de partie : role inconnu de tous, hors de « repartition »
         "vivants": [True] * n,
         "gorgees": [0] * n,
         "points": {nom: _entier(points.get(nom)) or 0 for nom in noms},
@@ -260,6 +261,7 @@ def uc_etat_public(etat, maintenant):
         "partis": etat["partis"],
         "famille": etat["famille"],
         "repartition": etat["repartition"],
+        "retardataires": etat["retardataires"],
         "vivants": etat["vivants"],
         "gorgees": etat["gorgees"],
         "points": [etat["points"].get(nom, 0) for nom in etat["noms"]],
@@ -603,8 +605,35 @@ def uc_expirer(etat, maintenant):
 
 
 # =============================================================
-# DEPARTS ET RETOURS
+# ARRIVEES, DEPARTS ET RETOURS
 # =============================================================
+def uc_ajouter_joueur(etat, nom, maintenant):
+    """
+    Un retardataire s assoit avant qu un tour commence (voir uc_asseoir). Son role
+    est tire au sort dans les proportions de la partie, et personne ne le connait :
+    un Civil d office serait innocente devant toute la table. Jamais Mr White.
+    """
+    r = etat["repartition"]
+    vivants = [etat["roles"][j] for j in _vivants(etat)]
+    civils = vivants.count("civil")
+    role = "civil"
+    if civils > len(vivants) - civils + 1 and random.random() < r["undercover"] / (r["undercover"] + r["civil"]):
+        role = "undercover"
+    etat["retardataires"].append(etat["nb_joueurs"])
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    etat["roles"].append(role)
+    etat["vivants"].append(True)
+    etat["gorgees"].append(0)
+    etat["prets"].append(False)
+    etat["points"].setdefault(nom, 0)
+    etat["version"] += 1
+    if etat["phase"] == "lecture":
+        etat["message"] = nom + " rejoint la partie, avec un rôle tiré au sort."
+        etat["echeance"] = maintenant + UC_DELAI_LECTURE
+
+
 def uc_joueur_parti(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return

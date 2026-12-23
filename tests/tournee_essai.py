@@ -183,6 +183,12 @@ def partie(n, graine):
                 T.tr_joueur_revenu(etat, i, t)
             elif sum(not p for p in etat["partis"]) > 1:
                 T.tr_joueur_parti(etat, i, t)
+        elif r < 0.05 and phase == "des" and n < T.TR_JOUEURS_MAX:
+            # Un retardataire : la place et la bourse du dernier des presents, et il lance son de.
+            pire = min((etat["capsules"][j], etat["pieces"][j]) for j in range(n) if not etat["partis"][j])
+            T.tr_ajouter_joueur(etat, f"J{n}", t)
+            n += 1
+            assert (etat["capsules"][-1], etat["pieces"][-1]) == pire and n - 1 in T._attendus(etat)
         elif r < 0.12 or phase == "deplacement":
             t = etat["echeance"] + 0.1
             T.tr_expirer(etat, t)

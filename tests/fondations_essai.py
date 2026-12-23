@@ -564,6 +564,67 @@ async def essai_retardataires():
         serveur.salons.clear()
 
 
+async def essai_retardataires_au_tour_suivant():
+    print("Retardataires : assis au bon moment (La Tournee, Cal 12, Undercover, Loup-Garou)")
+
+    async def table(demarrage, **options):
+        await serveur.demarrage(StockageMemoire())
+        serveur.salons.clear()
+        code = (await serveur.creer_salon())["code"]
+        assis = [await entrer(code, "P%d" % k) for k in range(5)]
+        await envoyer(code, assis[0][0], dict(options, type=demarrage))
+        return code, serveur.salons[code], assis
+
+    async def attendre_echeance(salon, cle, module):
+        """Le vrai minuteur, dont on avance l echeance."""
+        salon["etat"]["echeance"] = 0
+        module(next(c for c, s in serveur.salons.items() if s is salon))
+        await asyncio.wait_for(asyncio.shield(salon[cle]), 5)
+
+    code, salon, assis = await table("tr_demarrer")
+    await entrer(code, "Leo")
+    verifier(salon["etat"]["noms"][-1] == "Leo", "  La Tournee, pendant les des : assis tout de suite")
+    salon["etat"].update(phase="resultats", resultat_minijeu=None)
+    zoe, wz = await entrer(code, "Zoe")
+    verifier(salon["etat"]["nb_joueurs"] == 6, "  pendant les resultats : elle regarde")
+    await attendre_echeance(salon, "tr_minuteur", serveur.tr_programmer)
+    verifier(salon["etat"]["phase"] == "des" and salon["etat"]["noms"][-1] == "Zoe", "  au tour suivant : elle est assise")
+    await envoyer(code, zoe, {"type": "tr_lancer"})
+    verifier("6" in salon["etat"]["des"], "  et lance son de")
+    serveur.arreter_minuteurs(salon)
+
+    code, salon, assis = await table("mt_demarrer")
+    zoe, wz = await entrer(code, "Zoe")
+    verifier(salon["etat"]["nb_joueurs"] == 5, "  Cal 12, en pleine manche : elle regarde")
+    salon["etat"]["phase"] = "revelation"
+    await attendre_echeance(salon, "mt_minuteur", serveur.mt_programmer)
+    mains = [m for m in wz.recus if m["type"] == "mt_main"]
+    verifier(mains and mains[-1]["index"] == 5 and mains[-1]["main"], "  a la donne suivante : elle a ses cartes")
+    serveur.arreter_minuteurs(salon)
+
+    code, salon, assis = await table("uc_demarrer")
+    leo, wl = await entrer(code, "Leo")
+    verifier(any(m["type"] == "uc_mot" for m in wl.recus), "  Undercover, pendant la lecture : il recoit son mot")
+    salon["etat"]["phase"] = "indices"
+    zoe, wz = await entrer(code, "Zoe")
+    verifier(not any(m["type"] == "uc_mot" for m in wz.recus), "  en plein tour : pas de mot")
+    salon["etat"]["phase"] = "revelation"
+    await attendre_echeance(salon, "uc_minuteur", serveur.uc_programmer)
+    verifier(any(m["type"] == "uc_mot" for m in wz.recus) and 6 in salon["etat"]["ordre"], "  au tour suivant : un mot, et la parole")
+    verifier(not any("role" in m for m in wz.recus) and salon["etat"]["roles"][6] is not None, "  son role reste secret, meme pour elle")
+    serveur.arreter_minuteurs(salon)
+
+    code, salon, assis = await table("lg_demarrer", loups=1)
+    leo, wl = await entrer(code, "Leo")
+    verifier(salon["etat"]["nb_joueurs"] == 6 and wl.recus[-1]["role"], "  Loup-Garou, avant la premiere nuit : roles redistribues avec lui")
+    salon["etat"]["phase"] = "debat"
+    zoe, wz = await entrer(code, "Zoe")
+    verifier(salon["etat"]["nb_joueurs"] == 6 and wz.recus[-1].get("tous_roles") == salon["etat"]["roles"], "  ensuite : elle suit en fantome")
+    verifier(not any(m.get("tous_roles") for _, w in assis for m in w.recus), "  et les joueurs ne voient rien de plus")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def essai_retours_en_partie():
     print("Retour en partie : les autres le voient, et le minuteur repart toujours")
     await serveur.demarrage(StockageMemoire())
@@ -601,6 +662,7 @@ async def principal():
     await essai_changer_de_jeu_apres_abandon()
     await essai_places_et_retours()
     await essai_retardataires()
+    await essai_retardataires_au_tour_suivant()
     await essai_retours_en_partie()
     url = os.environ.get("TEST_DATABASE_URL")
     if url:

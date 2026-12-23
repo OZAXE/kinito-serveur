@@ -100,11 +100,11 @@ from jeux.picolopoly import (
 )
 from jeux.inactif import suivre_inactif
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
-from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
+from jeux.undercover import uc_asseoir, uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
 from jeux.quidenous import qn_demarrer, qn_programmer, qn_publier, qn_traiter
-from jeux.tournee import tr_demarrer, tr_programmer, tr_publier, tr_traiter
-from jeux.loupgarou import lg_demarrer, lg_programmer, lg_publier, lg_traiter
+from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_traiter
+from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_programmer, td_traiter
 from jeux.conquete import sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -875,7 +875,7 @@ async def _menteur_instantane(code_salon, joueur, complet, nouveau):
     idx = joueur["index"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Sa main est secrete : elle ne part que vers lui. Un arrivant en
-    # pleine partie regarde (pas de main) jusqu a la partie suivante.
+    # pleine partie regarde (pas de main) jusqu a la donne suivante (mt_asseoir).
     if complet:
         await envoyer(joueur, {"type": "mt_demarree", "joueurs": noms})
     await envoyer(joueur, mt_etat_public(etat, time.time()))
@@ -888,10 +888,13 @@ async def _undercover_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     noms = [j["nom"] for j in salon["joueurs"]]
-    # Son mot est secret : il ne part que vers lui. Un arrivant en pleine
-    # partie regarde (pas de mot) jusqu a la partie suivante.
+    # Son mot est secret : il ne part que vers lui. Un arrivant s assoit
+    # au tour suivant (uc_asseoir) ; d ici la il regarde, sans mot.
     if complet:
         await envoyer(joueur, {"type": "uc_demarree", "joueurs": noms})
+    if nouveau:
+        await uc_publier(code_salon, [])     # la table a pu s agrandir
+        return
     await envoyer(joueur, uc_etat_public(etat, time.time()))
     mot = uc_mot(etat, joueur["index"])
     if mot is not None:
@@ -961,9 +964,12 @@ async def _loupgarou_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son role (et sa meute, ses visions...) ne part que vers lui. Un arrivant
-    # en pleine partie regarde, sans role, jusqu a la partie suivante.
+    # apres la premiere nuit regarde en fantome jusqu a la partie suivante.
     if complet:
         await envoyer(joueur, {"type": "lg_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    if nouveau:
+        await lg_publier(code_salon, [])     # la table a pu s agrandir
+        return
     await envoyer(joueur, lg_etat_public(etat, time.time()))
     vue = lg_vue(etat, joueur["index"])
     if vue is not None:
@@ -988,7 +994,7 @@ async def _tournee_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son score de mini-jeu reste secret jusqu aux resultats : il ne revient
-    # qu a lui (page rechargee). Un arrivant en pleine partie regarde.
+    # qu a lui (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "tr_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     if complet:
@@ -1500,7 +1506,7 @@ JEUX = {
     "undercover": Jeu(
         "undercover", "Undercover", "undercover-3d-jeu.html", "uc_demarrer", _prefixe("uc_"),
         uc_demarrer, uc_traiter, _undercover_instantane,
-        joueur_parti=_uc_parti, joueur_revenu=_uc_revenu,
+        joueur_parti=_uc_parti, joueur_revenu=_uc_revenu, arrivee=uc_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("uc_minuteur",),
         programmer=uc_programmer, etat_public=uc_etat_public,
         min_joueurs=UC_JOUEURS_MIN, max_joueurs=UC_JOUEURS_MAX),
@@ -1535,14 +1541,14 @@ JEUX = {
     "tournee": Jeu(
         "tournee", "La Tournée", "tournee-3d-jeu.html", "tr_demarrer", _prefixe("tr_"),
         tr_demarrer, tr_traiter, _tournee_instantane,
-        joueur_parti=_tr_parti, joueur_revenu=_tr_revenu,
+        joueur_parti=_tr_parti, joueur_revenu=_tr_revenu, arrivee=tr_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("tr_minuteur",),
         programmer=tr_programmer,
         min_joueurs=TR_JOUEURS_MIN, max_joueurs=TR_JOUEURS_MAX),
     "loupgarou": Jeu(
         "loupgarou", "Loup-Garou", "loupgarou-3d-jeu.html", "lg_demarrer", _prefixe("lg_"),
         lg_demarrer, lg_traiter, _loupgarou_instantane,
-        joueur_parti=_lg_parti, joueur_revenu=_lg_revenu,
+        joueur_parti=_lg_parti, joueur_revenu=_lg_revenu, arrivee=lg_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("lg_minuteur",),
         programmer=lg_programmer, etat_public=lg_etat_public,
         min_joueurs=LG_JOUEURS_MIN, max_joueurs=LG_JOUEURS_MAX),

@@ -509,8 +509,28 @@ def mt_expirer(etat, maintenant):
 
 
 # =============================================================
-# DEPARTS ET RETOURS
+# ARRIVEES, DEPARTS ET RETOURS
 # =============================================================
+def mt_ajouter_joueur(etat, nom):
+    """
+    Un retardataire s assoit entre deux manches (voir mt_asseoir) : il recoit des
+    cartes a la prochaine donne. Son barillet a deja tourne autant que la
+    moyenne des autres, sinon il aurait plus de chances qu eux de gagner.
+    """
+    vivants = _vivants(etat)
+    chambres = etat.get("chambres", MT_CHAMBRES)
+    tirs = sum(etat["tirs"][j] for j in vivants) // max(1, len(vivants))
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    etat["vivants"].append(True)
+    etat["tirs"].append(tirs)
+    etat["balles"].append(random.randrange(tirs, chambres))
+    etat["gorgees"].append(0)
+    etat["mains"].append([])
+    etat["version"] += 1
+
+
 def mt_joueur_parti(etat, index, maintenant):
     if index >= etat["nb_joueurs"]:
         return

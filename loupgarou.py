@@ -456,7 +456,12 @@ def _solo_possible(etat):
 def lg_vue(etat, i):
     """Ce que le joueur i est seul a voir (son role, sa meute, ses visions...)."""
     n = etat["nb_joueurs"]
-    if not 0 <= i < n:
+    if i >= n:
+        # Arrive en pleine partie : il suit tout, comme les elimines.
+        return {"type": "lg_secret", "index": i, "role": None, "vivant": False, "loups": _loups(etat),
+                "tous_roles": list(etat["roles"]), "tous_vampires": list(etat["vampires"]),
+                "tous_convertis": list(etat["convertis"])}
+    if i < 0:
         return None
     role = etat["roles"][i]
     vivant = etat["vivants"][i]
@@ -1399,8 +1404,22 @@ def lg_expirer(etat, maintenant, alea=None):
 
 
 # =============================================================
-# DEPARTS ET RETOURS
+# ARRIVEES, DEPARTS ET RETOURS
 # =============================================================
+def lg_ajouter_joueur(etat, nom, maintenant, reglages=None, alea=None):
+    """
+    Un retardataire pendant la decouverte des roles : on redistribue avec lui.
+    Apres, impossible sans fausser la partie (un nouveau role serait devine tout
+    de suite) : il regarde en fantome, voir lg_vue.
+    """
+    partis, version = etat["partis"] + [False], etat["version"]
+    neuf = lg_initialiser(etat["noms"] + [nom], maintenant, alea=alea, **(reglages or {}))
+    neuf.update(partis=partis, version=version + 1,
+                message=nom + " arrive : les rôles sont redistribués. Regarde le tien.")
+    etat.clear()
+    etat.update(neuf)
+
+
 def lg_joueur_parti(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return

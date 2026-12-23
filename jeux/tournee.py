@@ -6,11 +6,11 @@ import asyncio
 import time
 
 from tournee import (
-    TR_JOUEURS_MAX, TR_JOUEURS_MIN, tr_action, tr_etat_public, tr_expirer, tr_initialiser,
+    TR_JOUEURS_MAX, TR_JOUEURS_MIN, tr_action, tr_ajouter_joueur, tr_etat_public, tr_expirer, tr_initialiser,
     tr_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
 
 
@@ -53,12 +53,20 @@ async def tr_demarrer(code_salon, message):
     await tr_publier(code_salon, [])
 
 
+def tr_asseoir(salon, _joueur=None):
+    """Les retardataires entrent au moment de lancer les des : tout de suite, ou au tour suivant."""
+    return salon["etat"]["phase"] == "des" and asseoir_spectateurs(
+        salon, TR_JOUEURS_MAX, lambda etat, nom: tr_ajouter_joueur(etat, nom, time.time()))
+
+
 async def tr_publier(code_salon, evenements):
     """Evenements du moteur, puis l etat a tous."""
     salon = salons.get(code_salon)
     if not salon or salon.get("jeu") != "tournee" or not salon.get("etat"):
         return
     etat = salon["etat"]
+    if tr_asseoir(salon):
+        await envoyer_indices(code_salon)
     for e in evenements:
         if e["a"] is None:
             await diffuser(code_salon, e["msg"])
