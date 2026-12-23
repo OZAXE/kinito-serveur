@@ -1016,7 +1016,7 @@ async def _casino_instantane(code_salon, joueur, complet, nouveau):
     if complet or nouveau:
         await cs_publier(code_salon, [])
     else:
-        await envoyer(joueur, cs_etat_public(etat, time.time()))
+        await envoyer(joueur, cs_etat_public(etat, time.time(), idx))
         main = cs_main_poker(etat, idx)
         if main is not None:
             await envoyer(joueur, main)
@@ -1493,8 +1493,9 @@ JEUX = {
         min_joueurs=MT_JOUEURS_MIN, max_joueurs=MT_JOUEURS_MAX),
     "casino": Jeu(
         "casino", "Casino", "casino-3d-jeu.html", "cs_demarrer", _prefixe("cs_"),
-        lambda code, m: cs_demarrer(code, m.get("intensite")), cs_traiter, _casino_instantane,
+        lambda code, m: cs_demarrer(code, m.get("intensite"), m.get("mode")), cs_traiter, _casino_instantane,
         joueur_parti=_cs_parti, joueur_revenu=_cs_revenu, arrivee=_casino_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin",
         minuteurs=("cs_minuteur",),
         programmer=cs_programmer,
         min_joueurs=CS_JOUEURS_MIN, max_joueurs=CS_JOUEURS_MAX),

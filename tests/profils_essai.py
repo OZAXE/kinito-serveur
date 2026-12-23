@@ -196,6 +196,11 @@ async def essai_sans_fin():
     p.tout_solder()
     verifier(points(p.classement_soiree("CASI")) == {"B": 3, "A": 1}, "Casino : le plus gros gain, sans ceux qui n'ont pas misé")
 
+    s = salon(h, noms)
+    h.t += 1260
+    p.resultat("TOUR", s, "casino", "victoire", ["B"], [], {"tournoi": True})
+    verifier(points(p.classement_soiree("TOUR")) == {"B": 6, "A": 2, "C": 2}, "Casino, tournoi : compté comme une partie, B gagne")
+
 
 async def essai_amis():
     print("Amis")

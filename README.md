@@ -153,7 +153,7 @@ Facultatif : sans profil, on joue comme avant (et on figure au classement de la 
   avec un bot. Les règles affichées par le site (`commun/profil.js`) recopient ces chiffres.
 - **Jeux sans fin** (Kinito, Buckshot, Casino) : comptes faits toutes les 15 min, ou quand la table s'arrête. Gagne celui
   qui a le moins de manches perdues ou de gorgées par manche, ou le plus gros gain de jetons. Le Casino signale chaque
-  coup (`coup`, sans animation).
+  coup (`coup`, sans animation), sauf en tournoi : c'est alors une partie avec une fin et un vainqueur.
 - **Classements** : la soirée (toutes ses tables, repart de zéro après 12 h sans partie comptée) et le général (profils), par
   **saison** : il repart de zéro les 21 décembre, mars, juin et septembre (heure de Paris), les saisons passées restent
   consultables. Le total affiché sur le profil, lui, est à vie.
@@ -251,6 +251,14 @@ Le métier du badge est purement visuel, sans effet en jeu.
   environ 17 bues en doux, 55 en normal, 75 en corsé (115 avec l'ancien barème, qui faisait boire dès 10 jetons).
 - **Temps** : 30 s pour miser et pour jouer au blackjack, 20 s pour parler au poker. Le poker est conseillé jusqu'à 5
   joueurs (`regles.poker_conseil`) : c'est un conseil affiché, pas une limite.
+- **Retour au hall** (`cs_hall`) : un vote, à plus de la moitié des présents (`votes_hall`, `votes_requis`). Revoter retire sa voix.
+  On vote quand on veut ; la table bouge entre deux coups. Une voix s'efface à la fin du coup suivant. Les bots suivent le premier vote.
+- **Blackjack** : tout le monde joue en même temps, chacun à son chrono (`limites`, `courantes` dans l'état). `cs_etat` part donc
+  joueur par joueur : `delai`, `table.courant` et `main_courante` sont ceux du destinataire ; `table.a_jouer` donne tous ceux qui jouent encore.
+- **Tournoi** (`cs_demarrer` avec `mode: "tournoi"`, 2 joueurs au moins) : 20 min dès la première table choisie, le coup en cours se
+  finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min.
+  Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups : sinon, ne jamais miser
+  serait la meilleure tactique. Signalé comme une `victoire` (profils : une partie, Enquête : bonus), sans compter coup par coup.
 
 ## Undercover
 
@@ -728,6 +736,7 @@ node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 n
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
+node tests/casino_navigateur.js [captures]     # Casino : tournoi à 3 navigateurs, blackjack ensemble, vote pour le hall, blinds, Rejouer
 node tests/tournee_navigateur.js [captures]    # La Tournée : 5 tours à 3 navigateurs, dés, plateau, mini-jeux au doigt, classement, Rejouer
 # Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés>, pour tous les tests navigateur
 python tests/banc_reconnexions.py --jeu tous --duree 20   # les sept jeux, coupures et retours au hasard
