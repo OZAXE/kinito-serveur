@@ -259,6 +259,7 @@ tournee._D["des"] = float(os.environ.get("TR_DES", "60"))
 import pichenette  # noqa: E402
 pichenette._D["visee"] = float(os.environ.get("PF_VISEE", "300"))
 pichenette._D["formation"] = float(os.environ.get("PF_FORMATION", "300"))
+pichenette._M["duree"] = float(os.environ.get("PF_MATCH", "3600"))
 
 
 if os.environ.get("LG_NUIT"):
