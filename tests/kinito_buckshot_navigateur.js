@@ -2,7 +2,7 @@
 // ne souffle pas le score à battre. Buckshot : partie de cinq manches, dernière doublée, perdant, Rejouer.
 // Enzo dans un vrai navigateur, Max simulé par une connexion directe (voir menteur_annonces_navigateur.js).
 // Prérequis : tests/serveur_essai.py et le site sur le port 8765.
-// Usage : node tests/kinito_buckshot_navigateur.js [dossier_captures [kinito|buckshot]]
+// Usage : node tests/kinito_buckshot_navigateur.js [dossier_captures [kinito|pari|buckshot]]
 const { chromium } = require('playwright');
 const { equiper, dessinerPourDeVrai } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
@@ -18,7 +18,7 @@ async function attendreQue(test, delai) {
 }
 
 // Une table à deux : Enzo (page) et Max (connexion directe). recus : tout ce que reçoit chacun.
-async function table(nav, jeu) {
+async function table(nav, jeu, noms = ['Max']) {
   const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: CAPTURES ? 2 : 1 });
   await equiper(ctx);
   // Captures : la 3D n'est dessinée qu'au moment de la photo (trop lente sans carte graphique),
@@ -36,7 +36,7 @@ async function table(nav, jeu) {
   const p = await ctx.newPage();
   const erreurs = [];
   p.on('pageerror', e => erreurs.push(e.message));
-  const enzo = { recus: [] }, max = { recus: [] };
+  const enzo = { recus: [] };
   await p.routeWebSocket(/\/ws\//, (ws) => {
     const serveur = ws.connectToServer();
     enzo.envoyer = (m) => serveur.send(JSON.stringify(m));
@@ -47,13 +47,19 @@ async function table(nav, jeu) {
   await p.fill('#pseudo', 'Enzo');
   await p.locator('button', { hasText: /Cr.er un salon/ }).first().click();
   const code = await attendreQue(() => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('shield.soiree')).table; } catch (e) { return null; } }), 30000);
-  const ws = new WebSocket(API.replace('http', 'ws') + '/ws/' + code + '/Max?bat=1&page=' + jeu);
-  ws.onmessage = (e) => max.recus.push(JSON.parse(e.data));
-  max.envoyer = (m) => ws.send(JSON.stringify(m));
-  const ping = setInterval(() => { try { max.envoyer({ type: 'ping' }); } catch (e) { /* fermé */ } }, 3000);
-  await attendreQue(() => p.evaluate(() => /Max/.test(document.body.innerText)), 15000);
+  // Enzo s'assoit d'abord : sa place est la 0, les autres suivent dans l'ordre.
+  await attendreQue(() => enzo.recus.some((m) => m.type === 'ton_index'), 15000);
+  const autres = [];
+  for (const nom of noms) {
+    const ws = new WebSocket(API.replace('http', 'ws') + '/ws/' + code + '/' + nom + '?bat=1&page=' + jeu);
+    const j = { recus: [], ws, envoyer: (m) => ws.send(JSON.stringify(m)) };
+    ws.onmessage = (e) => j.recus.push(JSON.parse(e.data));
+    autres.push(j);
+    await attendreQue(() => p.evaluate((nom) => document.body.innerText.includes(nom), nom), 15000);
+  }
+  const ping = setInterval(() => autres.forEach((j) => { try { j.envoyer({ type: 'ping' }); } catch (e) { /* fermé */ } }), 3000);
   await p.locator('button', { hasText: /D.marrer la partie/ }).first().click();
-  return { ctx, p, enzo, max, erreurs, joueurs: [enzo, max], fermer: async () => { clearInterval(ping); ws.close(); await ctx.close(); } };
+  return { ctx, p, enzo, erreurs, joueurs: [enzo, ...autres], fermer: async () => { clearInterval(ping); autres.forEach((j) => j.ws.close()); await ctx.close(); } };
 }
 async function photo(p, nom) {
   if (!CAPTURES) return;
@@ -67,7 +73,7 @@ const texte = (p, id) => p.evaluate((id) => document.getElementById(id).innerTex
 async function kinito(nav) {
   console.log('== kinito : la révélation');
   const t = await table(nav, 'kinito');
-  const { p, enzo, max, joueurs } = t;
+  const { p, enzo, joueurs } = t;
   // L'état le plus récent, y compris celui que porte un 31 ou un 51.
   const etat = () => { const m = enzo.recus.filter(x => x.type === 'etat' || x.type === 'effet_special').pop(); return m && (m.etat || m); };
   await attendreQue(etat, 20000);
@@ -107,6 +113,43 @@ async function kinito(nav) {
   await t.fermer();
 }
 
+async function pari(nav) {
+  console.log('== kinito : le pari de ceux qui attendent');
+  const t = await table(nav, 'kinito', ['Max', 'Zoe']);
+  const { p, enzo, joueurs } = t;
+  const etat = () => { const m = enzo.recus.filter(x => x.type === 'etat' || x.type === 'effet_special').pop(); return m && (m.etat || m); };
+  await attendreQue(etat, 20000);
+  // On joue jusqu'à une annonce où Enzo n'est ni l'annonceur ni celui qui répond.
+  let vrai = null, qui = null;
+  for (let k = 0; k < 40 && vrai === null; k++) {
+    const e = etat(), i = e.joueur_courant, suivant = (i + e.sens + 3) % 3, avant = joueurs[i].recus.length, vus = enzo.recus.length;
+    joueurs[i].envoyer({ type: 'lancer' });
+    const r = await attendreQue(() => joueurs[i].recus.slice(avant).find(m => m.type === 'ton_score' || m.type === 'effet_special'), 5000);
+    if (!r || r.type === 'effet_special') continue;
+    const cible = i !== 0 && suivant !== 0;
+    joueurs[i].envoyer({ type: 'annoncer', score: r.score === 66 ? 55 : 66 });
+    await attendreQue(() => enzo.recus.slice(vus).find(m => m.type === 'annonce'), 5000);
+    if (cible) { vrai = r.score; qui = suivant; break; }
+    joueurs[suivant].envoyer({ type: 'reaction', choix: 'prends' });
+    await attendreQue(() => enzo.recus.slice(vus).find(m => m.type === 'joueur_prend'), 5000);
+    await attendre(100);
+  }
+  const bouton = p.locator('#panneau button', { hasText: 'Il dit vrai' });
+  await bouton.waitFor({ timeout: 90000 });
+  verifier(true, 'Enzo attend son tour : on lui propose de parier');
+  await photo(p, 'kinito-pari');
+  await bouton.click();
+  verifier(!!await attendreQue(async () => /Tu paries/.test(await texte(p, 'panneau')), 10000), '  son pari est pris');
+  joueurs[qui].envoyer({ type: 'reaction', choix: 'menteur' });
+  const fin = await attendreQue(async () => { const x = await texte(p, 'panneau'); return /Pari perdu/.test(x) && x; }, CAPTURES ? 60000 : 20000);
+  verifier(!!fin && /tu bois une gorg/.test(fin), '  il se trompait : une gorgée pour lui');
+  verifier(/Enzo \(toi\)\s*🍺 1/.test(await texte(p, 'joueurs')), '  ajoutée à son compteur');
+  const resultat = await attendreQue(() => p.evaluate(() => { const v = document.querySelector('.res-voile'); return v && v.innerText; }), CAPTURES ? 60000 : 15000);
+  verifier(/Tu bois : 1 gorg/.test(resultat || ''), '  et l’écran de résultat le dit');
+  verifier(!t.erreurs.length, 'aucune erreur JavaScript ' + t.erreurs.join(' | '));
+  await t.fermer();
+}
+
 async function buckshot(nav) {
   console.log('== buckshot : une partie entière');
   const t = await table(nav, 'buckshot');
@@ -141,8 +184,9 @@ async function buckshot(nav) {
 
 (async () => {
   const nav = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const choix = process.argv[3];          // un seul des deux, pour refaire ses captures
-  await Promise.all([choix !== 'buckshot' && kinito(nav), choix !== 'kinito' && buckshot(nav)]);
+  const choix = process.argv[3];          // un seul, pour refaire ses captures
+  const jeux = { kinito, pari, buckshot };
+  await Promise.all(Object.keys(jeux).filter((j) => !choix || j === choix).map((j) => jeux[j](nav)));
   await nav.close();
   console.log(echecs ? '\nECHEC (' + echecs + ')' : '\nTout est bon.');
   process.exit(echecs ? 1 : 0);

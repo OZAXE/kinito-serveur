@@ -106,6 +106,7 @@ def initialiser_etat_kinito(nb_joueurs):
         "premiere_annonce": True,
         "message": "",
         "revelation": False,        # faut-il montrer le vrai score ?
+        "paris": {},                # index -> "ment" ou "vrai" : secret jusqu a la revelation
         "partis": [False] * nb_joueurs,   # places laissees vides en cours de partie
     }
 
@@ -257,6 +258,7 @@ async def kinito_annoncer(code_salon, joueur, score_annonce):
         return
 
     etat["score_annonce"] = score_annonce
+    etat["paris"] = {}
     etat["phase"] = "reaction"
 
     # Le joueur suivant va reagir
@@ -268,6 +270,7 @@ async def kinito_annoncer(code_salon, joueur, score_annonce):
     await diffuser(code_salon, {
         "type": "annonce",
         "annonceur": nom_annonceur,
+        "index_annonceur": etat["joueur_courant"],
         "reacteur": nom_reacteur,
         "index_reacteur": index_reacteur,
         # Le score annonce est fourni pour que les clients qui le souhaitent
@@ -286,6 +289,22 @@ async def kinito_annoncer(code_salon, joueur, score_annonce):
         "annonceur": nom_annonceur,
         "premiere_annonce": etat["premiere_annonce"],
     })
+
+
+async def kinito_parier(code_salon, joueur, choix):
+    """
+    Ceux qui ne jouent pas parient pendant l annonce : il ment, ou il dit vrai.
+    Une fois par annonce, en secret (un pari public soufflerait la reponse).
+    Resolu seulement si quelqu un crie « Menteur ! » : sinon les des restent caches.
+    """
+    etat = salons[code_salon]["etat"]
+    i = joueur["index"]
+    if etat["phase"] != "reaction" or choix not in ("ment", "vrai") or i >= etat["nb_joueurs"]:
+        return
+    if i in (etat["joueur_courant"], joueur_suivant(etat, etat["joueur_courant"])) or i in etat["paris"]:
+        return
+    etat["paris"][i] = choix
+    await envoyer(joueur, {"type": "pari_pose", "choix": choix})
 
 
 async def kinito_reaction(code_salon, joueur, choix, score_cite=None):
@@ -385,6 +404,15 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
     annonceur = etat["joueur_courant"]
     accusateur = joueur_suivant(etat, annonceur)
 
+    # Les paris ne se jugent que si les des sont montres. Bon : on donne une
+    # gorgee a qui on veut ; mauvais : on la boit.
+    paris = []
+    if score_reel is not None:
+        verite = "vrai" if score_reel == etat["score_annonce"] else "ment"
+        paris = [{"index": i, "nom": salon["joueurs"][i]["nom"], "choix": c, "gagne": c == verite}
+                 for i, c in etat["paris"].items() if not etat["partis"][i]]
+    etat["paris"] = {}
+
     # Le prochain tour repart du joueur apres le perdant
     etat["joueur_courant"] = joueur_suivant(etat, index_perdant)
     etat["phase"] = "resultat"
@@ -400,12 +428,13 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
         "score_base": score_base,
         "index_annonceur": annonceur,
         "index_accusateur": accusateur,
+        "paris": paris,
     }
     # Garde pour un joueur qui revient pendant l ecran de resultat.
     etat["dernier_resultat"] = resultat
     await diffuser(code_salon, resultat)
     await signaler(code_salon, "kinito", "manche", perdants=[nom_perdant],
-                   details={"gorgees": gorgees, "menteur": menteur,
+                   details={"gorgees": gorgees, "menteur": menteur, "paris": paris,
                             "delai": DELAI_REVELATION if score_reel is not None else None})
 
 

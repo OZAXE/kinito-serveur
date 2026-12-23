@@ -347,6 +347,49 @@ async def essai_kinito_revelation():
     serveur.arreter_minuteurs(salon)
 
 
+async def essai_kinito_paris():
+    print("Kinito : le pari de ceux qui ne jouent pas")
+    code = "KIPA"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe", "Max"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "demarrer", "difficulte": "normal"})
+    e = salon["etat"]
+
+    async def annonce(reel, dit):
+        e.update(phase="annonce", score_reel=reel, joueur_courant=0)
+        await serveur.traiter_message(code, j["Lea"], {"type": "annoncer", "score": dit})
+
+    async def pari(nom, choix):
+        await serveur.traiter_message(code, j[nom], {"type": "pari", "choix": choix})
+
+    await annonce(44, 66)
+    for w in ws.values():
+        w.recus.clear()
+    await pari("Zoe", "ment")
+    await pari("Zoe", "vrai")
+    await pari("Max", "n importe quoi")
+    await pari("Max", "vrai")
+    await pari("Lea", "ment")
+    await pari("Tom", "ment")
+    verifier(e["paris"] == {2: "ment", 3: "vrai"}, "Zoe et Max parient une fois ; ni l annonceur, ni celui qui repond")
+    verifier([len(ws[n].recus) for n in ("Lea", "Tom", "Zoe", "Max")] == [0, 0, 1, 1], "  les paris restent secrets")
+    await serveur.traiter_message(code, j["Tom"], {"type": "reaction", "choix": "menteur"})
+    fin = ws["Lea"].de_type("fin_manche")[-1]
+    verifier([(p["nom"], p["gagne"]) for p in fin["paris"]] == [("Zoe", True), ("Max", False)], "  « Menteur ! » : Zoe gagne, Max perd")
+    r = ws["Lea"].de_type("table_resultat")[-1]
+    verifier(r["gorgees"].get("Max") == 1 and "Zoe" not in r["gorgees"] and "Zoe" in r["notes"] and r["perdants"] == ["Lea"],
+             "  Max boit une gorgee, Zoe en donne une, seule Lea perd la manche")
+    await serveur.traiter_message(code, j["Lea"], {"type": "nouvelle_manche"})
+    await annonce(44, 44)
+    await pari("Zoe", "ment")
+    await serveur.traiter_message(code, j["Tom"], {"type": "reaction", "choix": "prends"})
+    await pari("Max", "ment")
+    verifier(e["phase"] == "lancer" and "Max" not in [salon["joueurs"][i]["nom"] for i in e["paris"]], "  annonce acceptee : trop tard pour parier")
+    e.update(phase="annonce", score_reel=66)
+    await serveur.traiter_message(code, j["Tom"], {"type": "annoncer", "score": 66})
+    verifier(e["paris"] == {}, "  et les anciens paris sont oublies")
+    serveur.arreter_minuteurs(salon)
+
+
 async def essai_buckshot_fin():
     print("Buckshot : cinq manches, la derniere double, un perdant")
     code = "BTFI"
@@ -378,6 +421,7 @@ async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
     await essai_kinito_revelation()
+    await essai_kinito_paris()
     await essai_buckshot_fin()
     await essai_cartes()
     await essai_seul()

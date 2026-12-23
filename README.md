@@ -67,6 +67,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   (`BT_PART_REELLES`) : le serveur corrige un chargement plus bas. Rejouer : `bt_demarrer` en phase `fin`.
 - Kinito : `fin_manche` donne `index_annonceur` et `index_accusateur`. Après un « Menteur ! » (`score_reel` connu), la page montre
   les dés, et `table_resultat` porte `delai` (ms) pour ne pas les couvrir.
+- Kinito, pari : pendant la réaction, ceux qui n'annoncent ni ne répondent envoient `{"type": "pari", "choix": "ment" | "vrai"}`,
+  une fois par annonce. Seul le parieur reçoit `pari_pose`. Jugé seulement après un « Menteur ! » (`paris` dans `fin_manche`) :
+  bon, il donne une gorgée ; mauvais, il la boit. Si l'annonce est acceptée, les paris sont annulés.
 
 ### Joueur inactif (Kinito, Buckshot, BeerBattle)
 
@@ -673,7 +676,7 @@ node tests/presents_navigateur.js           # accueil : qui est dans la soirée,
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
-node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! » ; Buckshot : cinq manches, perdant, Rejouer
+node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte

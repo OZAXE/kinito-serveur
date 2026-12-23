@@ -84,7 +84,7 @@ from jeux.table import (
 from jeux.kinito import (
     SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito, joueur_suivant,
     kinito_abandonner, kinito_annoncer, kinito_joueur_parti, kinito_lancer,
-    kinito_nouvelle_manche, kinito_reaction, kinito_reprendre,
+    kinito_nouvelle_manche, kinito_parier, kinito_reaction, kinito_reprendre,
 )
 from jeux.beerbattle import (
     BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_attaquer, bb_dame, bb_demarrer,
@@ -1240,7 +1240,7 @@ class Jeu:
         self.max_joueurs = max_joueurs
 
 
-ACTIONS_KINITO = ("lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche")
+ACTIONS_KINITO = ("lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche", "pari")
 
 
 async def _kinito_traiter(code_salon, joueur, message):
@@ -1255,6 +1255,8 @@ async def _kinito_traiter(code_salon, joueur, message):
         await kinito_abandonner(code_salon, joueur)
     elif t == "nouvelle_manche":
         await kinito_nouvelle_manche(code_salon, joueur)
+    elif t == "pari":
+        await kinito_parier(code_salon, joueur, message.get("choix"))
 
 
 def _kinito_revenu(code_salon, salon, idx):
@@ -1918,6 +1920,7 @@ async def annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, det
     """
     presents = [j["nom"] for j in salon["joueurs"] if not j.get("parti")]
     gorgees = {}
+    notes = {}
     perdus = list(perdants)
     if not perdus and type_evt == "victoire" and gagnants:
         g = {cle_prenom(n) for n in gagnants}
@@ -1929,19 +1932,24 @@ async def annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, det
             perdus = [n for n, v in par.items() if v == pire]
             gorgees = par
     if jeu == "kinito" and perdus:
+        paris = details.get("paris") or []
         gorgees = {perdus[0]: details.get("gorgees")}      # None : cul sec
+        gorgees.update({p["nom"]: 1 for p in paris if not p["gagne"]})
+        notes = {p["nom"]: "donne 1 gorgée" for p in paris if p["gagne"]}
     elif jeu != "buckshot" and isinstance(details.get("gorgees"), dict):
         # Gorgees a boire maintenant, par prenom (Undercover : les perdants).
         gorgees = {n: v for n, v in details["gorgees"].items() if v is None or (isinstance(v, int) and v > 0)}
     if not perdus:
         return
     # Le temps que la page joue sa revelation (les des du Kinito), en ms.
-    attente = {"delai": details["delai"]} if details.get("delai") else {}
+    plus = {"delai": details["delai"]} if details.get("delai") else {}
+    if notes:
+        plus["notes"] = notes      # a cote du prenom de ceux qui ne boivent pas
     try:
         # « joueurs » : toute la table, pour que l ecran de resultat (le meme
         # chez tous) liste aussi ceux qui ne boivent pas.
         await diffuser(table, {"type": "table_resultat", "jeu": jeu, "evt": type_evt, "gagnants": list(gagnants),
-                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents, **attente})
+                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents, **plus})
     except Exception:
         journal.exception("Annonce du resultat a la table %s", table)
 
