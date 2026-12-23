@@ -6,11 +6,11 @@ import asyncio
 import time
 
 from quidenous import (
-    QN_JOUEURS_MAX, QN_JOUEURS_MIN, qn_action, qn_etat_public, qn_expirer, qn_initialiser,
+    QN_CONFIG, QN_JOUEURS_MAX, QN_JOUEURS_MIN, qn_action, qn_carte_perso, qn_etat_public, qn_expirer, qn_initialiser,
     qn_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
+    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
 
 
@@ -45,12 +45,40 @@ async def qn_demarrer(code_salon, message):
         manches=message.get("manches"),
         paquet=message.get("paquet"),
         anonyme=message.get("anonyme") is not False,
-        deja=(precedent or {}).get("deja"))
+        deja=(precedent or {}).get("deja"),
+        perso=[t for textes in salon.pop("qn_cartes", {}).values() for t in textes])
     salon["jeu"] = "quidenous"
     salon["qn_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "qn_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
     await qn_publier(code_salon, [])
+
+
+async def qn_ecrire_cartes(code_salon, joueur, message):
+    """
+    Les cartes qu un joueur ecrit avant la partie (salle d attente ou ecran de
+    fin), gardees dans le salon jusqu au lancement. Leur texte ne revient qu a
+    lui ; la table n en connait que le nombre. Sans « cartes », il relit les siennes.
+    """
+    salon = salons[code_salon]
+    gardees = salon.setdefault("qn_cartes", {})
+    nom = joueur["nom"]
+    if "cartes" in message:
+        recues = message["cartes"] if isinstance(message["cartes"], list) else []
+        recues = [t for t in recues[:QN_CONFIG["cartes_perso"]["par_joueur"]] if isinstance(t, str) and t.strip()]
+        textes = [qn_carte_perso(t) for t in recues]
+        if None in textes:
+            c = QN_CONFIG["cartes_perso"]
+            await envoyer(joueur, {"type": "qn_mes_cartes", "cartes": gardees.get(nom, []), "refus":
+                                   f"Une carte fait entre {c['longueur_min']} et {c['longueur_max']} caractères."})
+            return
+        if textes and (nom in gardees or len(gardees) < 2 * QN_JOUEURS_MAX):
+            gardees[nom] = textes
+        else:
+            gardees.pop(nom, None)
+        await diffuser(code_salon, {"type": "qn_nb_cartes", "nb": sum(len(t) for t in gardees.values())})
+    await envoyer(joueur, {"type": "qn_mes_cartes", "cartes": gardees.get(nom, []),
+                           "nb": sum(len(t) for t in gardees.values())})
 
 
 async def qn_publier(code_salon, evenements):
