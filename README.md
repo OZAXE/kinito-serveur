@@ -72,6 +72,20 @@ pas à ceux des autres.
 | `tour_bientot_passe` | `secondes` : au joueur attendu seul, 20 s avant |
 | `tour_passe` | `nom`, `index` : à tous, juste avant l'état |
 
+### BeerBattle et Cal 12 : des parties plus courtes
+
+Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Cal 12 d'environ 15 à 11 min.
+
+- **BeerBattle, dernière tournée** (`jeux/beerbattle.py`) : quand chaque joueur en lice et présent a fini 4 tours
+  (`BB_TOURS_AVANT_TOURNEE`), tout le monde boit 2 gorgées (`BB_GORGEES_TOURNEE`) à la fin de chacun de ses tours, tour passé
+  pour inactivité compris. Exception : le seul présent face à des absents ne boit pas, il va gagner (`BB_DELAI_SEUL`).
+  `bb_etat` porte `tour`, `tours_avant_tournee`, `derniere_tournee` et `gorgees_tournee`.
+- **BeerBattle, `bb_coup`** (à tous, juste avant l'état qui l'applique) : `auteur` (null pour la tournée), `cible`, `gorgees`,
+  `nature` (`cc_mains_nues`, `cc_gorgee`, `arme`, `as`, `joker`, `tournee`), `gros` (8 gorgées et plus, `BB_GROS_COUP`), `ko`.
+  La page affiche en grand les coups `gros` ou `ko`.
+- **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
+  cours de partie ; la page lit `chambres` dans `mt_etat`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -661,7 +675,7 @@ python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, 
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
-python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées
+python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées, dernière tournée
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
 python tests/bingo_essai.py
@@ -676,6 +690,7 @@ node tests/presents_navigateur.js           # accueil : qui est dans la soirée,
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
+node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
