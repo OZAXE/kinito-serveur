@@ -81,6 +81,15 @@ PP_DIFFICULTES = {
                   "echange": 2, "duel": 5, "cadeau": 5, "sommelier": 10},
 }
 PP_DIFFICULTE_DEFAUT = "difficile"
+# Ces rythmes supposent PP_TOUR_REFERENCE secondes par tour. En vrai, un tour
+# file sans echange ni roulette, et traine avec : les gorgees qui reviennent a
+# chaque tour (loyers, taxes, miroir, double, cremaillere) suivent donc la
+# duree moyenne mesuree dans la partie. Les cartes, la prison, la cagnotte et
+# la roulette gardent le nombre annonce.
+PP_TOUR_REFERENCE = 60
+PP_RYTHME_MIN, PP_RYTHME_MAX = 0.2, 1.5
+PP_RYTHME_PUISSANCE = 1.7     # plus de tours, c est aussi plus de maisons et des loyers plus lourds
+PP_RYTHME_ELAN = 4            # tours fictifs a 60 s au depart : la mesure s installe en douceur
 # Cagnotte du Parc Blossac : taxes, amendes des cartes et sorties de prison
 # payees s y accumulent ; s arreter au Parc permet de la rafler contre
 # 1 gorgee par tranche de 50 EUR.
@@ -346,6 +355,20 @@ def pp_gorgees_pour(etat, montant):
     return min(r["plafond"], max(1, montant // r["tranche"]))
 
 
+def _au_rythme(etat, i, gorgees):
+    """Gorgees au rythme reel de la partie. Ce qui est perdu a l arrondi compte la fois suivante."""
+    exact = gorgees * etat["rythme"] + etat["restes"][i]
+    entier = int(exact)
+    etat["restes"][i] = exact - entier
+    return entier
+
+
+def _mesurer_rythme(etat, maintenant):
+    tours = etat["tours_joues"] + PP_RYTHME_ELAN
+    ecoule = max(0, maintenant - etat["debut"]) + PP_RYTHME_ELAN * PP_TOUR_REFERENCE
+    etat["rythme"] = min(PP_RYTHME_MAX, max(PP_RYTHME_MIN, (ecoule / (tours * PP_TOUR_REFERENCE)) ** PP_RYTHME_PUISSANCE))
+
+
 def _texte_carte(etat, carte):
     """{n} : les gorgees de la carte (duel, cadeau, sommelier) a cette difficulte."""
     if "{n}" not in carte["texte"]:
@@ -480,6 +503,9 @@ def pp_initialiser(noms, maintenant=None, difficulte=None, duree=None):
         "a_lance": False,
         "rejouer": False,
         "doubles": 0,
+        "tours_joues": 0,
+        "rythme": 1.0,         # multiplicateur des gorgees de chaque tour, voir PP_TOUR_REFERENCE
+        "restes": [0.5] * nb,  # fraction de gorgee gardee pour la fois suivante (0.5 : arrondi au plus proche)
         "echanges_tour": [0] * nb,
         "offres": [],          # propositions d echange en cours, une par auteur au plus
         "offre_n": 0,
@@ -519,6 +545,7 @@ def pp_ajouter_joueur(etat, nom):
     etat["gorgees"].append(0)
     etat["partis"].append(False)
     etat["echanges_tour"].append(0)
+    etat["restes"].append(0.5)
     etat["message"] = nom + " rejoint la partie."
     etat["version"] += 1
 
@@ -719,14 +746,14 @@ def _arrivee(etat, ev):
         elif o != i and not p["hypotheque"]:
             loyer = pp_loyer(etat, c)
             etat["message"] = _nom(etat, i) + " paie " + str(loyer) + " € de loyer à " + _nom(etat, o) + "."
-            _boire(etat, ev, [(i, pp_gorgees_pour(etat, loyer))], "loyer")
+            _boire(etat, ev, [(i, _au_rythme(etat, i, pp_gorgees_pour(etat, loyer)))], "loyer")
             etapes = [{"t": "payer", "montant": loyer, "creancier": o, "motif": "loyer"}]
             if pp_regle(etat)["miroir"] > 0:
                 etapes.append({"t": "miroir", "proprio": o})
             etat["suite"][0:0] = etapes
     elif t == "taxe":
         etat["message"] = _nom(etat, i) + " paie " + case["nom"] + " : " + str(case["montant"]) + " €."
-        _boire(etat, ev, [(i, pp_gorgees_pour(etat, case["montant"]))], "taxe")
+        _boire(etat, ev, [(i, _au_rythme(etat, i, pp_gorgees_pour(etat, case["montant"])))], "taxe")
         etat["suite"].insert(0, {"t": "payer", "montant": case["montant"],
                                  "creancier": None, "motif": "taxe"})
     elif t in ("chance", "caisse"):
@@ -787,7 +814,9 @@ def _faire_servir(etat, qui, raison, par_adversaire):
     cibles = _adversaires(etat, qui, False)
     if not cibles:
         return
-    total = max(1, int(par_adversaire * len(cibles) + 0.5))
+    total = _au_rythme(etat, qui, max(1, int(par_adversaire * len(cibles) + 0.5)))
+    if total <= 0:
+        return
     if len(cibles) == 1:
         _demander_cible(etat, qui, raison, total, par_carte=False)
     else:
@@ -973,6 +1002,7 @@ def _tour_suivant(etat, ev):
     etat["rejouer"] = False
     etat["doubles"] = 0
     etat["echanges_tour"] = [0] * n
+    etat["tours_joues"] += 1
     etat["roulette_jouee"] = False
     etat["suite"] = []
     etat["message"] = "À " + _nom(etat, suivant) + " de jouer."
@@ -1620,6 +1650,7 @@ def pp_action(etat, i, message, maintenant=None):
     if erreur:
         return [_prive(i, {"type": "erreur", "message": erreur})]
     etat["version"] += 1
+    _mesurer_rythme(etat, maintenant)
     _trier_offres(etat, ev, maintenant)
     # Un echange ne rend pas de temps au joueur que la table attend : sinon,
     # quelques propositions suffiraient a faire durer un tour sans fin.
@@ -1697,6 +1728,7 @@ def pp_expirer(etat, maintenant=None):
     elif etat["phase"] == "fin_tour":
         _tour_suivant(etat, ev)
     etat["version"] += 1
+    _mesurer_rythme(etat, maintenant)
     _trier_offres(etat, ev, maintenant)
     pp_armer(etat, maintenant)
     return ev

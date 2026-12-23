@@ -181,6 +181,24 @@ def essai_duree():
         verifier(e["phase"] == "fin", "le chrono choisi n arrete pas la partie")
 
 
+def essai_rythme():
+    """Les gorgees de chaque tour suivent la vitesse reelle des tours, sans rien perdre a l arrondi."""
+    def rythme(secondes):
+        e = pp.pp_initialiser(["A", "B"], 1000.0, "normal")
+        e["tours_joues"] = 40
+        pp._mesurer_rythme(e, 1000.0 + 40 * secondes)
+        return e
+    verifier(rythme(60)["rythme"] == 1.0, "une minute par tour : rien ne change")
+    vite, lent = rythme(30), rythme(90)
+    verifier(0.3 < vite["rythme"] < 0.4 and 1.4 < lent["rythme"] <= pp.PP_RYTHME_MAX, "rythme mal mesure")
+    verifier(rythme(0)["rythme"] == pp.PP_RYTHME_MIN, "plancher")
+    bues = sum(pp._au_rythme(vite, 0, 1) for _ in range(100))
+    verifier(abs(bues - 100 * vite["rythme"]) <= 1, "gorgees perdues a l arrondi : " + str(bues))
+    neuf = pp.pp_initialiser(["A", "B"], 1000.0, "normal")
+    verifier([pp._au_rythme(neuf, 0, n) for n in (1, 2, 3)] == [1, 2, 3], "au rythme de reference, le compte est exact")
+    print("rythme : OK")
+
+
 def essai_echanges():
     """Un echange se propose a tout moment, sans arreter la partie ni rendre du temps."""
     e = pp.pp_initialiser(["A", "B", "C"], 1000.0, "normal")
@@ -373,6 +391,7 @@ def essai_nombres_tordus():
 def main():
     essai_nombres_tordus()
     essai_duree()
+    essai_rythme()
     essai_echanges()
     essai_roulette()
     essai_leviers()

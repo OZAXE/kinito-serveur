@@ -65,6 +65,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 - Picopoly : `pp_demarrer` prend `difficulte` et `duree` (30, 45 ou 60 minutes ; toute autre valeur donne 60). `pp_etat`
   renvoie les deux.
+- Picopoly, gorgées et vitesse : les cibles par heure supposent 60 s par tour. Loyers, taxes, miroir, double et
+  crémaillère suivent la durée moyenne mesurée dans la partie (`PP_RYTHME_*`), car un tour dure de 25 s à 90 s selon les
+  échanges et la roulette. Mesuré avec les bots en normal, à 30 s par tour : 103 gorgées par heure avant, 53 après.
 - Picopoly, échanges : `pp_proposer_echange` (`cible`, `donne`, `recoit`, `argent_donne`, `argent_recu`) part à tout
   moment, même pendant le tour d'un autre, et ne bloque personne. `pp_etat.offres` donne celles en cours (`id`, `reste` en
   secondes) ; la cible envoie `pp_repondre_echange` (`id`, `valeur`), l'auteur peut `pp_annuler_echange`. Une seule offre à
