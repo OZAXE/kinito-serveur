@@ -53,7 +53,26 @@ def essais_mains():
     assert not C.cs_pari_valide("n017") and not C.cs_pari_valide("bleu")
     assert sorted(C.CS_ORDRE_ROUE) == list(range(37))
     essai_split()
+    essai_bareme()
     print("regles : ok")
+
+
+def essai_bareme():
+    """Rien sous 50 jetons perdus, et un reglage inconnu retombe sur normal."""
+    attendu = {   # perte : gorgees          gain : a distribuer
+        "doux": ({99: 0, 100: 1, 200: 1, 201: 2, 5000: 3}, {399: 0, 400: 1, 9000: 3}),
+        "normal": ({10: 0, 49: 0, 50: 1, 100: 1, 101: 2, 5000: 6}, {199: 0, 200: 1, 9000: 6}),
+        "corse": ({49: 0, 50: 1, 51: 2, 100: 2, 5000: 10}, {99: 0, 100: 1, 9000: 10}),
+    }
+    for nom, (pertes, gains) in attendu.items():
+        etat = C.cs_initialiser(["A"], 0, nom)
+        assert etat["intensite"] == nom and C.cs_etat_public(etat, 0)["intensite"] == nom
+        for perte, g in pertes.items():
+            assert C._gorgees_perte(etat, perte) == g, (nom, perte)
+        for gain, g in gains.items():
+            assert C._gorgees_gain(etat, gain) == g, (nom, gain)
+    for faux in (None, "fou", 3, [], {}):
+        assert C.cs_initialiser(["A"], 0, faux)["intensite"] == "normal"
 
 
 def essai_split():
@@ -195,7 +214,8 @@ def recompter(etat, banque, bilan_avant):
         if ligne["cul_sec"]:
             banque["total"] += C.CS_RECHARGE
         assert ligne["gorgees"] == 0 or ligne["delta"] < 0
-        assert ligne["distribue"] == 0 or ligne["delta"] >= C.CS_JETONS_PAR_DISTRIB
+        assert ligne["distribue"] == 0 or ligne["delta"] >= C.CS_INTENSITES[etat["intensite"]]["par_distrib"]
+        assert ligne["gorgees"] == 0 or -ligne["delta"] >= 50
     if b["jeu"] == "poker":
         assert sum(l["delta"] for l in b["lignes"]) == 0, b
 
@@ -246,7 +266,7 @@ def action_au_hasard(etat, i):
 def soiree(n, graine):
     random.seed(graine)
     t = 1000.0
-    etat = C.cs_initialiser(["J%d" % k for k in range(n)], t)
+    etat = C.cs_initialiser(["J%d" % k for k in range(n)], t, random.choice(list(C.CS_INTENSITES)))
     banque = {"total": sum(etat["jetons"])}
     coups = {"roulette": 0, "blackjack": 0, "poker": 0}
     for pas in range(4000):
