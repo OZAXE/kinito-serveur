@@ -12,6 +12,7 @@ justepinte_questions.py.
 Regles :
   - Une partie = N manches (5, 10 ou 15). Chaque manche pose une question a
     reponse chiffree, jamais deja posee ce soir dans ce salon si possible.
+    Au plus 3 questions d annee et 3 de degre d alcool par partie.
   - Phase « question » : chacun tape un nombre en secret (modifiable). La
     phase finit quand tous les presents ont repondu, ou a l echeance.
   - Phase « revelation » : les reponses et la bonne valeur sont devoilees.
@@ -30,7 +31,7 @@ import math
 import os
 import random
 
-from justepinte_questions import JP_CATEGORIES, questions, cle
+from justepinte_questions import JP_CATEGORIES, questions, cle, famille
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "justepinte_config.json"), encoding="utf-8") as _f:
@@ -91,6 +92,23 @@ def tolerance(q):
 # =============================================================
 # CREATION
 # =============================================================
+def _tirer(banque, nb):
+    """nb questions au hasard, sans depasser les limites par famille (annees, degres) tant qu il reste autre chose.
+    Renvoie (questions, vrai si le compte y est sans depasser)."""
+    melange = random.sample(banque, len(banque))
+    compte, prises, reserve = {}, [], []
+    for q in melange:
+        f = famille(q)
+        if f is not None and compte.get(f, 0) >= JP_CONFIG["limites"][f]:
+            reserve.append(q)
+            continue
+        compte[f] = compte.get(f, 0) + 1
+        prises.append(q)
+    tirage = (prises + reserve)[:nb]
+    random.shuffle(tirage)
+    return tirage, len(prises) >= nb
+
+
 def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None):
     n = len(noms)
     choix = JP_CONFIG["manches"]["choix"]
@@ -108,10 +126,14 @@ def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None):
     deja = [d for d in (deja or []) if isinstance(d, str)]
     banque = questions(cats)
     neuves = [q for q in banque if cle(q) not in deja]
-    if len(neuves) < manches:
+    tirage, complet = _tirer(neuves, manches)
+    # Plus assez de neuves : on repart du paquet entier. De meme s il ne reste que
+    # des annees et des degres, sauf dans une categorie qui n a presque que ca (on
+    # reposerait sans cesse les memes) : la, tant pis pour la limite.
+    libres = sum(1 for q in banque if famille(q) is None)
+    if len(tirage) < manches or (not complet and libres >= 3 * manches):
         deja = [d for d in deja if d not in {cle(q) for q in banque}]
-        neuves = banque
-    tirage = random.sample(neuves, min(manches, len(neuves)))
+        tirage, _ = _tirer(banque, manches)
     deja += [cle(q) for q in tirage]
 
     etat = {
