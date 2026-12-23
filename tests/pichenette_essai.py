@@ -457,6 +457,39 @@ def verifier_temps():
             assert e["phase"] == "fin" and e["final"]["raison"] == "terrain" and e["final"]["gagnante"] == 0
 
 
+def verifier_forfait():
+    """Une equipe partie 60 s perd ; un retour annule ; tout le monde parti, personne ne gagne."""
+    F = C["delais"]["forfait"]
+    e = P.pf_initialiser(["A", "B", "C", "D"], 0.0, rng=random.Random(2))
+    P.pf_expirer(e, 100.0)
+    a, b = e["equipes"][1]
+    P.pf_joueur_parti(e, a, 101.0)
+    assert P.pf_etat_public(e, 101.0)["forfait"] is None
+    P.pf_joueur_parti(e, b, 110.0)
+    assert P.pf_etat_public(e, 111.0)["forfait"] == {"equipe": 1, "reste": F - 1}
+    P.pf_joueur_revenu(e, a, 120.0)
+    assert P._forfait(e) is None
+    P.pf_joueur_parti(e, a, 130.0)
+    for j in e["equipes"][0]:
+        P.pf_joueur_parti(e, j, 131.0)
+    assert P._forfait(e) is None
+    P.pf_joueur_revenu(e, e["equipes"][0][0], 132.0)
+    t = 132.0
+    while e["phase"] != "fin":
+        t = P.pf_prochaine_echeance(e) + 0.01
+        P.pf_expirer(e, t)
+    assert e["final"]["raison"] == "forfait" and e["final"]["gagnante"] == 0 and t < 130 + F + 10, t
+
+
+def verifier_reprise():
+    """Les formations du match d avant reviennent, avec un chrono plus court."""
+    f = {"attaque": "ailes", "defense": "bunker"}
+    e = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(2), habitudes={0: f, 1: f})
+    assert all(x == {**f, "valide": False} for x in e["formations"]) and e["echeance"] == C["delais"]["formation_reprise"]
+    e = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(2), habitudes={0: f})
+    assert e["echeance"] == C["delais"]["formation"], "un nouveau garde le temps de choisir"
+
+
 def verifier_spectateur():
     """A 3 joueurs, celui qui regarde change a chaque match, et un arrivant joue tout de suite."""
     noms, regards, avant, suite = ["A", "B", "C"], {}, set(), []
@@ -526,6 +559,9 @@ def verifier_fin(etat):
     assert f and etat["echeance"] is None
     g = f["gagnante"]
     a, b = etat["score"][g], etat["score"][1 - g]
+    if f["raison"] == "forfait":
+        assert all(etat["partis"][j] for j in f["perdants"]) and not all(etat["partis"][j] for j in f["gagnants"])
+        return
     if f["raison"] == "buts":
         assert a == etat["buts_victoire"] and b < a
     elif f["raison"] == "terrain":
@@ -546,6 +582,8 @@ def main():
     verifier_objets()
     verifier_temps()
     verifier_spectateur()
+    verifier_forfait()
+    verifier_reprise()
     rng = random.Random(1234)
     total = 0
     for k in range(parties):

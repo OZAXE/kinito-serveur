@@ -52,7 +52,7 @@ def verifier_secret(etat, maintenant):
     pub = json.dumps(T.td_etat_public(etat, maintenant), ensure_ascii=False)
     montre = {}
     phase = etat["phase"]
-    if phase in ("revelation", "vote_album", "resultat_album"):
+    if phase in ("revelation", "resultat_album"):
         r = etat["revelation"]
         for a in range(r["album"]):
             montre[a] = len(etat["albums"][a])
@@ -63,8 +63,9 @@ def verifier_secret(etat, maintenant):
         if len(secret) > 8:              # "..." ou "[]" se retrouvent partout
             assert secret not in pub, "un contenu fuit dans td_etat : " + secret[:60]
     # Le detail des albums deja passes n est pas renvoye non plus (seul l album courant).
-    if phase in ("revelation", "vote_album", "resultat_album"):
+    if phase in ("revelation", "resultat_album"):
         r = etat["revelation"]
+        assert T._meneur(etat) == (etat["hote"] if etat["partis"][r["album"]] else r["album"])
         for a in range(r["album"]):
             for c in etat["albums"][a]:
                 s = json.dumps(c["contenu"], ensure_ascii=False)
@@ -135,7 +136,7 @@ def partie(n, graine):
     rng = random.Random(graine)
     t = 1000.0
     noms = [f"J{i}" for i in range(n)]
-    source = rng.choice(["libre", "banque", "mixte", "nimporte"])
+    source = rng.choice(["libre", "banque", "mixte", "potes", "nimporte"])
     mode = rng.choice(["normal", "knockoff", "speedrun", "nimporte"])
     vitesse = rng.choice(["flash", "normal", "long", None])
     etapes = rng.choice([None, 1, 2, n - 1, n + 3, "x"])
@@ -147,7 +148,7 @@ def partie(n, graine):
     if mode != "knockoff":
         attendu += attendu % 2
     assert etat["nb_etapes"] == attendu
-    assert etat["etape"] == (1 if source == "banque" or mode == "knockoff" else 0)
+    assert etat["etape"] == (1 if source in ("banque", "potes") or mode == "knockoff" else 0)
     compteur = [0]
 
     def marque():
@@ -194,16 +195,14 @@ def partie(n, graine):
         elif phase in ("revelation", "resultat_album"):
             j = etat["hote"] if rng.random() < 0.8 else i
             typ = rng.choice(["td_suivant", "td_suivant", "td_auto", "td_reaction"])
-            ev = T.td_action(etat, j, {"type": typ, "actif": rng.random() < 0.5, "emoji": "😂"}, t)
+            ev = T.td_action(etat, j, {"type": typ, "actif": rng.random() < 0.5, "emoji": "😂",
+                                       "album": rng.choice([0, 1, "x"]), "cible": rng.randrange(-1, 9)}, t)
+            if etat["phase"] == "revelation":
+                rv = etat["revelation"]
+                assert all(0 <= k < rv["montre"] and etat["albums"][rv["album"]][k]["auteur"] not in (None, q)
+                           for k, q in rv["reactions"]) and len(rv["reactions"]) == len({tuple(x) for x in rv["reactions"]})
             if typ == "td_reaction":
                 assert all(e["msg"]["type"] == "td_reaction" for e in ev)
-        elif phase == "vote_album":
-            a = etat["revelation"]["album"]
-            k = rng.randrange(-1, len(etat["albums"][a]) + 1)
-            avant = dict(etat["votes"])
-            T.td_action(etat, i, {"type": "td_voter", "cible": k}, t)
-            if 0 <= k < len(etat["albums"][a]) and etat["albums"][a][k]["auteur"] == i:
-                assert etat["votes"].get(str(i)) == avant.get(str(i)), "vote pour soi accepte"
         elif phase == "vote_final":
             cands = T._candidats_final(etat)
             a, k = rng.choice(cands) if rng.random() < 0.9 else (0, 99)
@@ -259,22 +258,29 @@ def scenario_simple():
     assert e["albums"][(1 + 2) % 3][2]["contenu"] == "brouillon de B"
     assert e["albums"][(2 + 2) % 3][2]["contenu"] == "..."
     assert [g["joueur"] for g in e["gorgees"]] == [2], "seule la page vide boit, pas le brouillon de B"
-    # Seul l hote revele.
+    # Seul l hote lance la revelation ; ensuite chacun fait defiler son album (ou l hote).
     assert T.td_action(e, 0, {"type": "td_reveler"}, t)[0]["msg"]["type"] == "erreur"
     T.td_action(e, 1, {"type": "td_reveler"}, t)
     pub = T.td_etat_public(e, t)
     assert len(pub["revelation"]["contributions"]) == 1
     assert "un truc" not in json.dumps(pub)
-    T.td_action(e, 1, {"type": "td_suivant"}, t)
-    T.td_action(e, 1, {"type": "td_suivant"}, t)
-    T.td_action(e, 1, {"type": "td_suivant"}, t)
-    assert e["phase"] == "vote_album"
+    assert pub["revelation"]["meneur"] == 0
+    assert T.td_action(e, 2, {"type": "td_suivant"}, t)[0]["msg"]["type"] == "erreur"
+
+    def reagir(i, k=None, t=t + 10):
+        T.td_action(e, i, {"type": "td_reaction", "emoji": "😂", "album": 0, "cible": k}, t)
     # Album 0 : phrase de A (0), dessin de C (2), texte de B (1).
-    assert T.td_action(e, 0, {"type": "td_voter", "cible": 0}, t)[0]["msg"]["type"] == "erreur"
-    T.td_action(e, 0, {"type": "td_voter", "cible": 1}, t)
-    T.td_action(e, 1, {"type": "td_voter", "cible": 1}, t)
-    T.td_action(e, 2, {"type": "td_voter", "cible": 0}, t)
+    reagir(0)                              # sur sa propre phrase : ne compte pas
+    reagir(2)
+    T.td_action(e, 0, {"type": "td_suivant"}, t)
+    for i, tt in ((0, 1), (1, 1), (1, 3), (2, 3)):
+        reagir(i, 1, t + 10 + tt)
+    T.td_action(e, 1, {"type": "td_suivant"}, t)
+    reagir(0, 7, t + 19)                   # contribution pas encore devoilee : compte pour la derniere
+    assert e["revelation"]["reactions"] == [[0, 2], [1, 0], [1, 1], [2, 0]]
+    T.td_action(e, 0, {"type": "td_suivant"}, t)
     assert e["phase"] == "resultat_album" and e["resultats"][0]["gagnants"] == [1]
+    assert e["resultats"][0]["votes"] == {"0": 1, "1": 2, "2": 1}
     assert e["gorgees"][-1] == {"joueur": 2, "n": 2, "sens": "distribue", "raison": "meilleur_album"}
     print("  scenario a 3 joueurs : ok")
 
@@ -364,6 +370,20 @@ def scenario_pages_vides():
     print("  Pages vides : ok")
 
 
+def scenario_potes():
+    """Phrases « entre potes » : chaque prenom est le heros d un album, tout tient dans la limite."""
+    noms = ["Alexandre-Maximilien XII"[:24], "B{a}", "Chloé", "D"]
+    for g in range(40):
+        e = T.td_initialiser(noms, 0.0, source="potes", rng=random.Random(g))
+        phrases = [al[0]["contenu"] for al in e["albums"]]
+        assert e["etape"] == 1 and len(set(phrases)) == 4 and all("{b}" not in p for p in phrases)
+        assert any("Alexandre" in p for p in phrases) and any("Chlo" in p for p in phrases)
+    for p in T.PHRASES_POTES:
+        assert "{a}" in p and " de {" not in p and " que {" not in p
+        assert len(p.replace("{a}", "x" * 16).replace("{b}", "x" * 16)) <= TD_CONFIG["texte_max"], p
+    print("  Entre potes : ok")
+
+
 def scenario_vote_final():
     """Un dessin par album : le plus mal compris, jamais une page blanche s il y a mieux."""
     d = [{"c": 1, "e": 1, "p": enc(10) + enc(10)}]
@@ -388,6 +408,7 @@ def main():
     scenario_envoi_en_retard()
     scenario_pages_vides()
     scenario_vote_final()
+    scenario_potes()
     for g in range(nb):
         partie(3 + g % 6, g)
     print(f"  {nb} parties au hasard (3 a 8 joueurs) : ok")

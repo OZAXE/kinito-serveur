@@ -317,7 +317,7 @@ Le métier du badge est purement visuel, sans effet en jeu.
   - `speedrun` : comme Normal avec des minuteurs très courts (dessin 8 / 12 / 15 s) et 4 étapes par défaut ;
     à chaque étape, l'album de chacun est tiré au hasard (jamais un album déjà touché, tous jouent).
 - `td_demarrer` : `vitesse` (`flash`, `normal`, `long`), `source` des phrases de départ (`libre`, `banque` :
-  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
+  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque, `potes` : comme `banque`, avec les prénoms de la table), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
   un album finit toujours sur une phrase ; 1 à N en Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
   présent le remplace.
 - Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Avec N
@@ -328,20 +328,21 @@ Le métier du badge est purement visuel, sans effet en jeu.
   page envoie seule à zéro, coûte 1 gorgée seulement si la page est vide ; `etape` : facultatif, l'étape visée, un envoi arrivé
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
-  `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
-  final `album` + `cible`), `td_reaction` (`emoji` parmi la liste de la config, diffusé en `td_reaction`).
+  (hôte), `td_suivant`, `td_auto` (`actif`) réservés au meneur (`revelation.meneur` : le joueur dont c'est l'album,
+  l'hôte s'il est parti) et à l'hôte, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
+  liste de la config, `album` et `cible` = contribution visée, la dernière dévoilée par défaut ; diffusé en `td_reaction`).
 - Dessin : liste de traits `{"c": couleur 0..7 (8 = gomme), "e": épaisseur 0..2, "p": points}`. Les points
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
   2500 points : le dessin tient dans un message de 16 Ko. Aucune image n'est acceptée.
-- Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `vote_album`
-  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris, parmi
+- Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `resultat_album`
+  (la contribution qui a fait réagir le plus de monde, pas soi-même ; seuls les nombres sont publics), `vote_final` (dessin le plus mal compris, parmi
   un seul par album : `candidats`, celui dont la description suivante ressemble le moins à la phrase d'avant),
   `fin` (`resultats`, `final`).
 - Secret : `td_etat` ne contient que l'album en cours de révélation, jusqu'à la contribution dévoilée ;
   chacun reçoit par `td_tache` la SEULE contribution précédente de son album. En Knock-Off, `td_tache` a `copie` et `vision` (secondes de
   visionnage restantes) ; passé ce délai, le serveur ne renvoie plus le modèle (une page rechargée non plus). Tous les albums (`td_galerie`)
   ne partent qu'au vote final.
-- Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : la plus votée d'un album distribue 2, la plus votée de la
+- Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : celle qui fait le plus réagir d'un album distribue 2, celle de la
   partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
   (`td_gorgees` à chaque fois).
 
@@ -681,6 +682,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Durée : 8 min de jeu après le premier coup d'envoi (`match` dans la config ; `pf_etat.match` : `reste` en secondes,
   `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
   but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
+- Forfait : une équipe entière partie depuis 60 s perd (`raison` `forfait`, `pf_etat.forfait` : `equipe`, `reste`).
+- Match suivant : chaque équipe reprend les dernières formations d'un de ses joueurs, chrono de 15 s au lieu de 45.
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
   son tireur boit 2 de plus (contre son camp). Replacement : formation d'attaque pour l'équipe qui a marqué,

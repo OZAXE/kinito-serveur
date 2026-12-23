@@ -23,8 +23,9 @@ Deroule (mode Normal) :
     (+ un delai de grace pour l envoi automatique des pages). Qui n a rien
     envoye : son brouillon, sinon une page vide ou "...".
   - Revelation (lancee par l hote) : album par album, contribution par
-    contribution ; l hote avance (ou active l automatique). Fin d album :
-    vote anonyme du « meilleur moment » (pas pour soi), puis resultat.
+    contribution ; chacun fait defiler le sien (l hote peut le faire a sa
+    place, ou activer l automatique). Les reactions servent de vote : la
+    contribution qui a fait reagir le plus de monde gagne l album.
   - Vote final : « le dessin le plus mal compris ». Puis fin de partie.
 
 Knock-Off : une seule phrase de la banque ouvre tous les albums ; on ne fait
@@ -36,8 +37,8 @@ a chaque etape le serveur tire au hasard l album de chacun (jamais un album
 deja touche), au lieu de la rotation (i + k) % N.
 
 Gorgees (x multiplicateur de la vitesse, pas de plafond) :
-  - contribution la plus votee d un album : son auteur distribue ;
-  - la plus votee de toute la partie : son auteur distribue ;
+  - contribution qui fait le plus reagir dans un album : son auteur distribue ;
+  - celle qui fait le plus reagir de toute la partie : son auteur distribue ;
   - dessin le plus mal compris : son auteur boit ;
   - page vide a la fin du temps (joueur present) : il boit. Un travail
     commence, envoye tout seul a zero, ne coute rien.
@@ -53,7 +54,7 @@ import random
 import re
 import unicodedata
 
-from telephone_phrases import PHRASES
+from telephone_phrases import PHRASES, PHRASES_POTES
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "telephone_config.json"), encoding="utf-8") as _f:
@@ -234,16 +235,23 @@ def _repartir(etat, rng=random):
     return choix
 
 
-def _tirer_phrases(etat, n, rng=random):
+def _tirer_phrases(etat, n, rng=random, banque=PHRASES):
     """n phrases de la banque, en evitant celles deja sorties dans le salon."""
     deja = set(etat["deja"])
-    libres = [p for p in PHRASES if p not in deja]
+    libres = [p for p in banque if p not in deja]
     if len(libres) < n:
         etat["deja"] = []
-        libres = list(PHRASES)
+        libres = list(banque)
     choix = rng.sample(libres, n)
     etat["deja"] = (etat["deja"] + choix)[-len(PHRASES) // 2:]
     return choix
+
+
+def _phrases_potes(etat, n, rng=random):
+    """Des phrases avec les prenoms de la table : chacun est le heros d une seule."""
+    noms = rng.sample(etat["noms"], n)
+    return [nettoyer_texte(p.replace("{a}", noms[k]).replace("{b}", noms[(k + 1) % n]))
+            for k, p in enumerate(_tirer_phrases(etat, n, rng, PHRASES_POTES))]
 
 
 # =============================================================
@@ -289,8 +297,7 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
         "suggestions": [None] * n,
         "retards": [0] * n,
         "deja": list(deja or []),
-        "revelation": None,      # {"album", "montre", "auto"}
-        "votes": {},
+        "revelation": None,      # {"album", "montre", "auto", "reactions": [[contribution, joueur]]}
         "resultats": [],         # un par album : {"album", "votes", "gagnants"}
         "votes_final": {},
         "final": None,
@@ -303,8 +310,8 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
         for a in range(n):
             etat["albums"][a].append({"auteur": None, "type": "texte", "contenu": phrase, "auto": False})
         _ouvrir_etape(etat, 1, maintenant, rng)
-    elif source == "banque":
-        for a, phrase in enumerate(_tirer_phrases(etat, n, rng)):
+    elif source in ("banque", "potes"):
+        for a, phrase in enumerate((_tirer_phrases if source == "banque" else _phrases_potes)(etat, n, rng)):
             etat["albums"][a].append({"auteur": None, "type": "texte", "contenu": phrase, "auto": False})
         _ouvrir_etape(etat, 1, maintenant, rng)
     else:
@@ -352,7 +359,7 @@ def _accelerer_si_complet(etat, maintenant):
     """Plus personne de present a attendre : on n attend pas l echeance."""
     if etat["phase"] == "etape":
         attendus = [i for i in _presents(etat) if not etat["envoyes"][i]]
-    elif etat["phase"] in ("vote_album", "vote_final"):
+    elif etat["phase"] == "vote_final":
         attendus = _votants_attendus(etat)
     else:
         return
@@ -376,10 +383,10 @@ def td_etat_public(etat, maintenant):
     reste = None
     if phase == "etape" and etat["fin_etape"] is not None:
         reste = max(0, round(etat["fin_etape"] - maintenant))
-    elif etat["echeance"] is not None and phase in ("vote_album", "vote_final"):
+    elif etat["echeance"] is not None and phase == "vote_final":
         reste = max(0, round(etat["echeance"] - maintenant))
     rev = None
-    if phase in ("revelation", "vote_album", "resultat_album") and etat["revelation"]:
+    if phase in ("revelation", "resultat_album") and etat["revelation"]:
         r = etat["revelation"]
         album = etat["albums"][r["album"]]
         rev = {
@@ -388,13 +395,12 @@ def td_etat_public(etat, maintenant):
             "longueur": len(album),
             "montre": r["montre"],
             "auto": r["auto"],
+            "meneur": _meneur(etat),
             # Seulement ce qui est deja devoile : jamais la suite de l album.
             "contributions": [dict(c, index=k) for k, c in enumerate(album[:r["montre"]])],
         }
     a_vote = None
-    if phase == "vote_album":
-        a_vote = [str(i) in etat["votes"] for i in range(etat["nb_joueurs"])]
-    elif phase == "vote_final":
+    if phase == "vote_final":
         a_vote = [str(i) in etat["votes_final"] for i in range(etat["nb_joueurs"])]
     return {
         "type": "td_etat",
@@ -567,6 +573,16 @@ def _hote_seul(etat, i):
     return i == etat["hote"]
 
 
+def _meneur(etat):
+    """Chacun fait defiler son album ; absent, c est l hote."""
+    a = etat["revelation"]["album"]
+    return etat["hote"] if etat["partis"][a] else a
+
+
+def _peut_defiler(etat, i):
+    return i == _meneur(etat) or _hote_seul(etat, i)
+
+
 def _armer_auto(etat, maintenant):
     r = etat["revelation"]
     if etat["phase"] == "revelation" and r["auto"]:
@@ -593,9 +609,32 @@ def _ouvrir_album(etat, a, maintenant, auto=None):
     ancien = etat["revelation"]
     etat["phase"] = "revelation"
     etat["revelation"] = {"album": a, "montre": 1,
-                          "auto": ancien["auto"] if auto is None and ancien else bool(auto)}
-    etat["votes"] = {}
+                          "auto": ancien["auto"] if auto is None and ancien else bool(auto),
+                          "reactions": []}
     _armer_auto(etat, maintenant)
+
+
+def _clore_album(etat, ev, maintenant):
+    """Fin d un album : la contribution qui a fait reagir le plus de monde gagne
+    (a egalite, la premiere arrivee a ce nombre)."""
+    a = etat["revelation"]["album"]
+    compte, gagnante = {}, None
+    for k, _ in etat["revelation"]["reactions"]:
+        compte[k] = compte.get(k, 0) + 1
+        if gagnante is None or compte[k] > compte[gagnante]:
+            gagnante = k
+    gagnants = [] if gagnante is None else [gagnante]
+    liste = []
+    for k in gagnants:
+        _donner(etat, etat["albums"][a][k]["auteur"], TD_CONFIG["gorgees"]["meilleur_album"],
+                "distribue", "meilleur_album", liste)
+    # Anonyme : le nombre de gens par contribution, jamais qui a reagi.
+    etat["resultats"].append({"album": a, "votes": {str(k): n for k, n in sorted(compte.items())},
+                              "gagnants": gagnants})
+    etat["phase"] = "resultat_album"
+    _armer_auto(etat, maintenant)
+    if liste:
+        ev.append(_tous({"type": "td_gorgees", "liste": liste}))
 
 
 def _avancer(etat, ev, maintenant):
@@ -605,10 +644,7 @@ def _avancer(etat, ev, maintenant):
             r["montre"] += 1
             _armer_auto(etat, maintenant)
         else:
-            etat["phase"] = "vote_album"
-            etat["votes"] = {}
-            etat["echeance"] = maintenant + TD_CONFIG["revelation"]["vote_album"]
-            _accelerer_si_complet(etat, maintenant)
+            _clore_album(etat, ev, maintenant)
     elif etat["phase"] == "resultat_album":
         if r["album"] + 1 < etat["nb_joueurs"]:
             _ouvrir_album(etat, r["album"] + 1, maintenant)
@@ -622,24 +658,18 @@ def _avancer(etat, ev, maintenant):
 def _suivant(etat, ev, i, message, maintenant):
     if etat["phase"] not in ("revelation", "resultat_album"):
         return []
-    if not _hote_seul(etat, i):
-        return _erreur(i, "C'est l'hôte qui fait défiler la révélation.")
+    if not _peut_defiler(etat, i):
+        return _erreur(i, "Chacun fait défiler son album.")
     _avancer(etat, ev, maintenant)
     return ev
 
 
 def _auto(etat, ev, i, message, maintenant):
-    if etat["phase"] not in ("revelation", "vote_album", "resultat_album") or not _hote_seul(etat, i):
+    if etat["phase"] not in ("revelation", "resultat_album") or not _peut_defiler(etat, i):
         return []
     etat["revelation"]["auto"] = message.get("actif") is True
     _armer_auto(etat, maintenant)
     return ev
-
-
-def _candidats_album(etat, i):
-    """Contributions de l album courant pour lesquelles i peut voter."""
-    album = etat["albums"][etat["revelation"]["album"]]
-    return [k for k, c in enumerate(album) if c["auteur"] is not None and c["auteur"] != i]
 
 
 def _mots(texte):
@@ -672,8 +702,6 @@ def _candidats_final(etat):
 
 
 def _votants_attendus(etat):
-    if etat["phase"] == "vote_album":
-        return [i for i in _presents(etat) if str(i) not in etat["votes"] and _candidats_album(etat, i)]
     if etat["phase"] == "vote_final":
         cands = _candidats_final(etat)
         return [i for i in _presents(etat) if str(i) not in etat["votes_final"]
@@ -682,12 +710,7 @@ def _votants_attendus(etat):
 
 
 def _voter(etat, ev, i, message, maintenant):
-    if etat["phase"] == "vote_album":
-        k = _entier(message.get("cible"))
-        if k is None or k not in _candidats_album(etat, i):
-            return _erreur(i, "Vote impossible (on ne vote pas pour soi).")
-        etat["votes"][str(i)] = k
-    elif etat["phase"] == "vote_final":
+    if etat["phase"] == "vote_final":
         a, k = _entier(message.get("album")), _entier(message.get("cible"))
         if [a, k] not in _candidats_final(etat) or etat["albums"][a][k]["auteur"] == i:
             return _erreur(i, "Vote impossible (on ne vote pas pour son propre dessin).")
@@ -716,22 +739,7 @@ def _donner(etat, joueur, base, sens, raison, liste):
 
 def _depouiller(etat, ev, maintenant):
     liste = []
-    if etat["phase"] == "vote_album":
-        a = etat["revelation"]["album"]
-        compte = {}
-        for k in etat["votes"].values():
-            compte[k] = compte.get(k, 0) + 1
-        gagnants = _gagnants(compte)
-        for k in gagnants:
-            _donner(etat, etat["albums"][a][k]["auteur"], TD_CONFIG["gorgees"]["meilleur_album"],
-                    "distribue", "meilleur_album", liste)
-        # Anonyme : seulement le nombre de voix par contribution, jamais qui a vote quoi.
-        etat["resultats"].append({"album": a, "votes": {str(k): n for k, n in sorted(compte.items())},
-                                  "gagnants": gagnants})
-        etat["votes"] = {}
-        etat["phase"] = "resultat_album"
-        _armer_auto(etat, maintenant)
-    elif etat["phase"] == "vote_final":
+    if etat["phase"] == "vote_final":
         compte = {}
         for a, k in etat["votes_final"].values():
             compte[(a, k)] = compte.get((a, k), 0) + 1
@@ -763,7 +771,7 @@ def _depouiller(etat, ev, maintenant):
 
 
 def _reaction(etat, ev, i, message, maintenant):
-    if etat["phase"] not in ("revelation", "vote_album", "resultat_album", "vote_final", "fin"):
+    if etat["phase"] not in ("revelation", "resultat_album", "vote_final", "fin"):
         return []
     emoji = message.get("emoji")
     if emoji not in TD_CONFIG["reactions"]:
@@ -771,7 +779,14 @@ def _reaction(etat, ev, i, message, maintenant):
     if maintenant - etat["derniere_reaction"][i] < TD_CONFIG["reaction_intervalle"]:
         return []
     etat["derniere_reaction"][i] = maintenant
-    # Pas de changement de version : la reaction passe, l etat ne bouge pas.
+    if etat["phase"] == "revelation":
+        # Elle compte une fois par personne et par contribution, jamais pour soi.
+        r = etat["revelation"]
+        k = _entier(message.get("cible"))
+        k = k if k is not None and 0 <= k < r["montre"] and message.get("album") == r["album"] else r["montre"] - 1
+        if etat["albums"][r["album"]][k]["auteur"] not in (None, i) and [k, i] not in r["reactions"]:
+            r["reactions"].append([k, i])
+    # Pas de changement de version : la reaction passe, l etat public ne bouge pas.
     return [_tous({"type": "td_reaction", "emoji": emoji, "joueur": i})]
 
 
@@ -815,7 +830,7 @@ def td_expirer(etat, maintenant):
     phase = etat["phase"]
     if phase == "etape":
         _clore_etape(etat, ev, maintenant)
-    elif phase in ("vote_album", "vote_final"):
+    elif phase == "vote_final":
         _depouiller(etat, ev, maintenant)
     elif phase in ("revelation", "resultat_album"):
         _avancer(etat, ev, maintenant)
@@ -853,5 +868,5 @@ def td_joueur_revenu(etat, index, maintenant):
     if phase == "etape" and not etat["envoyes"][index]:
         etat["fin_etape"] = max(etat["fin_etape"] or 0, maintenant + TD_CONFIG["revelation"]["retour_vote"])
         etat["echeance"] = etat["fin_etape"] + TD_CONFIG["delai_grace"]
-    elif phase in ("vote_album", "vote_final") and index in _votants_attendus(etat):
+    elif phase == "vote_final" and index in _votants_attendus(etat):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + TD_CONFIG["revelation"]["retour_vote"])

@@ -45,10 +45,15 @@ async def pf_demarrer(code_salon, message):
     noms = [j["nom"] for j in salon["joueurs"]]
     regards = salon.setdefault("pf_regards", {})
     exempts = set()
+    memoire = salon.setdefault("pf_formations", {})
     if etat is not None:
+        for i, e in enumerate(etat["equipe_de"]):
+            if e is not None:
+                memoire[etat["noms"][i]] = {x: etat["formations"][e][x] for x in ("attaque", "defense")}
         exempts = {etat["noms"][i] for i in etat["spectateurs"]} | {n for n in noms if n not in etat["noms"]}
     salon["etat"] = pf_initialiser(noms, time.time(), buts=message.get("buts"), mode=message.get("mode"),
-        spectateur=choisir_spectateur(noms, regards, exempts))
+        spectateur=choisir_spectateur(noms, regards, exempts),
+        habitudes={i: memoire[n] for i, n in enumerate(noms) if n in memoire})
     for i in salon["etat"]["spectateurs"]:
         regards[noms[i]] = regards.get(noms[i], 0) + 1
     salon["jeu"] = "pichenette"
