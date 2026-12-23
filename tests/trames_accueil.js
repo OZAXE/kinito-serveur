@@ -9,15 +9,20 @@ const path = require('path');
 
 const TAILLE = [640, 400];
 const POINT = 6.7;                 // écart entre deux points, en pixels de l'image
-// centre du cadrage (0 à 1), part de la photo gardée, clarté (moins de 1 : plus clair)
-const DEFAUT = { x: 0.5, y: 0.5, part: 0.95, clarte: 0.65 };
+// centre du cadrage (0 à 1), part de la photo gardée, clarté (moins de 1 : plus clair, plus de 1 : plus foncé)
+const DEFAUT = { x: 0.5, y: 0.5, part: 0.95, clarte: 1 };
 const CADRAGES = {
-  kinito: { x: 0.62, y: 0.7, part: 0.72 },
-  beerbattle: { x: 0.52, y: 0.6, part: 0.85 },
-  buckshot: { x: 0.42, y: 0.62, part: 0.7 },
-  picolopoly: { x: 0.4, y: 0.6, part: 0.75, clarte: 1.7 },
-  conquete: { clarte: 1 },
-  tournee: { x: 0.3, y: 0, part: 0.5, clarte: 1.2 },
+  kinito: { x: 0.62, y: 0.7, part: 0.72, clarte: 1.5 },
+  beerbattle: { x: 0.5, y: 0.2, part: 0.5, clarte: 0.8 },
+  buckshot: { x: 0.5, y: 0.62, part: 0.7 },
+  picolopoly: { x: 0.4, y: 0.6, part: 0.75, clarte: 1.5 },
+  menteur: { clarte: 1.5 },
+  conquete: { clarte: 1.5 },
+  justepinte: { clarte: 1.5 },
+  quidenous: { clarte: 0.65 },
+  telephone: { clarte: 0.65 },
+  tournee: { x: 0.3, y: 0, part: 0.5, clarte: 0.65 },
+  bingo: { clarte: 2.2 },
 };
 
 const [dossier, ...choix] = process.argv.slice(2);
