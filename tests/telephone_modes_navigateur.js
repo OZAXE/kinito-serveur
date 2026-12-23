@@ -97,9 +97,9 @@ async function partie(navigateur, mode, erreurs) {
         await p.getByRole('button', { name: 'Valider' }).click();
       } else if (st.hote && t.includes('Lancer la révélation')) {
         await p.getByRole('button', { name: 'Lancer la révélation' }).click();
-      } else if (st.hote && (await p.getByRole('button', { name: /^(Suivant|Passer au vote|Album suivant|Vote final)$/ }).count())) {
-        await p.getByRole('button', { name: /^(Suivant|Passer au vote|Album suivant|Vote final)$/ }).click({ timeout: 3000 }).catch(() => {});
-      } else if (st.phase === 'vote_album' || st.phase === 'vote_final') {
+      } else if (st.hote && (await p.getByRole('button', { name: /^(Suivant|Passer au vote|Fin de l’album|Album suivant|Vote final)$/ }).count())) {
+        await p.getByRole('button', { name: /^(Suivant|Passer au vote|Fin de l’album|Album suivant|Vote final)$/ }).click({ timeout: 3000 }).catch(() => {});
+      } else if (st.phase === 'vote_final') {
         const deja = await p.locator('.contribution.mon-vote').count();
         const choix = p.locator('.contribution.votable');
         if (!deja && await choix.count()) await choix.first().click({ timeout: 3000 }).catch(() => {});

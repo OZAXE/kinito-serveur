@@ -1,6 +1,9 @@
 """
 Banque de phrases de depart du Gribouillophone : droles ou absurdes, tout
 public, faciles a dessiner sans etre evidentes. A relire et completer.
+PHRASES_POTES : « entre potes », {a} et {b} deviennent des prenoms de la table.
+Pas d accord au feminin ou au masculin sur eux, et pas de « de {a} » ni « que {a} »
+(« de Alice » se lit mal).
 """
 
 PHRASES = [
@@ -106,4 +109,51 @@ PHRASES = [
     "une fusée qui prend le bus",
     "un koala qui fait la sieste sur un radiateur",
     "une ampoule qui a une idée",
+]
+
+PHRASES_POTES = [
+    "{a} qui promène un dragon en laisse",
+    "{a} et {b} coincés dans un ascenseur avec une vache",
+    "{a} qui fait un bras de fer avec {b}",
+    "{a} qui cherche ses clés dans un frigo",
+    "{a} qui passe son permis tracteur",
+    "{a} qui dort debout dans le métro",
+    "{a} qui demande une pizza en mariage",
+    "{a} qui bat {b} à la course en sac",
+    "{a} qui danse sur la table et {b} qui filme",
+    "{a} avec les cheveux jusqu'au sol",
+    "{a} qui commande un café à un distributeur de billets",
+    "{a} qui combat un moustique géant",
+    "{a} qui fait du surf sur une planche à repasser",
+    "{a} qui pose pour une statue en fromage",
+    "{a} qui fait un karaoké devant des pingouins",
+    "{a} qui arrive à la soirée en parachute",
+    "{a} qui essaie de rentrer sans faire de bruit",
+    "{a} qui explique les règles et {b} qui dort",
+    "{a} qui a mis ses chaussures à l'envers",
+    "{a} qui gagne un concours de grimaces contre {b}",
+    "{a} et {b} sur un tandem sans freins",
+    "{a} qui paie l'addition pour tout le bar",
+    "{a} qui triche aux cartes devant {b}",
+    "{a} qui fait griller des saucisses sur un volcan",
+    "{a} qui adopte un crocodile",
+    "{a} qui rate le dernier train de dix secondes",
+    "{a} qui envoie un message à la mauvaise personne",
+    "{a} qui met du ketchup sur un gâteau",
+    "{a} en super-héros avec une cape trop longue",
+    "{a} qui se cache derrière une plante minuscule",
+    "{a} qui sauve {b} des griffes d'un chaton",
+    "{a} qui raconte une blague et personne ne rit",
+    "{a} qui ronfle si fort que les murs tremblent",
+    "{a} qui fait la queue aux toilettes depuis trois heures",
+    "{a} qui monte une tente en pleine tempête",
+    "{a} qui joue au foot avec une citrouille",
+    "{a} qui apprend à nager à un chat",
+    "{a} qui porte {b} sur son dos dans un marathon",
+    "{a} qui trouve un trésor sous le canapé",
+    "{a} qui se bat contre un meuble en kit",
+    "{a} qui fait un discours devant des moutons",
+    "{a} qui dessine une moustache à {b}",
+    "{a} qui conduit un caddie sur l'autoroute",
+    "{a} qui prend un selfie avec un extraterrestre",
 ]

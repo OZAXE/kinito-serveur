@@ -36,6 +36,10 @@ Regles :
   - Le match dure 8 min au plus : l equipe qui mene au premier tir joue apres
     le temps gagne. A egalite, but en or ; toujours rien 3 min plus tard,
     l equipe qui a pousse le bouchon dans le camp adverse gagne.
+  - Une equipe entiere partie depuis 60 s perd par forfait (sauf si l autre
+    est partie aussi).
+  - Au match suivant, chaque equipe reprend les dernieres formations d un de
+    ses joueurs : il ne reste qu a valider, avec un chrono plus court.
 """
 import json
 import math
@@ -551,8 +555,9 @@ def choisir_spectateur(noms, regards=None, exempts=()):
     return min(choix, key=lambda i: (regards.get(noms[i], 0), -i))
 
 
-def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=None):
-    """noms : dans l ordre d arrivee a la table. spectateur : qui regarde si impair (defaut : le dernier)."""
+def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=None, habitudes=None):
+    """noms : dans l ordre d arrivee a la table. spectateur : qui regarde si impair (defaut : le dernier).
+    habitudes : {joueur: {"attaque", "defense"}}, ses formations au match d avant."""
     rng = rng or random.Random()
     n = len(noms)
     try:
@@ -573,6 +578,9 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=
         for i in membres:
             equipe_de[i] = e
     d = PF_CONFIG["formation_defaut"]
+    habitudes = habitudes or {}
+    reprises = [next((habitudes[i] for i in rng.sample(membres, len(membres)) if i in habitudes), None)
+                for membres in equipes]
     etat = {
         "version": 0,
         "nb_joueurs": n,
@@ -584,7 +592,10 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=
         "buts_victoire": buts,
         "score": [0, 0],
         "gorgees": [0] * n,
-        "formations": [{"attaque": d["attaque"], "defense": d["defense"], "valide": False} for _ in range(2)],
+        "formations": [{"attaque": (r or d)["attaque"], "defense": (r or d)["defense"], "valide": False}
+                       for r in reprises],
+        "delai_formation": _D["formation_reprise" if all(reprises) else "formation"],
+        "absente_depuis": [None, None],   # heure du depart du dernier joueur de chaque equipe
         "phase": "formation",
         "tour": 0,
         "palets": [],
@@ -609,7 +620,7 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=
         # SECRET (visible de la seule equipe) : str(equipe) -> {objet, par, cible}
         "activations": {},
     }
-    _placer(etat, d["defense"], d["defense"])
+    _placer(etat, d["defense"], d["defense"])   # les formations reprises restent secretes
     _armer(etat, maintenant)
     return etat
 
@@ -628,6 +639,19 @@ def _reste_match(etat, maintenant):
         return _M["duree"]
     fin = etat["fin_match"] + (_M["but_en_or"] if etat["but_en_or"] else 0)
     return max(0, round(fin - maintenant))
+
+
+def _forfait(etat):
+    """(equipe partie, heure du forfait) si une equipe entiere a quitte la table, sinon None."""
+    partie = [e for e in (0, 1) if etat["absente_depuis"][e] is not None]
+    if len(partie) != 1 or etat["phase"] not in ("formation", "visee"):
+        return None
+    return partie[0], etat["absente_depuis"][partie[0]] + _D["forfait"]
+
+
+def _forfait_public(etat, maintenant):
+    f = _forfait(etat)
+    return {"equipe": f[0], "reste": max(0, round(f[1] - maintenant))} if f else None
 
 
 def pf_etat_public(etat, maintenant):
@@ -672,6 +696,7 @@ def pf_etat_public(etat, maintenant):
         # Qui a active un objet ce tour : jamais lequel.
         "objet_active": [str(e) in (etat.get("activations") or {}) for e in (0, 1)],
         "delai": delai,
+        "forfait": _forfait_public(etat, maintenant),
         "message": etat["message"],
     }
 
@@ -1082,7 +1107,7 @@ def _terminer(etat, gagnante, raison="buts"):
         "perdants": list(etat["equipes"][perdante]),
         "derniers": derniers,
         "score": list(etat["score"]),
-        "raison": raison,         # buts, temps, but_en_or ou terrain
+        "raison": raison,         # buts, temps, but_en_or, terrain ou forfait
     }
     etat["phase"] = "fin"
     etat["echeance"] = None
@@ -1124,17 +1149,26 @@ def _attendus(etat):
 def _armer(etat, maintenant):
     phase = etat["phase"]
     if phase in ("formation", "visee"):
-        etat["echeance"] = maintenant + (_D[phase] if _attendus(etat) else _D["absent"])
+        delai = etat["delai_formation"] if phase == "formation" else _D["visee"]
+        etat["echeance"] = maintenant + (delai if _attendus(etat) else _D["absent"])
     elif phase != "tir":
         etat["echeance"] = None
 
 
 def pf_prochaine_echeance(etat):
+    f = _forfait(etat)
+    if f is not None and etat["echeance"] is not None:
+        return min(etat["echeance"], f[1])
     return etat["echeance"]
 
 
 def pf_expirer(etat, maintenant):
     """L echeance est passee : on avance sans ceux qu on attend."""
+    f = _forfait(etat)
+    if f is not None and maintenant >= f[1]:
+        _terminer(etat, 1 - f[0], "forfait")
+        etat["version"] += 1
+        return []
     if etat["echeance"] is None or maintenant < etat["echeance"]:
         return []
     ev = []
@@ -1162,6 +1196,9 @@ def pf_joueur_parti(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return
     etat["partis"][index] = True
+    e = etat["equipe_de"][index]
+    if e is not None and all(etat["partis"][j] for j in etat["equipes"][e]):
+        etat["absente_depuis"][e] = maintenant
     etat["version"] += 1
     if etat["phase"] in ("formation", "visee") and not _attendus(etat):
         etat["echeance"] = min(etat["echeance"] or maintenant, maintenant + _D["absent"])
@@ -1171,6 +1208,8 @@ def pf_joueur_revenu(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return
     etat["partis"][index] = False
+    if etat["equipe_de"][index] is not None:
+        etat["absente_depuis"][etat["equipe_de"][index]] = None
     etat["version"] += 1
     if etat["phase"] == "visee" and etat["equipe_de"][index] is not None and not etat["prets"][index]:
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])

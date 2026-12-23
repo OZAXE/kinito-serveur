@@ -1014,7 +1014,7 @@ def td_gribouillis():
 
 @jeu("telephone")
 def cerveau_telephone(etat, i, mem):
-    from telephone import _nature, _candidats_album, _candidats_final
+    from telephone import _nature, _candidats_final, TD_CONFIG
     from telephone_phrases import PHRASES
     if i >= etat["nb_joueurs"]:
         return None
@@ -1027,12 +1027,15 @@ def cerveau_telephone(etat, i, mem):
             return lent({"type": "td_contribuer", "contenu": td_gribouillis()}, 8.0, 20.0)
         texte = etat["suggestions"][i] if nature == "phrase" and etat["suggestions"][i] else random.choice(PHRASES)
         return lent({"type": "td_contribuer", "contenu": texte}, 6.0, 15.0)
-    if phase == "vote_album":
-        if str(i) in etat["votes"]:
-            return None
-        cands = _candidats_album(etat, i)
-        if cands:
-            return lent({"type": "td_voter", "cible": random.choice(cands)}, 3.0, 8.0)
+    if phase == "revelation":
+        # Une reaction de temps en temps : c est elle qui designe le meilleur moment.
+        r = etat["revelation"]
+        vu = [r["album"], r["montre"]]
+        if mem.get("td_vu") != vu:
+            mem["td_vu"] = vu
+            if random.random() < 0.5:
+                return lent({"type": "td_reaction", "emoji": random.choice(TD_CONFIG["reactions"]),
+                             "album": r["album"], "cible": r["montre"] - 1}, 1.0, 3.0)
         return None
     if phase == "vote_final":
         if str(i) in etat["votes_final"]:

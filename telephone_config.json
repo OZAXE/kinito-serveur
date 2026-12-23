@@ -12,7 +12,8 @@
   "sources": [
     "libre",
     "banque",
-    "mixte"
+    "mixte",
+    "potes"
   ],
   "source_defaut": "libre",
   "vitesse_defaut": "normal",
@@ -65,10 +66,9 @@
     "points_max": 2500
   },
   "revelation": {
-    "auto_texte": 4,
+    "auto_texte": 5,
     "auto_dessin": 7,
     "auto_resultat": 6,
-    "vote_album": 30,
     "vote_final": 45,
     "retour_vote": 15
   },

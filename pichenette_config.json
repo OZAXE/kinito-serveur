@@ -6,6 +6,8 @@
   "modes": ["pur", "objets"],
   "delais": {
     "formation": 45,
+    "formation_reprise": 15,
+    "forfait": 60,
     "visee": 20,
     "apres_tir": 2.0,
     "apres_but": 3.5,
