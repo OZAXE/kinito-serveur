@@ -370,15 +370,21 @@ def scenario_retardataire():
         T.td_action(etat, i, {"type": "td_contribuer", "contenu": "phrase %d" % i}, 1.0)
     assert etat["etape"] == 1 and len(etat["albums"]) == 4
     assert T.td_tache(etat, 3, 1.0)["modele"].startswith("phrase")
-    # Celui qui regarde (index 4) ne peut que voter.
+    # Celui qui regarde (index 4) ne peut que reagir et voter a la fin.
     assert T.td_action(etat, 4, {"type": "td_contribuer", "contenu": "x"}, 1.0) == []
     while etat["phase"] == "etape":
         T.td_expirer(etat, etat["echeance"] + 0.01)
     T.td_action(etat, 0, {"type": "td_reveler"}, 9.0)
+    assert T.td_action(etat, 4, {"type": "td_suivant"}, 9.0) == [], "il ne fait pas defiler"
+    T.td_action(etat, 4, {"type": "td_reaction", "emoji": TD_CONFIG["reactions"][0]}, 9.0)
     while etat["phase"] == "revelation":
         T.td_action(etat, 0, {"type": "td_suivant"}, 9.0)
-    T.td_action(etat, 4, {"type": "td_voter", "cible": 1}, 9.0)
-    assert etat["phase"] == "vote_album" and etat["votes"] == {"4": 1}, "on ne l attend pas"
+    assert etat["phase"] == "resultat_album" and sum(etat["resultats"][0]["votes"].values()) == 1, "sa reaction compte"
+    while etat["phase"] in ("revelation", "resultat_album"):
+        T.td_action(etat, 0, {"type": "td_suivant"}, 9.0)
+    a, k = T._candidats_final(etat)[0]
+    T.td_action(etat, 4, {"type": "td_voter", "album": a, "cible": k}, 9.0)
+    assert etat["phase"] == "vote_final" and "4" in etat["votes_final"], "il vote, on ne l attend pas"
     print("  ok    retardataire et vote du public")
 
 

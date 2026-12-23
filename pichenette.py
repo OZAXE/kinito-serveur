@@ -767,6 +767,10 @@ def pf_faire_entrer(etat, rng=random):
         for e in cotes:
             placer(attente.pop(0), e)
     if entres:
+        # Une equipe toute partie retrouve un joueur : son forfait tombe.
+        for e in (0, 1):
+            if any(not etat["partis"][j] for j in etat["equipes"][e]):
+                etat["absente_depuis"][e] = None
         etat["spectateurs"] = [i for i in range(etat["nb_joueurs"]) if etat["equipe_de"][i] is None]
         etat["message"] = " et ".join(entres) + (" entrent" if len(entres) > 1 else " entre") + " en jeu !"
         etat["version"] += 1

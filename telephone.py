@@ -799,6 +799,8 @@ def _reaction(etat, ev, i, message, maintenant):
     emoji = message.get("emoji")
     if emoji not in TD_CONFIG["reactions"]:
         return []
+    # Une case de plus par personne qui regarde : son index suit ceux des joueurs.
+    etat["derniere_reaction"] += [0.0] * (i + 1 - len(etat["derniere_reaction"]))
     if maintenant - etat["derniere_reaction"][i] < TD_CONFIG["reaction_intervalle"]:
         return []
     etat["derniere_reaction"][i] = maintenant
@@ -829,9 +831,9 @@ def td_action(etat, i, message, maintenant):
     fn = TD_ACTIONS.get(message.get("type"))
     if fn is None or not isinstance(i, int) or i < 0:
         return []
-    # Celui qui regarde peut voter pendant la revelation, et rien d autre.
-    # On ne l attend pas : le vote se clot sans lui.
-    if i >= etat["nb_joueurs"] and fn is not _voter:
+    # Celui qui regarde peut reagir (sa reaction compte) et voter a la fin, et
+    # rien d autre. On ne l attend pas : le vote se clot sans lui.
+    if i >= etat["nb_joueurs"] and fn not in (_voter, _reaction):
         return []
     ev = []
     avant = etat["version"]

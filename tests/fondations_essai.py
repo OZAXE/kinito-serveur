@@ -547,7 +547,8 @@ async def essai_retardataires():
                            ("quidenous", "qn", {"type": "qn_voter", "cible": 0, "pari": 0})):
         await serveur.demarrage(StockageMemoire())
         code = (await serveur.creer_salon())["code"]
-        assis = [await entrer(code, "P%d" % k) for k in range(7)]
+        places = serveur.JEUX[jeu].max_joueurs
+        assis = [await entrer(code, "P%d" % k) for k in range(places - 1)]
         await envoyer(code, assis[0][0], {"type": p + "_demarrer"})
         salon = serveur.salons[code]
         assis[0][1].recus.clear()
@@ -555,11 +556,11 @@ async def essai_retardataires():
         vus = [m for m in assis[0][1].recus if m["type"] == p + "_etat"]
         verifier(vus and vus[-1]["joueurs"][-1] == "Huit", f"  {jeu} : toute la table voit l arrivant s asseoir")
         await envoyer(code, huit, action)
-        verifier("7" in salon["etat"]["reponses" if p == "jp" else "votes"], "  il joue tout de suite")
+        verifier(str(places - 1) in salon["etat"]["reponses" if p == "jp" else "votes"], "  il joue tout de suite")
         await entrer(code, "Neuf")
-        verifier(salon["etat"]["nb_joueurs"] == 8, "  a 8 presents, le suivant regarde")
+        verifier(salon["etat"]["nb_joueurs"] == places, f"  a {places} presents, le suivant regarde")
         await partir(code, assis[3][0])
-        verifier(salon["etat"]["noms"][8:] == ["Neuf"], "  une place se libere : il s assoit")
+        verifier(salon["etat"]["noms"][places:] == ["Neuf"], "  une place se libere : il s assoit")
         serveur.arreter_minuteurs(salon)
         serveur.salons.clear()
 
