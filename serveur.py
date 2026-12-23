@@ -1522,7 +1522,7 @@ JEUX = {
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
     "picolopoly": Jeu(
         "picolopoly", "Picopoly", "picolopoly-3d-jeu.html", "pp_demarrer", _prefixe("pp_"),
-        lambda code, m: pp_demarrer(code, m.get("difficulte")), pp_traiter, _picolopoly_instantane,
+        lambda code, m: pp_demarrer(code, m.get("difficulte"), m.get("duree")), pp_traiter, _picolopoly_instantane,
         joueur_parti=pp_joueur_parti, joueur_revenu=_pp_revenu, arrivee=_picolopoly_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pp_minuteur",),
         programmer=pp_programmer,

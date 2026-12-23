@@ -81,7 +81,21 @@ def verifier(etat):
 def nouvelle(n=3, **options):
     random.seed(1)
     e = C.sw_initialiser(["J%d" % k for k in range(n)], 0, options)
+    for j in e["j"]:
+        j["pieces"] = 0      # les scenarios comptent les pieces gagnees ; le depart a son essai
     return e
+
+
+def tests_depart():
+    """5 pieces au dernier a jouer, un peu plus aux premiers, et le premier choix en profite."""
+    for n in range(2, 9):
+        e = C.sw_initialiser(["J%d" % k for k in range(n)], 0)
+        avoirs = [e["j"][i]["pieces"] for i in e["ordre"]]
+        assert avoirs[-1] == CFG["pieces_depart"] == 5, avoirs
+        ecart = CFG["avance_par_rang"][str(n)]
+        assert all(a - b == ecart > 0 for a, b in zip(avoirs, avoirs[1:])), avoirs
+        assert erreur(act(e, e["joueur"], type="sw_choisir", rang=5)) is None
+    print("pieces de depart : ok")
 
 
 def donner_peuple(e, i, race, pouvoir, main=10):
@@ -217,6 +231,21 @@ def tests_gorgees_plafond():
         assert erreur(act(e, 0, type="sw_conquerir", region=r)) is None
     assert e["j"][1]["bu"] == CFG["gorgees"]["plafond_par_attaque"], e["j"][1]["bu"]
     print("gorgees plafonnees par attaque : ok")
+
+
+def tests_decouverte():
+    """Partie decouverte : que des races et pouvoirs simples, tires jusqu au bout de la partie."""
+    simple = CFG["decouverte"]
+    assert set(simple["races"]) <= set(C.SW_RACES) and set(simple["pouvoirs"]) <= set(C.SW_POUVOIRS)
+    e = nouvelle(8, decouverte=True, aleatoire=True)
+    cat = C.sw_catalogue(e)
+    assert cat["reglage"]["decouverte"] is True and cat["reglage"]["aleatoire"] is False
+    assert set(cat["races"]) == set(simple["races"]) and set(cat["pouvoirs"]) == set(simple["pouvoirs"])
+    for _ in range(300):
+        c = C._tirer(e)
+        assert c["race"] in simple["races"] and c["pouvoir"] in simple["pouvoirs"]
+    assert nouvelle(3, decouverte="oui")["decouverte"] is False
+    print("partie decouverte : ok")
 
 
 def tests_file():
@@ -572,6 +601,8 @@ def main():
     tests_couts()
     tests_pertes()
     tests_gorgees_plafond()
+    tests_depart()
+    tests_decouverte()
     tests_file()
     tests_declin()
     tests_de()

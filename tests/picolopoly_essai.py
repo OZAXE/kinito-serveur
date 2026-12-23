@@ -63,6 +63,12 @@ def invariants(e):
     for paquet, cid in (("chance", "ch_sortie"), ("caisse", "ca_sortie")):
         en_main = sum(c.count(paquet) for c in e["cartes_sortie"])
         verifier(e["paquets"][paquet].count(cid) + en_main == 1, "carte de sortie " + paquet + " perdue ou dupliquee")
+    auteurs = [o["proposant"] for o in e["offres"]]
+    verifier(len(auteurs) == len(set(auteurs)), "deux offres du meme joueur")
+    verifier(len(e["echanges_tour"]) == e["nb_joueurs"], "compteur d echanges mal range")
+    for o in e["offres"]:
+        verifier(not e["faillite"][o["proposant"]] and not e["faillite"][o["cible"]], "offre d un joueur en faillite")
+        verifier(e["phase"] != "fin" and o["fin"] is not None, "offre sans fin, ou apres la partie")
     if e["phase"] != "fin":
         verifier(not e["faillite"][e["courant"]], "la main est a un joueur en faillite")
         if e["attente"]:
@@ -79,6 +85,10 @@ def invariants(e):
 def coup_au_hasard(e, rnd):
     """Un message plausible (souvent valide, parfois absurde)."""
     n = e["nb_joueurs"]
+    if e["offres"] and rnd.random() < 0.3:
+        o = rnd.choice(e["offres"])
+        return (o["cible"] if rnd.random() < 0.9 else rnd.randrange(n)), {
+            "type": "pp_repondre_echange", "id": rnd.choice([o["id"]] * 8 + [-1, "x"]), "valeur": rnd.choice([True] * 5 + [False, 1])}
     att = pp.pp_attendu(e)
     i = att[0] if att and rnd.random() < 0.8 else rnd.randrange(n + 1)   # n : spectateur
     a = e["attente"]
@@ -86,11 +96,11 @@ def coup_au_hasard(e, rnd):
     case = rnd.choice(mes) if mes and rnd.random() < 0.9 else rnd.choice([rnd.randrange(-2, 42), "x", None, True])
     t = rnd.choice(["pp_lancer"] * 6 + ["pp_terminer"] * 4 + ["pp_choix"] * 4 + [
         "pp_construire"] * 3 + ["pp_vendre", "pp_hypothequer", "pp_lever", "pp_prison_payer",
-        "pp_prison_carte", "pp_proposer_echange", "pp_faillite", "pp_roulette", "inconnu"])
+        "pp_prison_carte", "pp_proposer_echange", "pp_faillite", "pp_annuler_echange", "pp_roulette", "inconnu"])
     m = {"type": t, "case": case}
     if t == "pp_choix":
         if a and a["joueur"] == i and rnd.random() < 0.85:
-            if a["type"] in ("achat", "prison_carte", "echange", "parc"):
+            if a["type"] in ("achat", "prison_carte", "parc"):
                 m["valeur"] = rnd.random() < 0.7
             elif a["type"] == "cible":
                 m["valeur"] = rnd.choice(a["cibles"])
@@ -156,6 +166,83 @@ def une_partie(graine, nb, difficulte):
     invariants(e)
     verifier(e["phase"] == "fin", "la partie ne finit pas au chrono")
     return PAS_MAX
+
+
+def essai_duree():
+    """30, 45 ou 60 minutes ; toute autre valeur donne une heure."""
+    for demande, attendu in ((30, 30), (45, 45), (60, 60), (None, 60), (1, 60), ("30", 60), (True, 60), ([30], 60)):
+        e = pp.pp_initialiser(["A", "B"], 1000.0, "normal", demande)
+        public = pp.pp_etat_public(e, 1000.0)
+        verifier(public["duree"] == attendu and public["temps_restant"] == attendu * 60, "duree mal lue : " + repr(demande))
+        fin = 1000.0 + attendu * 60
+        pp.pp_action(e, e["courant"], {"type": "pp_lancer"}, fin - 1)
+        verifier(e["phase"] != "fin", "fin avant l heure")
+        pp.pp_expirer(e, fin)
+        verifier(e["phase"] == "fin", "le chrono choisi n arrete pas la partie")
+
+
+def essai_echanges():
+    """Un echange se propose a tout moment, sans arreter la partie ni rendre du temps."""
+    e = pp.pp_initialiser(["A", "B", "C"], 1000.0, "normal")
+    props = e["proprietes"]
+    props[1]["proprietaire"], props[3]["proprietaire"], props[6]["proprietaire"] = 1, 2, 2
+    offre = {"type": "pp_proposer_echange", "cible": 2, "donne": [1], "recoit": [6], "argent_donne": 50}
+
+    def agir(i, t, **m):
+        return pp.pp_action(e, i, dict(m, type=m.pop("type")), t)
+
+    def erreur(ev):
+        return bool(ev) and ev[0]["msg"]["type"] == "erreur"
+
+    # B propose a C pendant le tour de A : A peut toujours lancer, et son delai n a pas bouge.
+    echeance = e["echeance"]
+    ev = agir(1, 1010.0, **offre)
+    verifier(ev[0]["msg"]["type"] == "pp_offre" and e["attente"] is None, "l offre ne doit pas bloquer la table")
+    verifier(e["echeance"] == echeance, "une offre ne rend pas de temps au joueur attendu")
+    public = pp.pp_etat_public(e, 1015.0)["offres"]
+    verifier(len(public) == 1 and public[0]["reste"] == pp.PP_DELAI_OFFRE - 5 and "fin" not in public[0], "offre publique : " + repr(public))
+    verifier(erreur(agir(1, 1011.0, **offre)), "une seule offre a la fois par joueur")
+    numero = public[0]["id"]
+    verifier(erreur(agir(0, 1012.0, type="pp_repondre_echange", id=numero, valeur=True)), "A n est pas la cible")
+    verifier(erreur(agir(2, 1012.0, type="pp_repondre_echange", id=numero, valeur="oui")), "reponse tordue")
+    # C accepte pendant que A joue : titres et argent changent de main.
+    agir(2, 1012.0, type="pp_repondre_echange", id=numero, valeur=True)
+    verifier(props[1]["proprietaire"] == 2 and props[6]["proprietaire"] == 1, "titres pas echanges")
+    verifier(e["argent"][1] == 1450 and e["argent"][2] == 1550, "argent faux")
+    verifier(e["courant"] == 0 and e["phase"] == "tour" and not e["offres"], "le tour de A ne doit pas bouger")
+    verifier(e["gorgees"] == [1, 1, 1], "toast collectif quand un titre change de main")
+    agir(0, 1012.5, type="pp_proposer_echange", cible=1, argent_donne=50)
+    agir(1, 1012.6, type="pp_repondre_echange", id=e["offres"][0]["id"], valeur=True)
+    verifier(e["gorgees"] == [1, 1, 1], "de l argent seul ne fait boire personne")
+    e["argent"][0], e["argent"][1] = 1500, 1450
+    # Refus, annulation, echeance, puis la limite par tour.
+    retour = {"type": "pp_proposer_echange", "cible": 2, "donne": [6], "recoit": [1]}
+    agir(1, 1013.0, **retour)
+    ev = agir(2, 1014.0, type="pp_repondre_echange", id=e["offres"][0]["id"], valeur=False)
+    verifier(ev[0]["msg"]["raison"] == "refus" and not e["offres"], "refus")
+    agir(1, 1015.0, **retour)
+    verifier(agir(1, 1016.0, type="pp_annuler_echange")[0]["msg"]["raison"] == "annule" and not e["offres"], "annulation")
+    verifier(erreur(agir(1, 1017.0, **retour)), "limite de propositions par tour")
+    # Echeance de l offre : elle part seule, sans jouer a la place de A.
+    agir(2, 1020.0, type="pp_proposer_echange", cible=1, donne=[1], recoit=[6])
+    verifier(pp.pp_prochaine_echeance(e) == 1020.0 + pp.PP_DELAI_OFFRE, "le minuteur doit se reveiller pour l offre")
+    ev = pp.pp_expirer(e, 1020.0 + pp.PP_DELAI_OFFRE)
+    verifier([x["msg"]["raison"] for x in ev] == ["expire"] and e["phase"] == "tour" and not e["a_lance"], "offre expiree")
+    # Une offre qui ne tient plus disparait (le titre a change de main).
+    e["echanges_tour"] = [0, 0, 0]
+    agir(2, 1081.0, type="pp_proposer_echange", cible=1, donne=[1], recoit=[6])
+    agir(1, 1082.0, type="pp_proposer_echange", cible=0, donne=[6], recoit=[], argent_recu=100)
+    ev = agir(0, 1083.0, type="pp_repondre_echange", id=e["offres"][1]["id"], valeur=True)
+    verifier(any(x["msg"].get("raison") == "caduc" for x in ev) and not e["offres"], "offre caduque")
+    # Endette, A vend le titre a B : la dette se regle et le tour continue.
+    e["argent"][0], e["phase"], e["a_lance"] = 10, "resolution", True
+    e["dette"] = {"joueur": 0, "montant": 200, "creancier": 2, "motif": "loyer"}
+    pp.pp_armer(e, 1084.0)
+    agir(0, 1085.0, type="pp_proposer_echange", cible=1, donne=[6], recoit=[], argent_recu=400)
+    agir(1, 1090.0, type="pp_repondre_echange", id=e["offres"][0]["id"], valeur=True)
+    verifier(e["dette"] is None and e["argent"][0] == 210 and e["phase"] == "fin_tour", "dette reglee par un echange")
+    verifier(e["echeance"] == 1090.0 + pp.PP_DELAI_TOUR, "nouvelle situation, nouveau delai")
+    print("echanges : OK")
 
 
 def essai_roulette():
@@ -285,6 +372,8 @@ def essai_nombres_tordus():
 
 def main():
     essai_nombres_tordus()
+    essai_duree()
+    essai_echanges()
     essai_roulette()
     essai_leviers()
     nb_parties = int(sys.argv[1]) if len(sys.argv) > 1 else 300

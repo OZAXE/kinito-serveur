@@ -58,6 +58,13 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
+- Picopoly : `pp_demarrer` prend `difficulte` et `duree` (30, 45 ou 60 minutes ; toute autre valeur donne 60). `pp_etat`
+  renvoie les deux.
+- Picopoly, échanges : `pp_proposer_echange` (`cible`, `donne`, `recoit`, `argent_donne`, `argent_recu`) part à tout
+  moment, même pendant le tour d'un autre, et ne bloque personne. `pp_etat.offres` donne celles en cours (`id`, `reste` en
+  secondes) ; la cible envoie `pp_repondre_echange` (`id`, `valeur`), l'auteur peut `pp_annuler_echange`. Une seule offre à
+  la fois par joueur, 3 par tour, 60 s de vie. Événements : `pp_offre`, puis `pp_echange` (`accepte`, et `raison` :
+  `refus`, `annule`, `expire`, `caduc`). Un échange ne rend pas de temps au joueur attendu, mais il peut régler sa dette.
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
   arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
@@ -364,11 +371,15 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   terrains différents si possible, marques jamais voisines, au moins 30 % des régions au bord.
 - **Combinaisons** : race (16) + pouvoir (20) tirés au hasard, pions = race + pouvoir, au moins 7.
   File de 6 : la première gratuite, 1 pièce par combinaison sautée (posée dessus, ramassée par qui la
-  prend). `bannis` et `bonus_depart` dans la config ; mode `aleatoire` : 12 races et 15 pouvoirs par partie.
+  prend). `bannis` et `bonus_depart` dans la config ; mode `aleatoire` : 12 races et 15 pouvoirs par partie ;
+  mode `decouverte` (prioritaire) : 11 races et 9 pouvoirs qui marchent tout seuls, pour une première partie.
 - **Tour** : choisir une combinaison si on n'a pas de peuple actif ; puis étendre (conquêtes puis
   redéploiement) ou passer en déclin (fin du tour). Score de fin de tour : 1 pièce par région (actif et
   déclin) + bonus de race et de pouvoir. Partie en N tours par joueur (vitesse) ; égalité : le plus de
   régions, puis le sort. Premier joueur tiré au sort.
+- **Pièces de départ** : 5 pour le dernier à jouer (`pieces_depart`), et `avance_par_rang` pièces de plus par joueur
+  qui joue après soi (2 à 2 joueurs, 3 à 3, 2 à 4-5, 1 au-delà), parce que jouer tard rapporte plus. Mesuré avec les
+  bots : à 4 joueurs, le premier gagnait 15 % des parties et le dernier 37 % ; avec l'avance, 26 % et 27 à 32 %.
 - **Conquête** : coût = 2 + pions adverses + 1 en montagne + fortin + Titans − effets, jamais sous 1.
   Premier pas d'un peuple sur une région de bord, ensuite une voisine (Aérien, Marins, Souterrain, dragon :
   exceptions). Défenseur actif : perd 1 pion, récupère les autres en main ; peuple en déclin : perd tout.
@@ -390,7 +401,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - **Gorgées** (sans plafond) : région perdue, l'ancien occupant boit 1 (au plus 3 par tour d'attaquant) ;
   déclin, 2 à distribuer ; fin, le dernier boit 3 et le vainqueur distribue 5 ; option vengeance (3 tours
   adverses d'affilée à perdre des régions : 1 à distribuer).
-- **Messages** : `sw_demarrer` (`vitesse`, `tours`, `aleatoire`, `vengeance`, et `remplacer`). Actions du
+- **Messages** : `sw_demarrer` (`vitesse`, `tours`, `aleatoire`, `decouverte`, `vengeance`, et `remplacer`). Actions du
   joueur dont c'est le tour : `sw_choisir` (`rang`), `sw_declin`, `sw_abandonner` (`region`, avant toute
   conquête), `sw_conquerir` (`region`), `sw_tenter` (`region`, dé de renfort), `sw_dragon` (`region`),
   `sw_fin_conquete`, `sw_redeployer` (`pions` : {région: nombre}, et selon le pouvoir `fortin`, `camp`,
@@ -772,6 +783,8 @@ python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, a
 node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôles, onglet par-dessus un jeu
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
+node tests/a_toi_navigateur.js               # Picopoly et Royaumes : signal « À toi ! », durée choisie, pièces de départ
+node tests/echanges_navigateur.js            # Picopoly : proposer un échange pendant le tour d un autre
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)

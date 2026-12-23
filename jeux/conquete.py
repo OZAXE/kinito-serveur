@@ -36,7 +36,7 @@ async def sw_demarrer(code_salon, message):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    options = {k: message.get(k) for k in ("vitesse", "tours", "aleatoire", "vengeance")}
+    options = {k: message.get(k) for k in ("vitesse", "tours", "aleatoire", "decouverte", "vengeance")}
     salon["etat"] = sw_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), options)
     salon["jeu"] = "conquete"
     await diffuser(code_salon, sw_catalogue(salon["etat"]))

@@ -499,6 +499,11 @@ def cerveau_picolopoly(etat, i, mem):
         return None
     argent = etat["argent"][i]
     props = etat["proprietes"]
+    for o in etat["offres"]:
+        if o["cible"] == i:
+            gagne = sum(PP_CASES[c]["prix"] for c in o["donne"]) + o["argent_donne"]
+            perd = sum(PP_CASES[c]["prix"] for c in o["recoit"]) + o["argent_recu"]
+            return lent({"type": "pp_repondre_echange", "id": o["id"], "valeur": gagne >= perd * 1.2}, 1.5, 3.5)
     a = etat["attente"]
     if a is not None:
         if a["joueur"] != i:
@@ -506,11 +511,6 @@ def cerveau_picolopoly(etat, i, mem):
         t = a["type"]
         if t == "achat":
             v = argent - a["prix"] >= 150 or (argent >= a["prix"] and random.random() < 0.3)
-        elif t == "echange":
-            p = a["proposition"]
-            gagne = sum(PP_CASES[c]["prix"] for c in p["donne"]) + p["argent_donne"]
-            perd = sum(PP_CASES[c]["prix"] for c in p["recoit"]) + p["argent_recu"]
-            v = gagne >= perd * 1.2
         elif t in ("prison_carte", "parc"):
             v = True
         elif t == "cible":
