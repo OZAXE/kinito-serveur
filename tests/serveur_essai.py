@@ -116,7 +116,8 @@ async def etat(code: str):
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
                "scores": e.get("scores"), "minijeu": e.get("minijeu"), "des": e.get("des"),
                "plateau": e.get("plateau"), "choix": e.get("choix"), "phase": e.get("phase"),
-               "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case")}
+               "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case"),
+               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions")}
               if salon.get("jeu") == "tournee" else None,
         # Loup-Garou : les roles et la nuit en cours, pour jouer chaque role depuis les pages.
         "lg": {"roles": e.get("roles"), "vivants": e.get("vivants"), "nuit": e.get("nuit"), "jour": e.get("jour"),
@@ -232,6 +233,30 @@ async def tr_preparer(code: str):
     e["version"] += 1
     await serveur.tr_publier(code, [])
     return {"ok": True, "boutique": boutique}
+
+
+@serveur.app.get("/test/tr_duel/{code}/{jeu}")
+async def tr_duel(code: str, jeu: str):
+    """La Tournee : tout de suite un duel entre les deux premiers joueurs, au jeu demande, puis le
+    troisieme distribue des gorgees."""
+    import time as _t
+    import tournee
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "tournee" or e.get("phase") != "des" or e["nb_joueurs"] < 3:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        tous = tournee._DUEL["jeux"]
+        tournee._DUEL["jeux"] = [d for d in tous if d["id"] == jeu]
+        e["duels"], e["a_distribuer"], e["pieces"] = [[0, 1]], {"2": 2}, [10] * e["nb_joueurs"]
+        ev = []
+        try:
+            tournee._apres_deplacement(e, ev, _t.time())
+        finally:
+            tournee._DUEL["jeux"] = tous
+        e["version"] += 1
+        await serveur.tr_publier(code, ev)
+    return {"ok": True}
 
 
 @serveur.app.get("/test/couper/{code}/{nom}")

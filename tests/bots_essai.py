@@ -43,7 +43,7 @@ menteur.MT_DELAI_REVELATION = 0.05
 menteur.MT_DELAI_PAR_TIR = 0.02
 pichenette._D.update(apres_tir=0.05, apres_but=0.05)
 tournee._D.update(deplacement_base=0.05, deplacement_par_joueur=0.01, deplacement_par_case=0.0,
-                  deplacement_par_effet=0.0)
+                  deplacement_par_effet=0.0, duel_fin=0.05, apres_distribution=0.05)
 undercover.UC_DELAI_REVELATION = 0.05
 mime._D.update(equipes=0.05)      # le choix des equipes
 scrutin.DELAI_CLOTURE = 0.05

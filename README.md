@@ -507,7 +507,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Début de chaque tour (sauf le premier) : à la Cave, le videur avance de 2 à 5 cases ; tous les `tous_les` tours,
   un événement de plateau (`evenement_plateau`, événement `tr_evenement_plateau`) : happy hour (pièces doublées),
   promo sur la capsule, tournée du patron, capsule qui bouge, partage des pièces, soldes en boutique...
-- Un tour, quatre phases (`tr_etat.phase`), plus la boutique :
+- Un tour, quatre phases (`tr_etat.phase`), plus les duels, la boutique et les gorgées à distribuer :
   1. `des` (20 s) : d'abord, si on veut, un objet : `tr_objet` (`objet`, `cible` = indice d'un autre joueur pour
      les objets qui visent quelqu'un, `valeur` de 1 à 10 pour le dé pipé), un seul par tour, avant son dé
      (événement `tr_objet_utilise`). Puis `tr_lancer` (`des` = 1 ou 2, au choix à chaque tour ; absent : 1),
@@ -517,16 +517,28 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      `arrivee`, `libelle`, `type_arrivee`, `peage`) et il choisit par `tr_chemin` (`choix` = indice) ; un
      embranchement plus loin repose la question. Un péage trop cher n'est pas proposé. À l'échéance, dé et
      chemins au hasard.
-  2. `deplacement` (2,5 s + 1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet, sans action) : on avance dans l'ordre des dés, du plus haut au plus bas.
-     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule : achetée si on a de quoi (elle part
+  2. `deplacement` (2,5 s + `rythme` × (1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet), sans action ;
+     `deplacements.rythme` vaut 1 jusqu'à 4 pions, puis 4 / nombre de pions, 0,5 au moins : environ 15 s à 8 au lieu de 27) : on avance dans l'ordre des dés, du plus haut au plus bas.
+     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule (20 pièces, 15 dans une partie en 5 tours :
+     `capsule.prix_par_tours`) : achetée si on a de quoi (elle part
      sur un de ses emplacements, à 7 à 18 cases du joueur le plus proche si possible). Passer un `peage` :
      `peage` pièces. Passer devant le videur : fouille (−2 pièces) ; s'arrêter sur lui : retour au départ et
      gorgées. Puis un verre renversé posé par un autre (10 pièces pour lui), et la case d'arrivée : `pieces`,
-     `piege` (pièces perdues et gorgées), `tournee` (gorgées à distribuer), `evenement`, `chance`, `duel` (contre
-     un joueur au hasard : 5 pièces, ou une capsule à la Cave ; le perdant boit), `trappe` (on ressort par
+     `piege` (pièces perdues et gorgées), `tournee` (gorgées à distribuer ; à deux, l'autre boit tout
+     de suite : `cible`), `evenement`, `chance`, `duel` (contre un joueur au hasard, `adversaire` : il se joue après les
+     déplacements), `trappe` (on ressort par
      l'autre), `transport` (on part au `vers`), `objet` (un objet gratuit). `deplacements.lignes` : dé, départ,
      chemin, arrivée, effets ; `deplacements.positions` : les positions finales. Événement `tr_deplacements`.
-  2 bis. `boutique` (15 s, seulement si quelqu'un est passé devant une boutique, a de quoi payer et de la place
+  2 bis. `duel`, un par un (consignes 4 s + durée du jeu + 4 s de marge) : `duel` = `{joueurs, jeu, faits, resultat}`. Les
+     deux duellistes jouent le même jeu très court (`duel.jeux` de `tournee_config.json` : des mini-jeux en version
+     `court`, même graine) et envoient `tr_duel` (`score`, une fois) ; les autres voient `faits`, jamais les scores. Puis
+     `duel_fin` (4,5 s) : `resultat` = `{scores, gagnant, perdant, pieces ou capsules, boit}`. Le gagnant prend 5 pièces, ou
+     une capsule à la Cave ; le perdant boit. Sans score, on perd ; égalité : rien ne se passe. Un duelliste coupé est
+     attendu jusqu'à la fin prévue ; parti avant le début, le duel est annulé. Événement `tr_duel_fin`.
+  2 ter. `boutique` et gorgées à distribuer, en même temps (la phase s'appelle `distribution`, 12 s, s'il n'y a pas de
+     client). `a_distribuer[joueur]` = nombre de gorgées ; `tr_distribuer` (`cibles` = un indice de joueur par gorgée,
+     jamais soi), une fois, compté dans `gorgees` ; sans choix à l'échéance, le hasard. Événement `tr_distribution`, puis
+     2,5 s pour le lire avant le mini-jeu. `boutique` (15 s, seulement si quelqu'un est passé devant une boutique, a de quoi payer et de la place
      dans ses poches) : `boutiques[joueur]` = `{case, nom, stock: [{id, prix}]}` ; `tr_acheter` (`objet`, ou
      `null` pour ne rien prendre), une fois. Événements `tr_boutique` et `tr_achat`.
   3. `minijeu` (consignes 7 s + durée du mini-jeu + 6 s de marge) : `minijeu` = `{id, nom, regle, duree, sens,
@@ -557,9 +569,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     (`equilibre`) ; les deux qui font tomber le plateau ou la pinte = 1 gorgée ;
   - mémoire et observation : Mémo-Cocktail (`memo_cocktail`), Paires de Sous-Bocks (`paires`, temps),
     Bonneteau (`bonneteau`), Le Bon Compte (`bon_compte`, écart, 3 ou plus = 1 gorgée), Le Bon Verre
-    (`bon_verre`, temps) ;
+    (`bon_verre`, temps). Dans ces deux jeux au temps (`paires`, `bon_verre`),
+    ne rien faire y est toujours pire que chercher (commande pas servie : +8 s, paire oubliée : +10 s) ;
   - tête et rythme : L'Addition (`addition`, 3 erreurs = 1 gorgée), La Bonne Couleur (`bon_cocktail`), Le Bon
-    Tempo (`tempo`), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
+    Tempo (`tempo`, une tape à côté retire 3 points), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
 
   Ajouter un mini-jeu = une entrée dans
   `tournee_minijeux.json` (`equipes: false` s'il ne se joue jamais en équipes, `gorgees_max` s'il fait boire) et un
@@ -773,7 +786,11 @@ node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 tél�
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
+<<<<<<< HEAD
+node tests/tournee_duel_navigateur.js [captures]    # La Tournée : les 5 jeux de duel sur deux téléphones, puis « Distribue »
+=======
 node tests/casino_navigateur.js [captures]     # Casino : tournoi à 3 navigateurs, blackjack ensemble, vote pour le hall, blinds, Rejouer
+>>>>>>> origin/main
 node tests/tournee_navigateur.js [captures]    # La Tournée : 5 tours à 3 navigateurs, dés, plateau, mini-jeux au doigt, classement, Rejouer
 # Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés>, pour tous les tests navigateur
 python tests/banc_reconnexions.py --jeu tous --duree 20   # les sept jeux, coupures et retours au hasard

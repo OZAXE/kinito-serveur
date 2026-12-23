@@ -32,8 +32,13 @@ Regles :
          alors ailleurs). Passer devant le videur coute des pieces, s arreter
          sur lui renvoie au depart. Passer un peage coute des pieces. Puis
          l effet de la case d arrivee (objet, transport, piege pose...).
-      2 bis. « boutique » : ceux qui sont passes devant une boutique peuvent
-         acheter un objet (« tr_acheter »).
+      2 bis. « duel » (un par un) : les deux duellistes jouent le meme jeu
+         tres court sur leur telephone (« tr_duel »), puis « duel_fin » montre
+         le resultat a tous. Match nul : rien ne se passe.
+      2 ter. « boutique » (ou « distribution » s il n y a pas de client) : ceux
+         qui sont passes devant une boutique peuvent acheter un objet
+         (« tr_acheter »), ceux d une case Tournee choisissent qui boit
+         (« tr_distribuer »), tous en meme temps.
       3. « minijeu » : un mini-jeu tire au hasard (jamais deux fois de suite),
          joue en local sur chaque telephone avec la meme graine ; chacun
          envoie son score. Gains 10 / 6 / 3 pieces aux trois premiers rangs,
@@ -66,6 +71,8 @@ _CHANCE = {e["id"]: e for e in TR_CONFIG["chance"]}
 _OBJETS = {o["id"]: o for o in TR_CONFIG["objets"]}
 _FACES = TR_CONFIG["de"]["faces"]
 _POCHE = TR_CONFIG["poche_max"]
+_DUEL = TR_CONFIG["duel"]
+_PAUSES = ("boutique", "distribution")   # chacun fait ses choix en meme temps, puis le mini-jeu
 
 
 # =============================================================
@@ -103,7 +110,9 @@ def _cases(etat):
 
 
 def _prix(etat):
-    return etat["bonus"].get("prix_capsule") or _plateau(etat)["prix_capsule"]
+    """Le prix du plateau, moins cher dans une partie courte (sinon une sur trois finit sans capsule)."""
+    prix = TR_CONFIG["capsule"]["prix_par_tours"].get(str(etat["nb_tours"]), _plateau(etat)["prix_capsule"])
+    return prix - etat["bonus"].get("remise_capsule", 0)
 
 
 def _boire(etat, cle):
@@ -285,6 +294,12 @@ def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None):
         "pieges_poses": {},          # str(case) -> joueur qui y a pose un verre renverse
         "boutiques": {},             # str(joueur) -> la boutique devant laquelle il est passe
         "achats": {},                # str(joueur) -> objet achete (ou None : rien)
+        "passages": {},              # str(joueur) -> case de la boutique devant laquelle il est passe
+        "a_distribuer": {},          # str(joueur) -> gorgees qu il doit distribuer (public)
+        "distributions": {},         # str(joueur) -> [cible de chaque gorgee]
+        "duels": [],                 # [[joueur, adversaire]] : les duels du tour encore a jouer
+        "duel": None,                # le duel en cours (public)
+        "scores_duel": {},           # str(joueur) -> score : SECRET jusqu a la fin du duel
         "deplacements": None,        # resultat du tour de plateau (public)
         "minijeu": None,             # {id, nom, regle, duree, sens, graine}
         "dernier_minijeu": deja.get("dernier_minijeu"),
@@ -340,6 +355,10 @@ def tr_etat_public(etat, maintenant):
         "pieges_poses": etat.get("pieges_poses", {}),
         "boutiques": etat.get("boutiques", {}) if phase == "boutique" else {},
         "achats": etat.get("achats", {}) if phase == "boutique" else {},
+        "a_distribuer": etat["a_distribuer"] if phase in _PAUSES else {},
+        "distributions": etat["distributions"] if phase in _PAUSES else {},
+        "duel": dict(etat["duel"], faits=[str(j) in etat["scores_duel"] for j in etat["duel"]["joueurs"]])
+                if phase in ("duel", "duel_fin") else None,
         "deplacements": etat["deplacements"] if phase != "des" else None,
         "minijeu": etat["minijeu"],
         "a_joue": [str(i) in etat["scores"] for i in range(etat["nb_joueurs"])],
@@ -465,7 +484,16 @@ def _effet_case(etat, j, case, effets, rng):
         effets.append({"type": "piege", "pieces": _gagner(etat, j, p["pieces"]["piege"]),
                        "boit": _boit(etat, j, _boire(etat, "piege"))})
     elif type_ == "tournee":
-        effets.append({"type": "tournee", "distribue": _boire(etat, "tournee")})
+        n = _boire(etat, "tournee")
+        e = {"type": "tournee", "distribue": n}
+        autres = [k for k in _presents(etat) if k != j]
+        if len(autres) == 1:
+            # A deux, pas de choix a faire : l autre boit.
+            e["cible"] = autres[0]
+            _boit(etat, autres[0], n)
+        elif autres:
+            etat["a_distribuer"][str(j)] = n
+        effets.append(e)
     elif type_ == "evenement":
         ev = _EVENEMENTS[rng.choice(p["evenements"])]
         e = {"type": "evenement", "id": ev["id"], "texte": ev["texte"]}
@@ -480,19 +508,9 @@ def _effet_case(etat, j, case, effets, rng):
         autres = [k for k in _presents(etat) if k != j]
         if autres:
             k = rng.choice(autres)
-            gagnant, perdant = (j, k) if rng.random() < 0.5 else (k, j)
-            e = {"type": "duel", "adversaire": k, "gagnant": gagnant, "perdant": perdant}
-            if p.get("duel_capsule") and etat["capsules"][perdant] > 0:
-                # Dans la Cave, le duel se joue pour une capsule.
-                etat["capsules"][perdant] -= 1
-                etat["capsules"][gagnant] += 1
-                e["capsules"] = 1
-            else:
-                pris = -_gagner(etat, perdant, -TR_CONFIG["duel"]["pieces"])
-                _gagner(etat, gagnant, pris)
-                e["pieces"] = pris
-            e["boit"] = _boit(etat, perdant, _boire(etat, "duel"))
-            effets.append(e)
+            # Il se joue sur les deux telephones, une fois tous les pions arrives.
+            etat["duels"].append([j, k])
+            effets.append({"type": "duel", "adversaire": k})
     elif type_ == "trappe":
         vers = p["cases"][case]["vers"]
         etat["positions"][j] = vers
@@ -509,12 +527,18 @@ def _effet_case(etat, j, case, effets, rng):
             effets.append({"type": "objet", "plein": True, "pieces": _gagner(etat, j, TR_CONFIG["objet_plein_pieces"])})
 
 
+def _rythme(nb):
+    """Au-dela de 4 pions, chacun avance plus vite : regarder un tour ne dure pas plus longtemps a 8 qu a 4."""
+    return round(max(_D["rythme_min"], min(1.0, _D["rythme_plein"] / max(1, nb))), 2)
+
+
 def _deplacer(etat, ev, maintenant, rng=random):
     """Tous les des sont lances : chacun avance, dans l ordre des des."""
     p = _plateau(etat)
     cases = p["cases"]
     ordre = sorted((-v, int(k)) for k, v in etat["des"].items())
     lignes = []
+    etat["duels"], etat["a_distribuer"], etat["distributions"] = [], {}, {}
     boutiques = {}
     for moins_de, j in ordre:
         de = -moins_de
@@ -573,13 +597,11 @@ def _deplacer(etat, ev, maintenant, rng=random):
     # Un echange de place deplace aussi l autre joueur : les arrivees suivent les positions finales.
     for l in lignes:
         l["arrivee"] = etat["positions"][l["joueur"]]
-    etat["deplacements"] = {"tour": etat["tour"], "lignes": lignes, "positions": list(etat["positions"])}
-    etat["boutiques"] = {}
+    etat["deplacements"] = {"tour": etat["tour"], "lignes": lignes, "positions": list(etat["positions"]),
+                            "rythme": _rythme(len(lignes))}
     etat["achats"] = {}
-    for j, c in boutiques.items():
-        offre = _offre(etat, j, c)
-        if offre:
-            etat["boutiques"][str(j)] = offre
+    etat["passages"] = {str(j): c for j, c in boutiques.items()}
+    _preparer_boutiques(etat)
     etat["phase"] = "deplacement"
     noms = etat["noms"]
     achats = [l["joueur"] for l in lignes if any(e["type"] == "capsule" for e in l["effets"])]
@@ -603,16 +625,83 @@ def _offre(etat, j, c):
     return {"case": c, "nom": case.get("nom", "La boutique"), "stock": stock}
 
 
+def _preparer_boutiques(etat):
+    etat["boutiques"] = {}
+    for j, c in etat["passages"].items():
+        offre = _offre(etat, int(j), c)
+        if offre:
+            etat["boutiques"][j] = offre
+
+
 def _apres_deplacement(etat, ev, maintenant, rng=random):
-    clients = [j for j in etat.get("boutiques", {}) if not etat["partis"][int(j)]]
-    if clients:
-        etat["phase"] = "boutique"
-        noms = [etat["noms"][int(j)] for j in clients]
-        etat["message"] = "Boutique : " + ", ".join(noms) + (" font" if len(noms) > 1 else " fait") + " ses courses."
-        ev.append(_tous({"type": "tr_boutique", "boutiques": etat["boutiques"]}))
-        _armer(etat, maintenant)
-    else:
+    """Les pions sont arrives : les duels un par un, puis boutiques et tournees, puis le mini-jeu."""
+    while etat["duels"]:
+        joueurs = etat["duels"].pop(0)
+        # Un duelliste parti entre-temps : le duel est annule.
+        if not any(etat["partis"][j] for j in joueurs):
+            _lancer_duel(etat, ev, joueurs, maintenant, rng)
+            return
+    noms = etat["noms"]
+    clients = [noms[int(j)] for j in etat["boutiques"] if not etat["partis"][int(j)]]
+    genereux = [noms[int(j)] for j in etat["a_distribuer"] if not etat["partis"][int(j)]]
+    if not clients and not genereux:
         _lancer_minijeu(etat, ev, maintenant, rng)
+        return
+    etat["phase"] = "boutique" if clients else "distribution"
+    phrases = []
+    if clients:
+        phrases.append("Boutique : " + ", ".join(clients) + (" font leurs" if len(clients) > 1 else " fait ses") + " courses.")
+        ev.append(_tous({"type": "tr_boutique", "boutiques": etat["boutiques"]}))
+    if genereux:
+        phrases.append(", ".join(genereux) + (" choisissent" if len(genereux) > 1 else " choisit") + " qui boit.")
+    etat["message"] = " ".join(phrases)
+    _armer(etat, maintenant)
+
+
+def _lancer_duel(etat, ev, joueurs, maintenant, rng):
+    precedent = etat["duel"]["jeu"]["id"] if etat["duel"] else None
+    jeu = rng.choice([d for d in _DUEL["jeux"] if d["id"] != precedent])
+    etat["duel"] = {"joueurs": list(joueurs), "resultat": None,
+                    "jeu": dict(jeu, consignes=_DUEL["consignes"], marge=_DUEL["marge"],
+                                graine=rng.randrange(1, 2 ** 31))}
+    etat["scores_duel"] = {}
+    etat["phase"] = "duel"
+    a, b = (etat["noms"][j] for j in joueurs)
+    etat["message"] = "Duel : " + a + " contre " + b + ", " + jeu["nom"] + " !"
+    _armer(etat, maintenant)
+
+
+def _finir_duel(etat, ev, maintenant):
+    """Le meilleur score l emporte ; sans score, on perd contre celui qui a joue."""
+    duel, notes = etat["duel"], etat["scores_duel"]
+    a, b = duel["joueurs"]
+    sa, sb = notes.get(str(a)), notes.get(str(b))
+    r = {"scores": [sa, sb], "gagnant": None, "perdant": None}
+    if sa != sb:
+        if sa is None or sb is None:
+            gagnant = b if sa is None else a
+        else:
+            gagnant = a if (sa > sb) == (duel["jeu"]["sens"] == "grand") else b
+        perdant = b if gagnant == a else a
+        r["gagnant"], r["perdant"] = gagnant, perdant
+        if _plateau(etat).get("duel_capsule") and etat["capsules"][perdant] > 0:
+            # Dans la Cave, le duel se joue pour une capsule.
+            etat["capsules"][perdant] -= 1
+            etat["capsules"][gagnant] += 1
+            r["capsules"] = 1
+        else:
+            r["pieces"] = -_gagner(etat, perdant, -_DUEL["pieces"])
+            _gagner(etat, gagnant, r["pieces"])
+        r["boit"] = _boit(etat, perdant, _boire(etat, "duel"))
+        etat["message"] = etat["noms"][gagnant] + " gagne le duel contre " + etat["noms"][perdant] + " !"
+    else:
+        etat["message"] = "Duel : match nul !"
+    duel["resultat"] = r
+    etat["phase"] = "duel_fin"
+    # Les pieces ont change de main : on refait les offres des boutiques.
+    _preparer_boutiques(etat)
+    ev.append(_tous({"type": "tr_duel_fin", "joueurs": duel["joueurs"], "resultat": r}))
+    _armer(etat, maintenant)
 
 
 def _tirer_equipes(etat, m, rng):
@@ -762,8 +851,9 @@ def _evenement_plateau(etat, rng):
             e["tous_boivent"] = ev["tous_boivent"]
             for k in _presents(etat):
                 _boit(etat, k, ev["tous_boivent"])
-        if "prix_capsule" in ev:
-            etat["bonus"]["prix_capsule"] = ev["prix_capsule"]
+        if "remise_capsule" in ev:
+            etat["bonus"]["remise_capsule"] = ev["remise_capsule"]
+            e["texte"] = ev["texte"].format(prix=_prix(etat))
         if "multiplicateur" in ev:
             etat["bonus"]["multiplicateur"] = ev["multiplicateur"]
         if "soldes" in ev:
@@ -820,6 +910,12 @@ def _tour_suivant(etat, ev, maintenant, rng=random):
     etat["utilisations"] = []
     etat["boutiques"] = {}
     etat["achats"] = {}
+    etat["passages"] = {}
+    etat["a_distribuer"] = {}
+    etat["distributions"] = {}
+    etat["duels"] = []
+    etat["duel"] = None
+    etat["scores_duel"] = {}
     etat["deplacements"] = None
     etat["minijeu"] = None
     etat["scores"] = {}
@@ -995,8 +1091,68 @@ def _acheter(etat, ev, i, message, maintenant):
         etat["objets"][i].append(objet)
     etat["achats"][str(i)] = objet
     ev.append(_tous({"type": "tr_achat", "index": i, "objet": objet}))
-    if not _attendus(etat):
+    _fin_pause(etat, ev, maintenant)
+    return ev
+
+
+def _servir(etat, ev, j, cibles):
+    """Le joueur j a choisi qui boit chacune de ses gorgees."""
+    etat["distributions"][str(j)] = cibles
+    for k in cibles:
+        _boit(etat, k, 1)
+    ev.append(_tous({"type": "tr_distribution", "index": j, "cibles": cibles}))
+
+
+def _distribuer(etat, ev, i, message, maintenant):
+    if etat["phase"] not in _PAUSES or str(i) not in etat["a_distribuer"] or str(i) in etat["distributions"]:
+        return []
+    cibles, n = message.get("cibles"), etat["a_distribuer"][str(i)]
+    if not isinstance(cibles, list) or len(cibles) != n:
+        return _erreur(i, "Il y a " + str(n) + " gorgées à distribuer.")
+    presents = _presents(etat)
+    if any(isinstance(k, bool) or not isinstance(k, int) or k == i or k not in presents for k in cibles):
+        return _erreur(i, "Choisis d'autres joueurs présents.")
+    _servir(etat, ev, i, list(cibles))
+    _fin_pause(etat, ev, maintenant)
+    return ev
+
+
+def _fin_pause(etat, ev, maintenant):
+    """Tout le monde a fait ses choix : le mini-jeu, apres le temps de lire qui boit."""
+    if _attendus(etat):
+        return
+    if etat["distributions"]:
+        etat["echeance"] = min(etat["echeance"], maintenant + _D["apres_distribution"])
+    else:
         _lancer_minijeu(etat, ev, maintenant)
+
+
+def _lire_score(message, maxi):
+    """Le score envoye, borne a [0, maxi] ; None s il est invalide."""
+    v = message.get("score")
+    if isinstance(v, bool):
+        return None
+    try:
+        v = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(v):
+        return None
+    v = max(0.0, min(float(maxi), v))
+    return int(v) if v == int(v) else round(v, 2)
+
+
+def _envoyer_duel(etat, ev, i, message, maintenant):
+    if etat["phase"] != "duel" or i not in etat["duel"]["joueurs"] or str(i) in etat["scores_duel"]:
+        return []
+    v = _lire_score(message, etat["duel"]["jeu"]["max"])
+    if v is None:
+        return _erreur(i, "Score invalide.")
+    etat["scores_duel"][str(i)] = v
+    ev.append(_prive(i, {"type": "tr_score_recu", "index": i, "score": v}))
+    # Un duelliste coupe n est pas ecarte : on l attend jusqu a la fin prevue, toute proche.
+    if len(etat["scores_duel"]) == 2:
+        _finir_duel(etat, ev, maintenant)
     return ev
 
 
@@ -1005,18 +1161,11 @@ def _envoyer_score(etat, ev, i, message, maintenant):
         return _erreur(i, "Le mini-jeu est terminé.")
     if str(i) in etat["scores"]:
         return []
-    v = message.get("score")
-    if isinstance(v, bool):
-        return _erreur(i, "Score invalide.")
-    try:
-        v = float(v)
-    except (TypeError, ValueError, OverflowError):
-        return _erreur(i, "Score invalide.")
-    if not math.isfinite(v):
-        return _erreur(i, "Score invalide.")
     m = _minijeu(etat["minijeu"]["id"])
-    v = max(0.0, min(float(m["max"]), v))
-    etat["scores"][str(i)] = int(v) if v == int(v) else round(v, 2)
+    v = _lire_score(message, m["max"])
+    if v is None:
+        return _erreur(i, "Score invalide.")
+    etat["scores"][str(i)] = v
     # Gorgees bues pendant le mini-jeu (un rate, une erreur) : jamais plus que le plafond du mini-jeu.
     g = message.get("gorgees")
     if isinstance(g, int) and not isinstance(g, bool) and g > 0:
@@ -1051,6 +1200,8 @@ TR_ACTIONS = {
     "tr_chemin": _choisir_chemin,
     "tr_objet": _utiliser_objet,
     "tr_acheter": _acheter,
+    "tr_distribuer": _distribuer,
+    "tr_duel": _envoyer_duel,
     "tr_score": _envoyer_score,
     "tr_suivant": _suivant,
 }
@@ -1076,8 +1227,11 @@ def _attendus(etat):
     if etat["phase"] == "des":
         return [j for j in presents if str(j) not in etat["des"]
                 or (etat["options"].get(str(j)) and str(j) not in etat["choix"])]
-    if etat["phase"] == "boutique":
-        return [j for j in presents if str(j) in etat["boutiques"] and str(j) not in etat["achats"]]
+    if etat["phase"] in _PAUSES:
+        return [j for j in presents if (str(j) in etat["boutiques"] and str(j) not in etat["achats"])
+                or (str(j) in etat["a_distribuer"] and str(j) not in etat["distributions"])]
+    if etat["phase"] == "duel":
+        return [j for j in etat["duel"]["joueurs"] if str(j) not in etat["scores_duel"]]
     if etat["phase"] == "minijeu":
         return [j for j in presents if str(j) not in etat["scores"]]
     if etat["phase"] == "resultats":
@@ -1094,10 +1248,16 @@ def _armer(etat, maintenant):
         # Le temps que les pions avancent case par case sur le site (dé de 10, effets en route).
         cases = sum(len(l["chemin"]) for l in lignes)
         effets = sum(len(l["effets"]) for l in lignes)
-        etat["echeance"] = (maintenant + _D["deplacement_base"] + _D["deplacement_par_joueur"] * len(lignes)
-                            + _D.get("deplacement_par_case", 0) * cases + _D.get("deplacement_par_effet", 0) * effets)
-    elif phase == "boutique":
-        etat["echeance"] = maintenant + (_D["boutique"] if _attendus(etat) else _D["absent"])
+        etat["echeance"] = (maintenant + _D["deplacement_base"] + _rythme(len(lignes)) * (
+            _D["deplacement_par_joueur"] * len(lignes) + _D.get("deplacement_par_case", 0) * cases
+            + _D.get("deplacement_par_effet", 0) * effets))
+    elif phase in _PAUSES:
+        etat["echeance"] = maintenant + (_D[phase] if _attendus(etat) else _D["absent"])
+    elif phase == "duel":
+        m = etat["duel"]["jeu"]
+        etat["echeance"] = maintenant + m["consignes"] + m["duree"] + m["marge"]
+    elif phase == "duel_fin":
+        etat["echeance"] = maintenant + _D["duel_fin"]
     elif phase == "minijeu":
         m = etat["minijeu"]
         etat["echeance"] = etat["fin_minijeu"] = maintenant + m["consignes"] + m["duree"] + _M["marge"]
@@ -1129,10 +1289,23 @@ def tr_expirer(etat, maintenant):
             etat["echeance"] = maintenant + _D["des"]
             return ev
         _deplacer(etat, ev, maintenant)
-    elif phase == "deplacement":
+    elif phase in ("deplacement", "duel_fin"):
         _apres_deplacement(etat, ev, maintenant)
-    elif phase == "boutique":
-        _lancer_minijeu(etat, ev, maintenant)
+    elif phase == "duel":
+        _finir_duel(etat, ev, maintenant)
+    elif phase in _PAUSES:
+        # Ceux qui n ont pas choisi qui boit : le hasard choisit pour eux.
+        oublis = [j for j in _presents(etat) if str(j) in etat["a_distribuer"] and str(j) not in etat["distributions"]]
+        servis = False
+        for j in oublis:
+            autres = [k for k in _presents(etat) if k != j]
+            if autres:
+                _servir(etat, ev, j, [random.choice(autres) for _ in range(etat["a_distribuer"][str(j)])])
+                servis = True
+        if servis:
+            etat["echeance"] = maintenant + _D["apres_distribution"]
+        else:
+            _lancer_minijeu(etat, ev, maintenant)
     elif phase == "minijeu":
         _classer_minijeu(etat, ev, maintenant)
     elif phase == "resultats":
@@ -1158,7 +1331,7 @@ def tr_joueur_parti(etat, index, maintenant):
             # Souvent une simple coupure : son score a encore le temps d arriver.
             etat["echeance"] = min(etat["echeance"], max(maintenant + _D["absent"], _fin_attente_coupes(etat)))
         return
-    if etat["phase"] in ("des", "boutique", "resultats") and not _attendus(etat):
+    if etat["phase"] in ("des", "resultats") + _PAUSES and not _attendus(etat):
         etat["echeance"] = min(etat["echeance"] or maintenant, maintenant + _D["absent"])
 
 

@@ -804,6 +804,17 @@ def cerveau_tournee(etat, i, mem):
             sans = [k for k, o in enumerate(options) if not o.get("peage")]
             return lent({"type": "tr_chemin", "choix": random.choice(sans or list(range(len(options))))}, 1.5, 4.0)
         return None
+    if phase == "duel":
+        jeu = etat["duel"]["jeu"]
+        if i in etat["duel"]["joueurs"] and str(i) not in etat["scores_duel"]:
+            return lent({"type": "tr_duel", "score": _tr_score(jeu)},
+                        jeu["consignes"] + jeu["duree"] * 0.5, jeu["consignes"] + jeu["duree"] * 0.9)
+        return None
+    if phase in ("boutique", "distribution") and str(i) in etat["a_distribuer"] and str(i) not in etat["distributions"]:
+        autres = [j for j in range(etat["nb_joueurs"]) if j != i and not etat["partis"][j]]
+        if autres:
+            return lent({"type": "tr_distribuer", "cibles": [random.choice(autres) for _ in range(etat["a_distribuer"][str(i)])]},
+                        2.0, 5.0)
     if phase == "boutique":
         cle = str(i)
         if cle in etat["boutiques"] and cle not in etat["achats"]:

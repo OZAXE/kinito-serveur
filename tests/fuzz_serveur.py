@@ -61,7 +61,7 @@ TYPES = [
     "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_faute",
     "mm_retirer", "mm_suivant",
     # La Tournee
-    "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant",
+    "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
     "lg_demarrer", "lg_pret", "lg_nuit", "lg_potion", "lg_tir", "lg_voter", "lg_suivant",
     # Pichenette FC

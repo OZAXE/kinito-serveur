@@ -6,6 +6,7 @@ fuient pas avant les resultats, et que les regles tiennent (deplacements,
 capsule d or, cases, objets, boutiques, gains du mini-jeu, fin).
 Usage : python tests/tournee_essai.py [nombre de parties]
 """
+import json
 import os
 import random
 import sys
@@ -56,6 +57,8 @@ def verifier_config():
     for e in list(T.TR_CONFIG["chance"]) + list(T.TR_CONFIG["evenements_plateau"]):
         assert "—" not in e["texte"] and "cul sec" not in e["texte"].lower(), e
     assert T._FACES == 10
+    for d in T._DUEL["jeux"]:
+        assert T._minijeu(d["id"]) and d["sens"] == T._minijeu(d["id"])["sens"] and d["duree"] <= 12 and "—" not in d["regle"], d
     for o in T.TR_CONFIG["objets"]:
         assert o["prix"] > 0 and o["nom"] and o["icone"] and "—" not in o["texte"] + o["nom"], o
     # La Terrasse ne vend rien pour voler.
@@ -86,6 +89,14 @@ def verifier(etat):
     assert len(pub["plateau"]) == n and pub["carte"]["id"] == etat["plateau"]
     if etat["videur"] is not None:
         assert 0 < etat["videur"] < n
+    if etat["phase"] in ("duel", "duel_fin"):
+        a, b = etat["duel"]["joueurs"]
+        assert a != b and pub["duel"]["jeu"]["graine"] and len(pub["duel"]["faits"]) == 2
+        assert "scores_duel" not in pub and (etat["phase"] == "duel") == (pub["duel"]["resultat"] is None), "le duel fuit"
+    else:
+        assert pub["duel"] is None
+    if etat["phase"] == "distribution":
+        assert etat["a_distribuer"] and not etat["boutiques"]
     if etat["phase"] == "minijeu":
         assert pub["resultat_minijeu"] is None and "scores" not in pub, "les scores fuient"
         assert pub["minijeu"] and pub["minijeu"]["graine"]
@@ -183,7 +194,7 @@ def partie(n, graine):
                 T.tr_joueur_revenu(etat, i, t)
             elif sum(not p for p in etat["partis"]) > 1:
                 T.tr_joueur_parti(etat, i, t)
-        elif r < 0.12 or phase == "deplacement":
+        elif r < 0.12 or phase in ("deplacement", "duel_fin"):
             t = etat["echeance"] + 0.1
             T.tr_expirer(etat, t)
         elif phase == "des":
@@ -196,6 +207,17 @@ def partie(n, graine):
                                       "valeur": random.choice([1, 5, 10, 0, 11, "a", True])}, t)
             else:
                 T.tr_action(etat, i, {"type": "tr_lancer", "des": random.choice([1, 2, 2, None])}, t)
+        elif phase == "duel":
+            tout = sum(etat["pieces"]), sum(etat["capsules"])
+            T.tr_action(etat, i, {"type": "tr_duel", "score": score_hasard(etat["duel"]["jeu"])}, t)
+            assert tout == (sum(etat["pieces"]), sum(etat["capsules"])), "un duel ne cree ni pieces ni capsules"
+        elif phase in ("boutique", "distribution") and random.random() < 0.5:
+            nb = etat["a_distribuer"].get(str(i), 1)
+            c = random.choice([[random.randrange(n) for _ in range(nb)], [i] * nb, [], None, "ab", [True] * nb, [9] * nb])
+            avant_g = sum(etat["gorgees"])
+            res = T.tr_action(etat, i, {"type": "tr_distribuer", "cibles": c}, t)
+            servi = any(m["msg"]["type"] == "tr_distribution" for m in res)
+            assert sum(etat["gorgees"]) - avant_g == (nb if servi else 0)
         elif phase == "boutique":
             offre = etat["boutiques"].get(str(i))
             o = random.choice(([s["id"] for s in offre["stock"]] if offre else []) + [None, "taxi", "x", 4])
@@ -416,15 +438,7 @@ def scenario_retournements():
     eff = {"type": "evenement"}
     T._appliquer(e, 0, T._EVENEMENTS["vol_capsule"], eff, rng)
     assert e["capsules"] == [1, 2, 1] and eff["victime"] == 1
-    # Duel dans la Cave : pour une capsule si le perdant en a une.
     cs = cases(e)
-    duel = [c["id"] for c in cs if c["type"] == "duel"][0]
-    avant = sum(e["capsules"])
-    effets = []
-    T._effet_case(e, 0, duel, effets, rng)
-    d = effets[0]
-    assert d["type"] == "duel" and sum(e["capsules"]) == avant
-    assert d.get("capsules") == 1 or "pieces" in d
     # Le videur : s arreter dessus renvoie au depart, passer devant coute des pieces.
     e["videur"] = 5
     e["capsule_case"] = 30
@@ -451,6 +465,120 @@ def scenario_retournements():
     effets = []
     T._effet_case(e, 2, t["id"], effets, rng)
     assert e["positions"][2] == t["vers"] and effets[0]["type"] == "trappe"
+
+
+def scenario_prix_et_rythme():
+    """Capsule a 15 pieces en 5 tours, 20 sinon, la promo retire 5 ; a 8, le deplacement dure comme a 4."""
+    for tours, prix in ((5, 15), (10, 20), (15, 20)):
+        e = T.tr_initialiser(["A", "B"], 0, tours=tours, plateau="terrasse")
+        assert T.tr_etat_public(e, 0)["prix_capsule"] == prix
+        vieux = T.TR_PLATEAUX["terrasse"]["evenements_plateau"]
+        T.TR_PLATEAUX["terrasse"]["evenements_plateau"] = {"tous_les": 1, "liste": ["promo_capsule"]}
+        try:
+            T._evenement_plateau(e, random.Random(1))
+        finally:
+            T.TR_PLATEAUX["terrasse"]["evenements_plateau"] = vieux
+        assert T._prix(e) == prix - 5 and str(prix - 5) + " pièces" in e["evenement_plateau"]["texte"]
+    durees = {}
+    for n in (2, 4, 6, 8):
+        total = 0
+        for g in range(60):
+            e = T.tr_initialiser([str(k) for k in range(n)], 0, tours=5, plateau="pub")
+            e["des"] = {str(k): 6 for k in range(n)}
+            T._deplacer(e, [], 0, random.Random(g))
+            total += e["echeance"]
+        durees[n] = total / 60
+        assert e["deplacements"]["rythme"] == {2: 1, 4: 1, 6: 0.67, 8: 0.5}[n]
+    assert durees[2] < durees[4] and abs(durees[8] - durees[4]) < 2, durees
+
+
+def scenario_duel():
+    """Un duel se joue sur les deux telephones : le meilleur score gagne, secret jusqu a la fin."""
+    def lancer(plateau="pub", n=3):
+        e = T.tr_initialiser(["A", "B", "C"][:n], 0, tours=5, plateau=plateau)
+        case = [c["id"] for c in cases(e) if c["type"] == "duel"][0]
+        effets = []
+        T._effet_case(e, 0, case, effets, random.Random(2))
+        assert effets == [{"type": "duel", "adversaire": e["duels"][0][1]}]
+        T._apres_deplacement(e, [], 100)
+        assert e["phase"] == "duel" and e["duel"]["joueurs"][0] == 0
+        return e, e["duel"]["joueurs"][1]
+    for sens in ("petit", "grand"):
+        e, k = lancer()
+        e["duel"]["jeu"]["sens"] = sens
+        autre = 3 - k
+        assert T.tr_action(e, autre, {"type": "tr_duel", "score": 1}, 101) == [], "un spectateur ne joue pas"
+        res = T.tr_action(e, 0, {"type": "tr_duel", "score": 20}, 101)
+        assert [m["a"] for m in res] == [0] and '"faits": [true, false]' in json.dumps(T.tr_etat_public(e, 101))
+        assert T.tr_action(e, 0, {"type": "tr_duel", "score": 1}, 101) == [], "un seul score"
+        T.tr_action(e, k, {"type": "tr_duel", "score": 30}, 102)
+        r = e["duel"]["resultat"]
+        assert e["phase"] == "duel_fin" and r["gagnant"] == (0 if sens == "petit" else k)
+        assert e["pieces"][r["gagnant"]] == 15 and e["pieces"][r["perdant"]] == 5
+        assert e["gorgees"][r["perdant"]] == r["boit"] == T.TR_PLATEAUX["pub"]["boire"]["duel"]
+        T.tr_expirer(e, e["echeance"])
+        assert e["phase"] == "minijeu"
+    # Match nul (meme score, ou personne n a joue) : rien ne bouge. Sans score, on perd.
+    e, k = lancer()
+    T.tr_expirer(e, e["echeance"])
+    assert e["duel"]["resultat"]["gagnant"] is None and e["pieces"] == [10] * 3 and e["gorgees"] == [0] * 3
+    e, k = lancer()
+    T.tr_joueur_parti(e, 0, 101)
+    T.tr_action(e, k, {"type": "tr_duel", "score": 0}, 102)
+    assert e["phase"] == "duel", "un duelliste coupe est attendu"
+    T.tr_expirer(e, e["echeance"])
+    assert e["duel"]["resultat"]["gagnant"] == k
+    # Dans la Cave, pour une capsule si le perdant en a une.
+    e, k = lancer("cave")
+    e["capsules"] = [1, 1, 1]
+    T.tr_action(e, k, {"type": "tr_duel", "score": 5}, 101)
+    T.tr_expirer(e, e["echeance"])
+    assert e["capsules"][k] == 2 and e["capsules"][0] == 0 and e["pieces"] == [10] * 3
+    # Deux duels le meme tour : l un apres l autre. Un duelliste parti avant : annule.
+    e, k = lancer()
+    e["duels"] = [[1, 2], [2, 0]]
+    T.tr_expirer(e, e["echeance"])
+    T.tr_expirer(e, e["echeance"])
+    assert e["phase"] == "duel" and e["duel"]["joueurs"] == [1, 2]
+    T.tr_expirer(e, e["echeance"])
+    T.tr_joueur_parti(e, 0, e["echeance"])
+    T.tr_expirer(e, e["echeance"])
+    assert e["phase"] == "minijeu"
+
+
+def scenario_distribution():
+    """Case Tournee : on choisit qui boit, et c est compte."""
+    def lancer(n):
+        e = T.tr_initialiser(["A", "B", "C"][:n], 0, tours=5, plateau="cave")
+        case = [c["id"] for c in cases(e) if c["type"] == "tournee"][0]
+        effets = []
+        T._effet_case(e, 0, case, effets, random.Random(2))
+        T._apres_deplacement(e, [], 100)
+        return e, effets[0]
+    e, ef = lancer(2)
+    assert ef["cible"] == 1 and e["gorgees"] == [0, 3] and e["phase"] == "minijeu", "a deux, l autre boit"
+    e, ef = lancer(3)
+    assert e["phase"] == "distribution" and e["gorgees"] == [0, 0, 0] and "cible" not in ef
+    for faux in ([1, 2], [0, 1, 2], [1, 1, 7], None):
+        assert T.tr_action(e, 0, {"type": "tr_distribuer", "cibles": faux}, 101)[0]["msg"]["type"] == "erreur"
+    assert T.tr_action(e, 1, {"type": "tr_distribuer", "cibles": [2, 2, 2]}, 101) == []
+    T.tr_action(e, 0, {"type": "tr_distribuer", "cibles": [1, 2, 2]}, 101)
+    assert e["gorgees"] == [0, 1, 2] and e["phase"] == "distribution" and e["echeance"] == 103.5
+    assert T.tr_action(e, 0, {"type": "tr_distribuer", "cibles": [1, 2, 2]}, 102) == []
+    T.tr_expirer(e, 103.6)
+    assert e["phase"] == "minijeu" and sum(e["gorgees"]) == 3
+    # Il oublie de choisir : le hasard, puis le mini-jeu.
+    e, ef = lancer(3)
+    T.tr_expirer(e, e["echeance"])
+    assert sum(e["gorgees"]) == 3 and e["gorgees"][0] == 0 and e["phase"] == "distribution"
+    T.tr_expirer(e, e["echeance"])
+    assert e["phase"] == "minijeu" and sum(e["gorgees"]) == 3
+    # Il est parti : personne ne boit, on avance.
+    e, ef = lancer(3)
+    T.tr_joueur_parti(e, 0, 101)
+    assert e["echeance"] == 101 + T._D["absent"]
+    T.tr_expirer(e, e["echeance"])
+    assert e["phase"] == "minijeu" and sum(e["gorgees"]) == 0
 
 
 def scenario_deux_des():
@@ -539,6 +667,9 @@ def main():
     scenario_chemins()
     scenario_peage()
     scenario_objets()
+    scenario_prix_et_rythme()
+    scenario_duel()
+    scenario_distribution()
     scenario_deux_des()
     scenario_messages_tordus()
     scenario_coupure_minijeu()
