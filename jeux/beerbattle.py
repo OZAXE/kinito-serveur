@@ -16,6 +16,12 @@ BB_TAILLE = 6           # plateau 6x6 jusqu a 5 joueurs...
 BB_TAILLE_GRANDE = 8    # ... 8x8 avec deux paquets de 6 a 8 joueurs
 BB_JOUEURS_MAX = 8
 BB_VERRE_MAX = 20       # gorgees pour etre elimine
+# « Derniere tournee » : quand chacun a joue BB_TOURS_AVANT_TOURNEE tours, tout
+# le monde boit a la fin de chacun de ses tours. Sans elle, une partie a 8
+# durait une demi-heure, dont l essentiel a regarder pour le premier elimine.
+BB_TOURS_AVANT_TOURNEE = 4
+BB_GORGEES_TOURNEE = 2
+BB_GROS_COUP = 8        # a partir de la, l attaque est annoncee en grand
 
 
 def bb_format(nb_joueurs):
@@ -94,6 +100,8 @@ def bb_initialiser(nb_joueurs):
         "joueur_courant": 0,
         "joueur_en_placement": 0,
         "action_faite": False,
+        "tours": [0] * nb_joueurs,          # tours finis par chacun
+        "derniere_tournee": False,
         "message": "",
     }
  
@@ -148,6 +156,29 @@ def bb_mi_verre(etat, cible):
     restant = BB_VERRE_MAX - etat["verres"][cible]
     degats = (restant + 1) // 2     # arrondi superieur
     bb_appliquer_gorgees(etat, cible, degats)
+    return degats
+
+
+def bb_gorgees_texte(nombre):
+    return f"{nombre} gorgée" + ("s" if nombre > 1 else "")
+
+
+async def bb_annoncer_coup(code_salon, salon, diffuser, auteur, cible, gorgees, nature):
+    """
+    Raconte un coup a toute la table, AVANT l etat qui l applique : au coup
+    fatal, seule la victoire est envoyee ensuite. La page ne le montre en
+    grand que s il est gros ou s il elimine. nature : cc_mains_nues, cc_gorgee,
+    arme, as, joker, ou tournee (la derniere tournee, sans auteur).
+    """
+    await diffuser(code_salon, {
+        "type": "bb_coup",
+        "auteur": auteur,
+        "cible": cible,
+        "gorgees": gorgees,
+        "nature": nature,
+        "gros": gorgees >= BB_GROS_COUP,
+        "ko": salon["etat"]["elimine"][cible],
+    })
  
  
 def bb_etat_public(salon):
@@ -179,6 +210,11 @@ def bb_etat_public(salon):
         "max_cartes": etat["max_cartes"],
         "taille": bb_taille(etat),
         "verre_max": BB_VERRE_MAX,
+        # Tour de table en cours, celui du joueur en lice le moins avance.
+        "tour": 1 + min((t for i, t in enumerate(etat["tours"]) if not etat["elimine"][i]), default=0),
+        "tours_avant_tournee": BB_TOURS_AVANT_TOURNEE,
+        "derniere_tournee": etat["derniere_tournee"],
+        "gorgees_tournee": BB_GORGEES_TOURNEE,
         "partis": [i in bb_absents(salon) for i in range(etat["nb_joueurs"])],
         "message": etat.get("message", ""),
     }
@@ -365,10 +401,12 @@ async def bb_as_deplacer_frapper(code_salon, salons, diffuser, joueur, ligne, co
         return
 
     # Mi-verre sur la cible
-    bb_mi_verre(etat, cible)
+    degats = bb_mi_verre(etat, cible)
     etat["mains"][idx].pop(index_carte)
     etat["action_faite"] = True
-    etat["message"] = f"{salon['joueurs'][idx]['nom']} fonce à l'As sur {salon['joueurs'][cible]['nom']}"
+    etat["message"] = (f"{salon['joueurs'][idx]['nom']} fonce à l'As sur {salon['joueurs'][cible]['nom']}"
+                       f" (mi-verre, {bb_gorgees_texte(degats)})")
+    await bb_annoncer_coup(code_salon, salon, diffuser, idx, cible, degats, "as")
 
     if await bb_verifier_victoire(code_salon, salons, diffuser):
         return
@@ -393,19 +431,21 @@ async def bb_attaquer(code_salon, salons, diffuser, joueur, cible, index_carte, 
         return
  
     main = etat["mains"][idx]
+    nom, victime = salon["joueurs"][idx]["nom"], salon["joueurs"][cible]["nom"]
  
     if type_attaque == "cc_mains_nues":
         degats = 5 if bb_plateau_vide(etat) else 1
         bb_appliquer_gorgees(etat, cible, degats)
-        etat["message"] = f"{salon['joueurs'][idx]['nom']} frappe à mains nues ({degats})"
+        etat["message"] = f"{nom} frappe {victime} à mains nues ({bb_gorgees_texte(degats)})"
  
     elif type_attaque == "cc_gorgee":
         carte = bb_carte_main(etat, idx, index_carte, ("gorgee",))
         if carte is None:
             return
-        bb_appliquer_gorgees(etat, cible, carte["valeur"])
+        degats = carte["valeur"]
+        bb_appliquer_gorgees(etat, cible, degats)
         main.pop(index_carte)
-        etat["message"] = f"{salon['joueurs'][idx]['nom']} attaque ({carte['valeur']} gorgées)"
+        etat["message"] = f"{nom} attaque {victime} ({bb_gorgees_texte(degats)})"
  
     elif type_attaque == "arme":
         # index_carte = carte gorgee ; le serveur verifie la portee via l arme la plus adaptee
@@ -422,14 +462,14 @@ async def bb_attaquer(code_salon, salons, diffuser, joueur, cible, index_carte, 
             degats = carte["valeur"]
         bb_appliquer_gorgees(etat, cible, degats)
         main.pop(index_carte)
-        etat["message"] = f"{salon['joueurs'][idx]['nom']} tire ({degats} gorgées)"
+        etat["message"] = f"{nom} tire sur {victime} ({bb_gorgees_texte(degats)})"
  
     elif type_attaque == "as":
         if bb_carte_main(etat, idx, index_carte, ("as",)) is None:
             return
-        bb_mi_verre(etat, cible)
+        degats = bb_mi_verre(etat, cible)
         main.pop(index_carte)
-        etat["message"] = f"{salon['joueurs'][idx]['nom']} frappe à l'As (mi-verre)"
+        etat["message"] = f"{nom} frappe {victime} à l'As (mi-verre, {bb_gorgees_texte(degats)})"
  
     elif type_attaque == "joker":
         # Le Joker se tire avec une arme posee, cible a portee (regle et page).
@@ -437,14 +477,15 @@ async def bb_attaquer(code_salon, salons, diffuser, joueur, cible, index_carte, 
             return
         if bb_arme_a_portee(etat, idx, cible) is None:
             return
-        bb_mi_verre(etat, cible)
+        degats = bb_mi_verre(etat, cible)
         main.pop(index_carte)
-        etat["message"] = f"{salon['joueurs'][idx]['nom']} tire au Joker (mi-verre)"
+        etat["message"] = f"{nom} tire au Joker sur {victime} (mi-verre, {bb_gorgees_texte(degats)})"
 
     else:
         return      # type d attaque inconnu : rien ne se passe
 
     etat["action_faite"] = True
+    await bb_annoncer_coup(code_salon, salon, diffuser, idx, cible, degats, type_attaque)
  
     # Verifie la victoire
     if await bb_verifier_victoire(code_salon, salons, diffuser):
@@ -528,13 +569,40 @@ async def bb_ramasser(code_salon, salons, diffuser, joueur, decision, index_echa
         etat["mains"][idx][index_echange] = carte_sol
  
     # Fin du tour : joueur suivant non elimine (et present)
-    bb_joueur_suivant(etat, bb_absents(salon))
-    etat["action_faite"] = False
-    etat["message"] = ""
+    etat["message"] = await bb_finir_tour(code_salon, salon, diffuser)
+    if await bb_verifier_victoire(code_salon, salons, diffuser):
+        return
     await diffuser(code_salon, bb_etat_public(salon))
     await bb_envoyer_mains(code_salon, salons)
  
  
+async def bb_finir_tour(code_salon, salon, diffuser):
+    """
+    Le joueur courant a fini son tour (ou l a laisse passer) : il boit si la
+    derniere tournee est lancee, puis la main passe. Rend le texte a afficher
+    ("" s il n a rien bu). A l appelant de verifier la victoire.
+    """
+    etat = salon["etat"]
+    idx = etat["joueur_courant"]
+    absents = bb_absents(salon)
+    texte = ""
+    # Seul present face a des absents, il va gagner (BB_DELAI_SEUL) : la
+    # tournee ne doit pas l eliminer pendant qu il attend.
+    if etat["derniere_tournee"] and not etat["elimine"][idx] and bb_seul_present(salon) is None:
+        bb_appliquer_gorgees(etat, idx, BB_GORGEES_TOURNEE)
+        texte = f"Dernière tournée : {salon['joueurs'][idx]['nom']} prend {bb_gorgees_texte(BB_GORGEES_TOURNEE)}"
+        if etat["elimine"][idx]:
+            await bb_annoncer_coup(code_salon, salon, diffuser, None, idx, BB_GORGEES_TOURNEE, "tournee")
+    etat["tours"][idx] += 1
+    # Un absent ne joue pas : il ne doit pas retarder la tournee des autres.
+    if all(t >= BB_TOURS_AVANT_TOURNEE for i, t in enumerate(etat["tours"])
+           if not etat["elimine"][i] and i not in absents):
+        etat["derniere_tournee"] = True
+    bb_joueur_suivant(etat, absents)
+    etat["action_faite"] = False
+    return texte
+
+
 def bb_joueur_suivant(etat, absents=()):
     """
     Passe au joueur suivant non elimine, en sautant les places vides :
@@ -660,9 +728,10 @@ async def bb_passer_inactif(code_salon, index):
         bb_avancer_placement(salon, inactif=index)
         etat["message"] = nom + " n'a pas joué : pion placé au hasard."
     else:
-        bb_joueur_suivant(etat, bb_absents(salon))
-        etat["action_faite"] = False
-        etat["message"] = nom + " n'a pas joué : son tour passe."
+        bu = await bb_finir_tour(code_salon, salon, diffuser)
+        etat["message"] = nom + " n'a pas joué : son tour passe." + (f" {bu}." if bu else "")
+        if await bb_verifier_victoire(code_salon, salons, diffuser):
+            return
     await diffuser(code_salon, bb_etat_public(salon))
     await bb_envoyer_mains(code_salon, salons)
 

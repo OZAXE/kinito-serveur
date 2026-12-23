@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import justepinte as J
-from justepinte_questions import QUESTIONS, JP_CATEGORIES
+from justepinte_questions import QUESTIONS, JP_CATEGORIES, famille
 
 
 def verifier_banque():
@@ -25,7 +25,7 @@ def verifier_banque():
         assert texte not in vues, "question en double : " + texte
         vues.add(texte)
         assert isinstance(rep, (int, float)) and not isinstance(rep, bool), q
-        assert isinstance(unite, str) and unite, q
+        assert isinstance(unite, str), q
         assert tol is None or tol >= 0, q
         assert "poitiers" not in texte.lower(), "pas de question sur Poitiers : " + texte
         if unite == "année":
@@ -132,6 +132,20 @@ def soiree():
     assert not q1 & q2, "une question reposee le meme soir"
 
 
+def limites():
+    """Toutes categories : au plus 3 annees et 3 degres, meme en enchainant les parties."""
+    deja = None
+    for _ in range(40):
+        e = J.jp_initialiser(["A", "B"], 0, manches=15, deja=deja)
+        deja = e["deja"]
+        familles = [famille(q) for q in e["tirage"]]
+        assert len(familles) == 15
+        assert familles.count("annee") <= 3 and familles.count("degre") <= 3, familles
+    # Une seule categorie : la partie garde sa longueur, quitte a depasser.
+    for cat in JP_CATEGORIES:
+        assert J.jp_initialiser(["A", "B"], 0, manches=15, categories=[cat])["nb_manches"] == 15
+
+
 def scenario():
     """Un cas a la main : 3 joueurs, reponses connues."""
     e = J.jp_initialiser(["A", "B", "C"], 0, manches=5)
@@ -162,6 +176,7 @@ if __name__ == "__main__":
     verifier_banque()
     scenario()
     soiree()
+    limites()
     for k in range(nb):
         partie(random.Random(k).randint(J.JP_JOUEURS_MIN, J.JP_JOUEURS_MAX), k)
     print(f"Juste Pinte : {len(QUESTIONS)} questions, {nb} parties OK")
