@@ -22,7 +22,8 @@
     "vote": 25,
     "revelation": 12,
     "absent": 3,
-    "retour": 10
+    "retour": 10,
+    "arrivee": 20
   },
   "points": {
     "bon_pari": 1

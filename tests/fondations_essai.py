@@ -541,6 +541,29 @@ async def essai_places_et_retours():
         serveur.salons.clear()
 
 
+async def essai_retardataires():
+    print("Retardataires : ils s assoient en pleine partie (Juste Pinte, Qui de nous ?)")
+    for jeu, p, action in (("justepinte", "jp", {"type": "jp_repondre", "valeur": 3}),
+                           ("quidenous", "qn", {"type": "qn_voter", "cible": 0, "pari": 0})):
+        await serveur.demarrage(StockageMemoire())
+        code = (await serveur.creer_salon())["code"]
+        assis = [await entrer(code, "P%d" % k) for k in range(7)]
+        await envoyer(code, assis[0][0], {"type": p + "_demarrer"})
+        salon = serveur.salons[code]
+        assis[0][1].recus.clear()
+        huit, wh = await entrer(code, "Huit")
+        vus = [m for m in assis[0][1].recus if m["type"] == p + "_etat"]
+        verifier(vus and vus[-1]["joueurs"][-1] == "Huit", f"  {jeu} : toute la table voit l arrivant s asseoir")
+        await envoyer(code, huit, action)
+        verifier("7" in salon["etat"]["reponses" if p == "jp" else "votes"], "  il joue tout de suite")
+        await entrer(code, "Neuf")
+        verifier(salon["etat"]["nb_joueurs"] == 8, "  a 8 presents, le suivant regarde")
+        await partir(code, assis[3][0])
+        verifier(salon["etat"]["noms"][8:] == ["Neuf"], "  une place se libere : il s assoit")
+        serveur.arreter_minuteurs(salon)
+        serveur.salons.clear()
+
+
 async def essai_retours_en_partie():
     print("Retour en partie : les autres le voient, et le minuteur repart toujours")
     await serveur.demarrage(StockageMemoire())
@@ -577,6 +600,7 @@ async def principal():
     await essai_tables()
     await essai_changer_de_jeu_apres_abandon()
     await essai_places_et_retours()
+    await essai_retardataires()
     await essai_retours_en_partie()
     url = os.environ.get("TEST_DATABASE_URL")
     if url:

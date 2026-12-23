@@ -352,8 +352,31 @@ def qn_expirer(etat, maintenant):
 
 
 # =============================================================
-# DEPARTS ET RETOURS
+# ARRIVEES, DEPARTS ET RETOURS
 # =============================================================
+def qn_ajouter_joueur(etat, nom, maintenant):
+    """
+    Un retardataire s assoit : il joue des la manche en cours, avec les points
+    du dernier des presents (ni avantage, ni gorgees de fin perdues d avance).
+    Pendant une revelation, on ne l attend pas pour passer a la suite.
+    """
+    points = [etat["points"][j] for j in _presents(etat)] or etat["points"]
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    etat["suivants"].append(etat["phase"] == "revelation")
+    etat["points"].append(min(points, default=0))
+    etat["gorgees"].append(0)
+    etat["designations"].append(0)
+    if etat["resultat"] is not None:      # la revelation en cours : rien pour lui
+        etat["resultat"]["compte"].append(0)
+        etat["resultat"]["boit"].append(0)
+    etat["version"] += 1
+    etat["message"] = nom + " rejoint la partie."
+    if etat["phase"] == "vote":
+        etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["arrivee"])
+
+
 def qn_joueur_parti(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return

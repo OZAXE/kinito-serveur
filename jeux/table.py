@@ -39,6 +39,27 @@ def meme_prenom(a, b):
     return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
 
 
+def asseoir_spectateurs(salon, places, ajouter):
+    """
+    Assoit ceux qui attendent debout, dans l ordre d arrivee, tant qu il reste
+    une place. Les spectateurs repartis entre-temps sont retires et les suivants
+    renumerotes : sinon un seul spectateur (meme parti) decalait les index, et
+    plus aucun arrivant ne pouvait s asseoir de la soiree.
+    Renvoie True si quelqu un s est assis.
+    """
+    etat = salon["etat"]
+    nb = etat["nb_joueurs"]
+    debout = [j for j in salon["joueurs"][nb:] if not j.get("parti")]
+    salon["joueurs"][nb:] = debout
+    for k, j in enumerate(debout):
+        j["index"] = nb + k
+    libres = places - sum(1 for j in salon["joueurs"][:nb] if not j.get("parti"))
+    assis = debout[:max(0, libres)]
+    for j in assis:
+        ajouter(etat, j["nom"])
+    return bool(assis)
+
+
 async def envoyer(joueur, message):
     """
     Envoie un message a un seul joueur, sans jamais lever d exception.

@@ -58,7 +58,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
-  arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
+  arrivée à Picopoly). Même règle au Juste Pinte et à Qui de nous ? : l'arrivant joue dès la manche en cours, avec
+  les points du dernier des présents (`jp_ajouter_joueur`, `qn_ajouter_joueur`). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
 
 ### Joueur inactif (Kinito, Buckshot, BeerBattle)
 

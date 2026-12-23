@@ -100,6 +100,12 @@ def partie(n, graine):
                 J.jp_joueur_revenu(etat, i, t)
             elif sum(not p for p in etat["partis"]) > 1:
                 J.jp_joueur_parti(etat, i, t)
+        elif r < 0.06 and n < J.JP_JOUEURS_MAX:
+            # Un retardataire s assoit, au niveau du dernier des presents.
+            mini = min(etat["points"][j] for j in range(n) if not etat["partis"][j])
+            J.jp_ajouter_joueur(etat, f"J{n}", t)
+            n += 1
+            assert etat["points"][-1] == mini and etat["phase"] == avant_phase
         elif r < 0.12:
             t = etat["echeance"] + 0.1
             J.jp_expirer(etat, t)
@@ -157,10 +163,31 @@ def scenario():
     assert e["phase"] == "revelation" and e["gorgees"] == [2, 2, 4]
 
 
+def retardataire():
+    """D arrive pendant une question, E pendant la revelation."""
+    e = J.jp_initialiser(["A", "B", "C"], 0, manches=5)
+    e["points"] = [6, 2, 0]
+    J.jp_joueur_parti(e, 2, 0)          # C est parti : ses 0 point ne comptent pas
+    e["echeance"] = 5
+    J.jp_ajouter_joueur(e, "D", 1)
+    assert e["points"] == [6, 2, 0, 2] and e["echeance"] == 1 + J._D["arrivee"]
+    for i in (0, 1):
+        J.jp_action(e, i, {"type": "jp_repondre", "valeur": 1}, 2)
+    assert e["phase"] == "question", "on attend aussi la reponse de D"
+    J.jp_action(e, 3, {"type": "jp_repondre", "valeur": 2}, 2)
+    assert e["phase"] == "revelation"
+    J.jp_ajouter_joueur(e, "E", 3)
+    assert J.jp_etat_public(e, 3)["joueurs"] == ["A", "B", "C", "D", "E"]
+    for i in (0, 1, 3):
+        J.jp_action(e, i, {"type": "jp_suivant"}, 3)
+    assert e["phase"] == "question" and e["manche"] == 1, "E ne retient pas la table"
+
+
 if __name__ == "__main__":
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     verifier_banque()
     scenario()
+    retardataire()
     soiree()
     for k in range(nb):
         partie(random.Random(k).randint(J.JP_JOUEURS_MIN, J.JP_JOUEURS_MAX), k)

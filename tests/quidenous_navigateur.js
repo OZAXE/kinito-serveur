@@ -12,7 +12,8 @@
 //   3. la révélation montre le désigné, les votes (à découvert), les paris ;
 //   4. « Carte suivante » enchaîne jusqu'au classement final (titre de la soirée),
 //      « Rejouer » relance ;
-//   5. aucune erreur JavaScript.
+//   5. une retardataire s'assoit en pleine partie et joue ;
+//   6. aucune erreur JavaScript.
 const { chromium } = require('playwright');
 const { equiper, fermerResultat } = require('./outils_navigateur');
 const fs = require('fs');
@@ -158,6 +159,23 @@ async function attendreQue(test, delai, quoi) {
   await A.locator('button', { hasText: /^Rejouer$/ }).click({ force: true });
   await attendreQue(async () => (await etat(code)).phase === 'vote', 15000, 'nouvelle partie');
   verifier(true, 'Rejouer relance une partie');
+
+  // 5. Une retardataire arrive en pleine partie : elle joue tout de suite, et la table la voit.
+  const D = await nouvelle();
+  await D.goto(SITE + 'quidenous-3d-jeu.html?salon=' + code);
+  await D.fill('#pseudo', 'Dora');
+  await D.locator('button', { hasText: /^Rejoindre$/ }).first().click();
+  await A.waitForFunction(() => /Dora/.test(document.getElementById('joueurs').textContent), null, { timeout: 30000 });
+  verifier(true, 'Alice voit Dora s’asseoir en pleine partie');
+  const joue = await attendreQue(async () => {
+    if (!(await D.locator('.tuile.cible').count())) return false;
+    await voter(D, 0, 0);
+    await attendre(1200);
+    return /Tu désignes Alice/.test(await D.locator('#panneau').innerText());
+  }, 90000, 'Dora joue').catch(() => false);
+  verifier(joue, 'Dora, arrivée en retard, joue dans la partie en cours');
+  await capture(D, '5-retardataire');
+  await capture(A, '5-table');
 
   verifier(erreurs.length === 0, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.slice(0, 3).join(' | ') : ''));
   for (const n of navigateurs) await n.close();

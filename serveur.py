@@ -48,12 +48,12 @@ from conquete import (
 # Le Juste Pinte (estimation, une question chiffree par manche) : meme principe.
 from justepinte import (
     JP_JOUEURS_MIN, JP_JOUEURS_MAX, jp_etat_public, jp_reponse, jp_joueur_parti,
-    jp_joueur_revenu,
+    jp_joueur_revenu, jp_ajouter_joueur,
 )
 # Qui de nous ? (vote social) : meme principe.
 from quidenous import (
     QN_JOUEURS_MIN, QN_JOUEURS_MAX, qn_etat_public, qn_vote, qn_joueur_parti,
-    qn_joueur_revenu,
+    qn_joueur_revenu, qn_ajouter_joueur,
 )
 # La Tournee (party game plateau + mini-jeux) : meme principe.
 from tournee import (
@@ -78,7 +78,7 @@ from casino import (
 # La partie en ligne de chaque jeu (actions, minuteurs, messages) : un fichier par
 # jeu dans jeux/. jeux/table.py : les salons et les envois, communs a tous.
 from jeux.table import (
-    DELAI_ENVOI, brancher_signal, diffuser, envoyer, envoyer_indices, meme_prenom,
+    DELAI_ENVOI, asseoir_spectateurs, brancher_signal, diffuser, envoyer, envoyer_indices, meme_prenom,
     personne_a_table, salons, verrou,
 )
 from jeux.kinito import (
@@ -664,27 +664,6 @@ def _buckshot_arrivee(salon, joueur):
         bt_revenu(salon)      # la main etait peut-etre restee a un absent
 
 
-def asseoir_spectateurs(salon, places, ajouter):
-    """
-    Assoit ceux qui attendent debout, dans l ordre d arrivee, tant qu il reste
-    une place. Les spectateurs repartis entre-temps sont retires et les suivants
-    renumerotes : sinon un seul spectateur (meme parti) decalait les index, et
-    plus aucun arrivant ne pouvait s asseoir de la soiree.
-    Renvoie True si quelqu un s est assis.
-    """
-    etat = salon["etat"]
-    nb = etat["nb_joueurs"]
-    debout = [j for j in salon["joueurs"][nb:] if not j.get("parti")]
-    salon["joueurs"][nb:] = debout
-    for k, j in enumerate(debout):
-        j["index"] = nb + k
-    libres = places - sum(1 for j in salon["joueurs"][:nb] if not j.get("parti"))
-    assis = debout[:max(0, libres)]
-    for j in assis:
-        ajouter(etat, j["nom"])
-    return bool(assis)
-
-
 def _picolopoly_arrivee(salon, joueur):
     # Picolopoly : une partie dure une heure, on fait une place a
     # l arrivant (argent de depart, case Depart) tant qu on reste a 8.
@@ -696,6 +675,18 @@ def _casino_arrivee(salon, joueur):
     # Casino : on s assoit a tout moment avec ses jetons de depart, et on
     # joue des le coup suivant.
     asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
+
+
+def _justepinte_arrivee(salon, joueur=None):
+    # Des questions separees : le retardataire repond des celle en cours.
+    return salon["etat"]["phase"] != "fin" and asseoir_spectateurs(
+        salon, JP_JOUEURS_MAX, lambda etat, nom: jp_ajouter_joueur(etat, nom, time.time()))
+
+
+def _quidenous_arrivee(salon, joueur=None):
+    # Des cartes separees : le retardataire vote des celle en cours.
+    return salon["etat"]["phase"] != "fin" and asseoir_spectateurs(
+        salon, QN_JOUEURS_MAX, lambda etat, nom: qn_ajouter_joueur(etat, nom, time.time()))
 
 
 def relancer_minuteur(code_salon, salon):
@@ -936,10 +927,14 @@ async def _justepinte_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Sa reponse reste secrete jusqu a la revelation : elle ne revient qu a
-    # lui (page rechargee). Un arrivant en pleine partie regarde.
+    # lui (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "jp_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, jp_etat_public(etat, time.time()))
+    # Un arrivant agrandit la table : tout le monde doit le voir.
+    if nouveau:
+        await jp_publier(code_salon, [])
+    else:
+        await envoyer(joueur, jp_etat_public(etat, time.time()))
     rep = jp_reponse(etat, joueur["index"])
     if rep is not None:
         await envoyer(joueur, rep)
@@ -949,10 +944,14 @@ async def _quidenous_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son vote reste secret jusqu a la revelation : il ne revient qu a lui
-    # (page rechargee). Un arrivant en pleine partie regarde.
+    # (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "qn_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, qn_etat_public(etat, time.time()))
+    # Un arrivant agrandit la table : tout le monde doit le voir.
+    if nouveau:
+        await qn_publier(code_salon, [])
+    else:
+        await envoyer(joueur, qn_etat_public(etat, time.time()))
     vote = qn_vote(etat, joueur["index"])
     if vote is not None:
         await envoyer(joueur, vote)
@@ -1357,6 +1356,9 @@ async def _jp_parti(code_salon, index):
     etat = salons[code_salon]["etat"]
     if index < etat["nb_joueurs"]:
         jp_joueur_parti(etat, index, time.time())
+        # Une place se libere : le premier spectateur s assoit.
+        if _justepinte_arrivee(salons[code_salon]):
+            await envoyer_indices(code_salon)
         await jp_publier(code_salon, [])
 
 
@@ -1371,6 +1373,9 @@ async def _qn_parti(code_salon, index):
     etat = salons[code_salon]["etat"]
     if index < etat["nb_joueurs"]:
         qn_joueur_parti(etat, index, time.time())
+        # Une place se libere : le premier spectateur s assoit.
+        if _quidenous_arrivee(salons[code_salon]):
+            await envoyer_indices(code_salon)
         await qn_publier(code_salon, [])
 
 
@@ -1516,14 +1521,14 @@ JEUX = {
     "justepinte": Jeu(
         "justepinte", "Le Juste Pinte", "justepinte-3d-jeu.html", "jp_demarrer", _prefixe("jp_"),
         jp_demarrer, jp_traiter, _justepinte_instantane,
-        joueur_parti=_jp_parti, joueur_revenu=_jp_revenu,
+        joueur_parti=_jp_parti, joueur_revenu=_jp_revenu, arrivee=_justepinte_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("jp_minuteur",),
         programmer=jp_programmer, etat_public=jp_etat_public,
         min_joueurs=JP_JOUEURS_MIN, max_joueurs=JP_JOUEURS_MAX),
     "quidenous": Jeu(
         "quidenous", "Qui de nous ?", "quidenous-3d-jeu.html", "qn_demarrer", _prefixe("qn_"),
         qn_demarrer, qn_traiter, _quidenous_instantane,
-        joueur_parti=_qn_parti, joueur_revenu=_qn_revenu,
+        joueur_parti=_qn_parti, joueur_revenu=_qn_revenu, arrivee=_quidenous_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("qn_minuteur",),
         programmer=qn_programmer, etat_public=qn_etat_public,
         min_joueurs=QN_JOUEURS_MIN, max_joueurs=QN_JOUEURS_MAX),
