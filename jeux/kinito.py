@@ -65,6 +65,9 @@ SCORES_ANNONCABLES = [s for s in ECHELLE if s != SCORE_CHANGE_SENS]
 DIFFICULTES = {"facile": 0.5, "normal": 0.75, "difficile": 1.0}
 DIFFICULTE_DEFAUT = "difficile"
 
+# Apres un « Menteur ! », la page montre les des avant l ecran de resultat (ms).
+DELAI_REVELATION = 5500
+
 
 def appliquer_difficulte(etat, gorgees):
     """Ajuste le nombre de gorgees selon la difficulte du salon."""
@@ -379,6 +382,8 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
     etat = salon["etat"]
     nom_perdant = salon["joueurs"][index_perdant]["nom"]
     gorgees = appliquer_difficulte(etat, gorgees)
+    annonceur = etat["joueur_courant"]
+    accusateur = joueur_suivant(etat, annonceur)
 
     # Le prochain tour repart du joueur apres le perdant
     etat["joueur_courant"] = joueur_suivant(etat, index_perdant)
@@ -393,12 +398,15 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
         "gorgees": gorgees,         # None = cul sec (cas du 21)
         "score_reel": score_reel,   # None si on ne revele pas
         "score_base": score_base,
+        "index_annonceur": annonceur,
+        "index_accusateur": accusateur,
     }
     # Garde pour un joueur qui revient pendant l ecran de resultat.
     etat["dernier_resultat"] = resultat
     await diffuser(code_salon, resultat)
     await signaler(code_salon, "kinito", "manche", perdants=[nom_perdant],
-                   details={"gorgees": gorgees, "menteur": menteur})
+                   details={"gorgees": gorgees, "menteur": menteur,
+                            "delai": DELAI_REVELATION if score_reel is not None else None})
 
 
 def kinito_reprendre(etat):

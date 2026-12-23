@@ -648,8 +648,8 @@ def _kinito_arrivee(salon, joueur):
 
 
 def _buckshot_arrivee(salon, joueur):
-    # Buckshot n a pas de fin de partie : un arrivant laisse spectateur
-    # le resterait pour toujours. On lui fait donc une place, verre vide
+    # Un arrivant ne regarde pas les manches qui restent : on lui fait
+    # une place tout de suite, verre vide
     # (il sera le chargeur de la prochaine manche) et sans objet jusqu a
     # la prochaine distribution. Au-dela de 8 presents, il regarde.
     etat_courant = salon["etat"]
@@ -1469,7 +1469,7 @@ JEUX = {
         "buckshot", "Buckshot", "buckshot-3d-jeu.html", "bt_demarrer", _prefixe("bt_"),
         lambda code, m: bt_demarrer(code, salons, diffuser), _bt_traiter, _buckshot_instantane,
         joueur_parti=bt_joueur_parti, joueur_revenu=_bt_revenu, arrivee=_buckshot_arrivee,
-        minuteurs=("inactif",),
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("inactif",),
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
     "picolopoly": Jeu(
         "picolopoly", "Picopoly", "picolopoly-3d-jeu.html", "pp_demarrer", _prefixe("pp_"),
@@ -1935,11 +1935,13 @@ async def annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, det
         gorgees = {n: v for n, v in details["gorgees"].items() if v is None or (isinstance(v, int) and v > 0)}
     if not perdus:
         return
+    # Le temps que la page joue sa revelation (les des du Kinito), en ms.
+    attente = {"delai": details["delai"]} if details.get("delai") else {}
     try:
         # « joueurs » : toute la table, pour que l ecran de resultat (le meme
         # chez tous) liste aussi ceux qui ne boivent pas.
         await diffuser(table, {"type": "table_resultat", "jeu": jeu, "evt": type_evt, "gagnants": list(gagnants),
-                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents})
+                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents, **attente})
     except Exception:
         journal.exception("Annonce du resultat a la table %s", table)
 

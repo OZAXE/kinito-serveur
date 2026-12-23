@@ -328,9 +328,57 @@ async def essai_inactif():
         inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF = delais
 
 
+async def essai_kinito_revelation():
+    print("Kinito : apres « Menteur ! », les pages ont de quoi montrer les des")
+    code = "KIRE"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "demarrer"})
+    e = salon["etat"]
+    e.update(phase="annonce", score_reel=44, joueur_courant=1)
+    await serveur.traiter_message(code, j["Tom"], {"type": "annoncer", "score": 66})
+    await serveur.traiter_message(code, j["Zoe"], {"type": "reaction", "choix": "menteur"})
+    fin = ws["Lea"].de_type("fin_manche")[-1]
+    verifier((fin["index_annonceur"], fin["index_accusateur"], fin["score_reel"]) == (1, 2, 44), "qui annonce, qui accuse, le vrai score")
+    verifier(ws["Lea"].de_type("table_resultat")[-1].get("delai", 0) >= 3000, "  l ecran de resultat attend la revelation")
+    await serveur.traiter_message(code, j["Lea"], {"type": "nouvelle_manche"})
+    e.update(phase="annonce", premiere_annonce=False, annonce_precedente=66, joueur_courant=0)
+    await serveur.traiter_message(code, j["Lea"], {"type": "abandonner"})
+    verifier("delai" not in ws["Lea"].de_type("table_resultat")[-1], "  sans des a montrer, il n attend pas")
+    serveur.arreter_minuteurs(salon)
+
+
+async def essai_buckshot_fin():
+    print("Buckshot : cinq manches, la derniere double, un perdant")
+    code = "BTFI"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    noms = ["Lea", "Tom", "Zoe"]
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    for manche in range(1, 6):
+        verifier(e["phase"] == "composition" and e["manche"] == manche, f"manche {manche}")
+        await serveur.traiter_message(code, j[noms[e["chargeur"]]], {"type": "bt_composer", "total": 7, "reel": 0})
+        verifier(e["annonce_reel"] == 3, "  zero reelle demandee : trois sur sept imposees")
+        bues = sum(e["gorgees"])
+        while e["phase"] == "objets":
+            await serveur.traiter_message(code, j[noms[e["courant"]]], {"type": "bt_tirer", "cible": 1})
+        verifier(sum(e["gorgees"]) - bues == (6 if manche == 5 else 3), "  gorgees " + ("doublees" if manche == 5 else "simples"))
+    dernier = ws["Lea"].de_type("bt_etat")[-1]
+    verifier(dernier["phase"] == "fin" and dernier["perdants"] == [1], "partie finie : Tom, qui a tout bu, perd")
+    verifier(ws["Lea"].de_type("bt_manche_fin")[-1]["fini"] is True, "  annoncee dans le bilan de la manche")
+    await partir(code, salon, j["Tom"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    verifier(e["phase"] == "composition" and e["manche"] == 1 and e["nb_joueurs"] == 2, "Rejouer : partie neuve, sans la place vide")
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    verifier(salon["etat"] is e, "  mais pas en pleine partie")
+    serveur.arreter_minuteurs(salon)
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
+    await essai_kinito_revelation()
+    await essai_buckshot_fin()
     await essai_cartes()
     await essai_seul()
     await essai_tous_partis()
