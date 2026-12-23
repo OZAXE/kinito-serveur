@@ -51,6 +51,7 @@
   },
   "delai_grace": 2.5,
   "delai_absent": 3,
+  "delai_arrivee": 20,
   "texte_max": 80,
   "texte_vide": "...",
   "dessin": {

@@ -6,11 +6,12 @@ import asyncio
 import time
 
 from pichenette import (
-    PF_JOUEURS_MAX, PF_JOUEURS_MIN, choisir_spectateur, pf_action, pf_catalogue, pf_etat_public, pf_expirer,
-    pf_initialiser, pf_prochaine_echeance, pf_vue,
+    PF_JOUEURS_MAX, PF_JOUEURS_MIN, choisir_spectateur, pf_action, pf_ajouter_joueur, pf_catalogue,
+    pf_etat_public, pf_expirer,
+    pf_faire_entrer, pf_initialiser, pf_prochaine_echeance, pf_vue,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
     verrou,
 )
 
@@ -61,6 +62,18 @@ async def pf_demarrer(code_salon, message):
     await diffuser(code_salon, pf_catalogue())
     await envoyer_indices(code_salon)
     await pf_publier(code_salon, [])
+
+
+def pf_asseoir(salon, _joueur=None):
+    """Le retardataire attend au bord ; pendant les formations il peut entrer aussitot (sinon au tir suivant)."""
+    etat = salon["etat"]
+    if etat["phase"] == "fin":
+        return False
+    absents = sum(etat["partis"])
+    assis = asseoir_spectateurs(salon, PF_JOUEURS_MAX - absents, pf_ajouter_joueur)
+    if assis and etat["phase"] == "formation":
+        pf_faire_entrer(etat)
+    return assis
 
 
 async def pf_publier(code_salon, evenements):

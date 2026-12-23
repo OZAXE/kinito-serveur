@@ -319,6 +319,29 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
     return etat
 
 
+def td_ajouter_joueur(etat, nom, maintenant, rng=random):
+    """
+    Un retardataire n entre que pendant la premiere etape (chacun ecrit sa
+    phrase) : il apporte son album. Ensuite, les albums tournent deja et un de
+    plus aurait des pages en moins que les autres.
+    """
+    i = etat["nb_joueurs"]
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    etat["albums"].append([])
+    etat["envoyes"].append(False)
+    etat["brouillons"].append(None)
+    etat["suggestions"] += _tirer_phrases(etat, 1, rng)
+    etat["retards"].append(0)
+    etat["derniere_reaction"].append(0.0)
+    if etat["affectations"] and etat["affectations"][0] is not None:
+        etat["affectations"][0].append(i)
+    etat["fin_etape"] = max(etat["fin_etape"], maintenant + TD_CONFIG["delai_arrivee"])
+    etat["echeance"] = etat["fin_etape"] + TD_CONFIG["delai_grace"]
+    etat["version"] += 1
+
+
 def _duree(etat, nature, k=None):
     v = TD_CONFIG["vitesses"][etat["vitesse"]]
     if etat["mode"] == "speedrun":
@@ -804,7 +827,11 @@ TD_ACTIONS = {
 
 def td_action(etat, i, message, maintenant):
     fn = TD_ACTIONS.get(message.get("type"))
-    if fn is None or not isinstance(i, int) or not 0 <= i < etat["nb_joueurs"]:
+    if fn is None or not isinstance(i, int) or i < 0:
+        return []
+    # Celui qui regarde peut voter pendant la revelation, et rien d autre.
+    # On ne l attend pas : le vote se clot sans lui.
+    if i >= etat["nb_joueurs"] and fn is not _voter:
         return []
     ev = []
     avant = etat["version"]

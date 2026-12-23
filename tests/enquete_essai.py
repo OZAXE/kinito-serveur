@@ -398,6 +398,33 @@ async def essai_couche():
     await serveur.arret()
 
 
+def essai_renfort():
+    print("Retardataire : il entre en renfort")
+    e, t = en_cours(5, graine=8)
+    t += 60
+    rng = random.Random(5)
+    for j in e["joueurs"]:
+        for _ in range(2):
+            m.donner_indice(e, j["nom"], "essai", t, rng, m.CONFIG)
+    stock, tueur = len(e["pool"]), e["tueur"]
+    libre = next(p["id"] for p in m.PACKS[e["univers"]]["portraits"] if p["id"] not in {j["portrait"] for j in e["joueurs"]})
+    pris = e["joueurs"][0]["portrait"]
+    verifier(m.action(e, "Tard", {"type": "enq_portrait", "portrait": pris}, t) and len(e["joueurs"]) == 5, "un portrait déjà pris est refusé")
+    m.action(e, "Tard", {"type": "enq_portrait", "portrait": libre}, t)
+    v, p = m.vue_publique(e, t), m.vue_privee(e, "Tard", t)
+    verifier(v["joueurs"][-1]["renfort"] and not any(j["renfort"] for j in v["joueurs"][:5]), "tout le monde sait qu'il est arrivé après")
+    verifier(p["inscrit"] and p["role"] == "enqueteur" and e["tueur"] == tueur, "il enquête, le tueur ne change pas")
+    verifier(len(p["archive"]) == 2 and len(e["pool"]) == stock, "deux copies de plis, sans toucher au stock")
+    verifier(p.keys() == m.vue_privee(e, tueur, t).keys(), "même forme de message que les autres")
+    lea = e["joueurs"][0]["nom"]
+    err = m.action(e, lea, {"type": "enq_accuser", "suspect": "Tard", "arme": e["armes"][0], "lieu": e["lieux"][0]}, e["fin_a"] - 5)
+    verifier(err and err[0]["msg"]["type"] == "enq_erreur" and not e["accusations"], "on ne peut pas l'accuser")
+    verifier("Tard" not in m._candidats(e, "suspect"), "ni semer un faux sur lui")
+    verifier(m.action(e, lea, {"type": "enq_portrait", "portrait": libre}, t)[0]["msg"]["type"] == "enq_erreur", "un inscrit ne change pas de portrait en cours de route")
+    m.action(e, "Tard", {"type": "enq_accuser", **{"suspect": tueur, "arme": e["solution"]["arme"], "lieu": e["solution"]["lieu"]}}, e["fin_a"] - 5)
+    verifier(e["phase"] == "fin" and e["detective"] == "Tard", "il peut résoudre l'enquête")
+
+
 def essai_temoin_anonyme():
     print("Témoin anonyme")
     e, t = en_cours(6, 3)
@@ -1011,6 +1038,7 @@ essai_non_fuite()
 essai_stock_indices()
 essai_points_et_indices()
 essai_accusations()
+essai_renfort()
 essai_temoin_anonyme()
 essai_contre_expertise()
 essai_sabotages()

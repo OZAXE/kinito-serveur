@@ -6,11 +6,11 @@ import asyncio
 import time
 
 from telephone import (
-    TD_JOUEURS_MAX, TD_JOUEURS_MIN, td_action, td_etat_public, td_expirer, td_galerie,
+    TD_JOUEURS_MAX, TD_JOUEURS_MIN, td_action, td_ajouter_joueur, td_etat_public, td_expirer, td_galerie,
     td_initialiser, td_joueur_parti, td_joueur_revenu, td_prochaine_echeance, td_tache,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, meme_prenom, personne_a_table, salons,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, meme_prenom, personne_a_table, salons,
     signaler, verrou,
 )
 
@@ -53,6 +53,13 @@ async def td_demarrer(code_salon, message):
     await diffuser(code_salon, {"type": "td_demarree", "joueurs": noms})
     await envoyer_indices(code_salon)
     await td_publier(code_salon, [])
+
+
+def td_asseoir(salon, _joueur=None):
+    """Un retardataire n entre que pendant que chacun ecrit sa phrase ; ensuite il regarde et vote."""
+    etat = salon["etat"]
+    return etat["phase"] == "etape" and etat["etape"] == 0 and asseoir_spectateurs(
+        salon, TD_JOUEURS_MAX - sum(etat["partis"]), lambda e, nom: td_ajouter_joueur(e, nom, time.time()))
 
 
 async def td_envoyer_evenements(salon, code_salon, evenements):

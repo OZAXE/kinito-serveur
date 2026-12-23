@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [presents_navigateur, profils_navigateur, salon_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
+        test: [presents_navigateur, profils_navigateur, salon_navigateur, retardataires_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
                tournee_duel_navigateur,
                a_toi_navigateur, echanges_navigateur,
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,

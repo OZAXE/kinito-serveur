@@ -71,6 +71,17 @@ def partie(mode, n, graine):
             else:
                 M.mt_joueur_parti(etat, i, t)
             continue
+        if etat["phase"] == "revelation" and random.random() < 0.1 and sum(etat["vivants"]) < M.MT_JOUEURS_MAX:
+            # Un retardataire entre entre deux manches, au niveau de barillet des autres.
+            vivants = [k for k in range(n) if etat["vivants"][k]]
+            M.mt_ajouter_joueur(etat, "J%d" % n)
+            assert min(etat["tirs"][k] for k in vivants) <= etat["tirs"][n] <= max(etat["tirs"][k] for k in vivants)
+            assert etat["tirs"][n] <= etat["balles"][n]
+            n += 1
+            t = etat["echeance"] + 0.1
+            M.mt_expirer(etat, t)
+            assert len(etat["mains"][n - 1]) == M.MT_MAIN[mode], "il recoit des cartes a la donne"
+            continue
         if r < 0.12 or etat["phase"] == "revelation":
             t = etat["echeance"] + 0.1
             M.mt_expirer(etat, t)

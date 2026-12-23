@@ -1318,8 +1318,28 @@ def tr_expirer(etat, maintenant):
 
 
 # =============================================================
-# DEPARTS ET RETOURS
+# ARRIVEES, DEPARTS ET RETOURS
 # =============================================================
+def tr_ajouter_joueur(etat, nom, maintenant):
+    """
+    Un retardataire s assoit pendant les des (voir tr_asseoir) : il lance le sien
+    ce tour-ci. Il part de la case du dernier des presents, avec ses capsules et
+    ses pieces : ni avantage, ni partie perdue d avance.
+    """
+    dernier = min(_presents(etat) or range(etat["nb_joueurs"]), key=lambda j: (etat["capsules"][j], etat["pieces"][j], j))
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    for cle in ("positions", "pieces", "capsules"):
+        etat[cle].append(etat[cle][dernier])
+    etat["gorgees"].append(0)
+    etat["objets"].append([])
+    etat["suivants"].append(False)
+    etat["version"] += 1
+    etat["message"] = nom + " rejoint la partie."
+    etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["des"])
+
+
 def tr_joueur_parti(etat, index, maintenant):
     if not 0 <= index < etat["nb_joueurs"]:
         return

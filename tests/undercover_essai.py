@@ -84,6 +84,15 @@ def partie(n, famille, graine, config=None):
             else:
                 U.uc_joueur_parti(etat, i, t)
             continue
+        if etat["phase"] in ("lecture", "revelation") and random.random() < 0.15 and n < U.UC_JOUEURS_MAX:
+            # Un retardataire : role secret, et les Civils restent majoritaires.
+            U.uc_ajouter_joueur(etat, "J%d" % n, t)
+            n += 1
+            assert etat["roles"][-1] in ("civil", "undercover")
+            assert U.uc_etat_public(etat, t)["roles"][-1] is None and U.uc_etat_public(etat, t)["retardataires"][-1] == n - 1
+            en_vie = [etat["roles"][j] for j in range(n) if etat["vivants"][j]]
+            assert en_vie.count("civil") > len(en_vie) - en_vie.count("civil") or etat["roles"][-1] == "civil"
+            continue
         if x < 0.10 or etat["phase"] == "revelation":
             t = etat["echeance"] + 0.1
             U.uc_expirer(etat, t)

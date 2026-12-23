@@ -292,7 +292,8 @@ def _nettoyer(message):
 
 
 def _portrait(etat, nom, message, maintenant, rng, config):
-    if etat["phase"] != "lobby":
+    renfort = etat["phase"] in ("ouverture", "enquete") and _joueur(etat, nom) is None
+    if etat["phase"] != "lobby" and not renfort:
         return _erreur(nom, "L'enquête a déjà commencé.")
     pack = PACKS[etat["univers"]]
     portrait = message.get("portrait")
@@ -306,10 +307,33 @@ def _portrait(etat, nom, message, maintenant, rng, config):
         if len(etat["joueurs"]) >= config["joueurs_max"]:
             return _erreur(nom, f"L'enquête accueille {config['joueurs_max']} joueurs au plus.")
         etat["joueurs"].append({"nom": nom, "portrait": portrait})
+        if renfort:
+            _entrer_en_renfort(etat, nom, maintenant, rng)
     else:
         moi["portrait"] = portrait
     etat["version"] += 1
     return []
+
+
+def _entrer_en_renfort(etat, nom, maintenant, rng):
+    """
+    Un retardataire entre apres le crime : enqueteur d office, et innocent aux
+    yeux de tous (on ne peut ni l accuser, ni semer un faux sur lui). Il recoit
+    des copies de plis deja distribues, autant que le joueur qui en a le moins :
+    le stock du Commissaire, compte, n y perd rien. Une copie peut etre une
+    fausse piste, comme l original : sinon son dossier dirait ou est le vrai.
+    """
+    etat["joueurs"][-1]["renfort"] = True
+    plis = {}
+    for p in etat["perso"].values():
+        for e in p["archive"]:
+            if not e.get("retenu"):
+                plis[(e["categorie"], e["element"])] = e
+    moins = min((sum(1 for e in p["archive"] if not e.get("retenu")) for p in etat["perso"].values()), default=0)
+    moi = etat["perso"][cle_nom(nom)] = perso_vide()
+    for e in rng.sample(list(plis.values()), min(moins, len(plis))):
+        moi["archive"].append(_pli(etat, e, e["vrai"], "Dossier de l'enquête", maintenant, rng))
+    _annoncer(etat, maintenant, f"Renfort : {nom} rejoint l'enquête. Arrivée après le crime, donc innocence certaine.")
 
 
 def _quitter(etat, nom, message, maintenant, rng, config):
@@ -493,7 +517,8 @@ def vue_publique(etat, maintenant):
         "jeux": etat["jeux"],
         "duree": etat["duree"],
         "unite": etat["unite"],
-        "joueurs": [{"nom": j["nom"], "portrait": j["portrait"], "bot": bool(j.get("bot"))} for j in etat["joueurs"]],
+        "joueurs": [{"nom": j["nom"], "portrait": j["portrait"], "bot": bool(j.get("bot")),
+                     "renfort": bool(j.get("renfort"))} for j in etat["joueurs"]],
         "joueurs_min": CONFIG["joueurs_min"],
         "joueurs_max": CONFIG["joueurs_max"],
         "lieux": etat["lieux"] if lancee else [],
@@ -711,6 +736,22 @@ def _verifier_epuise(etat, maintenant):
         _annoncer(etat, maintenant, PACKS[etat["univers"]]["textes"]["annonces"]["dossier_epuise"])
 
 
+def _pli(etat, indice, vrai, source, maintenant, rng):
+    """Une entree d archive, pas encore lue."""
+    etat["prochain_id"] += 1
+    return {
+        "id": etat["prochain_id"] - 1,
+        "texte": texte_indice(etat, indice, rng),
+        "categorie": indice["categorie"],
+        "element": indice["element"],
+        "vrai": vrai,               # SECRET : un faux a exactement le meme format
+        "source": source,
+        "recu_a": maintenant,
+        "lu": False,
+        "tampon": None,             # "authentique" | "falsifie" (contre-expertise)
+    }
+
+
 def donner_indice(etat, nom, source, maintenant, rng, config, faux=None):
     """
     Ajoute un indice a l archive du joueur. Renvoie les evenements, ou None
@@ -727,18 +768,7 @@ def donner_indice(etat, nom, source, maintenant, rng, config, faux=None):
     if p is None or indice is None:
         _verifier_epuise(etat, maintenant)
         return None
-    entree = {
-        "id": etat["prochain_id"],
-        "texte": texte_indice(etat, indice, rng),
-        "categorie": indice["categorie"],
-        "element": indice["element"],
-        "vrai": faux is None,       # SECRET : un faux a exactement le meme format
-        "source": source,
-        "recu_a": maintenant,
-        "lu": False,
-        "tampon": None,             # "authentique" | "falsifie" (contre-expertise)
-    }
-    etat["prochain_id"] += 1
+    entree = _pli(etat, indice, faux is None, source, maintenant, rng)
     p["archive"].append(entree)
     if p.get("interception"):
         p["interception"] = False
@@ -1073,6 +1103,8 @@ def _accuser(etat, nom, message, maintenant, rng, config):
     suspect, arme, lieu = message.get("suspect"), message.get("arme"), message.get("lieu")
     if _joueur(etat, suspect or "") is None or arme not in etat["armes"] or lieu not in etat["lieux"]:
         return _erreur(nom, "Accusation incomplète : un personnage, une arme et un lieu.")
+    if _joueur(etat, suspect).get("renfort"):
+        return _erreur(nom, f"{_joueur(etat, suspect)['nom']} n'était pas là au moment du crime : choisis quelqu'un d'autre.")
     prochaine = prochaine_accusation(etat, p, maintenant)
     if prochaine is not None and maintenant < prochaine:
         reste = int(prochaine - maintenant + 0.999)
@@ -1237,12 +1269,16 @@ def detection_actuelle(etat, maintenant, config=None):
 
 
 def _candidats(etat, categorie, pour=None):
-    """Les elements d une categorie ; pour un suspect, sans le joueur lui-meme (il se sait innocent)."""
+    """
+    Les elements d une categorie. Pour un suspect : sans le joueur lui-meme (il
+    se sait innocent), ni les renforts (arrives apres le crime, tous le savent).
+    """
     if categorie == "lieu":
         return list(etat["lieux"])
     if categorie == "arme":
         return list(etat["armes"])
-    return [j["nom"] for j in etat["joueurs"] if pour is None or cle_nom(j["nom"]) != cle_nom(pour)]
+    return [j["nom"] for j in etat["joueurs"]
+            if not j.get("renfort") and (pour is None or cle_nom(j["nom"]) != cle_nom(pour))]
 
 
 def _element_solution(etat, categorie):

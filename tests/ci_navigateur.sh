@@ -12,6 +12,7 @@ NORMAUX="presents_navigateur profils_navigateur salon_navigateur mode_test_navig
 NORMAUX="$NORMAUX a_toi_navigateur echanges_navigateur"
 NORMAUX="$NORMAUX alertes_navigateur"
 NORMAUX="$NORMAUX kinito_buckshot_navigateur"
+NORMAUX="$NORMAUX retardataires_navigateur"
 LENTS="soiree_navigateur enquete_navigateur"
 LG_LENT="loupgarou_roles_navigateur"
 # Sur sa propre ligne : la liste ci-dessus entre en conflit à chaque test ajouté par un autre chantier.

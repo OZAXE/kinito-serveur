@@ -581,7 +581,7 @@ def partie(n, graine, options):
         t += rng.random() * 3
         x = rng.random()
         if x < 0.01:
-            k = rng.randrange(n)
+            k = rng.randrange(e["nb_joueurs"])
             (C.sw_joueur_revenu if e["partis"][k] else C.sw_joueur_parti)(e, k, t)
         elif x < 0.04 or e["partis"][e["joueur"]]:
             t = max(t, e["echeance"] + 0.01)
@@ -591,8 +591,29 @@ def partie(n, graine, options):
             ev = C.sw_action(e, i, m, t)
             for x2 in ev:
                 json.dumps(x2)
+        if graine % 3 == 0 and rng.random() < 0.02 and e["phase"] == "jeu" and e["nb_joueurs"] < C.sw_places(e):
+            C.sw_ajouter_joueur(e, "Tard%d" % e["nb_joueurs"])
         verifier(e)
     return e, coups
+
+
+def tests_retardataire():
+    e = nouvelle(3)
+    assert C.sw_places(e) == 4, "27 regions : un quatrieme tient, pas un cinquieme"
+    for k, pieces in enumerate((9, 4, 12)):
+        e["j"][k]["pieces"] = pieces
+    e["partis"][1] = True
+    C.sw_ajouter_joueur(e, "Zoe")
+    assert e["j"][3]["pieces"] == 9, "les pieces du dernier des presents"
+    assert e["ordre"][-1] == 3 and e["manche"] == 1
+    # Il joue des ce tour de table, en dernier.
+    joues = []
+    while e["manche"] == 1:
+        joues.append(e["joueur"])
+        C.sw_expirer(e, e["echeance"] + 0.01)
+        verifier(e)
+    assert joues[-1] == 3 and len(joues) == 4 and e["j"][3]["actif"] is not None
+    print("retardataire : OK")
 
 
 def main():
@@ -610,6 +631,7 @@ def main():
     tests_pouvoirs_speciaux()
     tests_minuteur_et_fin()
     tests_vengeance()
+    tests_retardataire()
     vitesses = list(CFG["vitesses"]) + [None]
     total_coups = 0
     victoires = {}

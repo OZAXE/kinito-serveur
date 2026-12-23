@@ -158,6 +158,9 @@ def partie(n, graine):
     coups = 0
     while etat["phase"] != "fin":
         coups += 1
+        if graine % 3 == 0 and etat["phase"] == "etape" and etat["etape"] == 0 and n < 8 and rng.random() < 0.1:
+            T.td_ajouter_joueur(etat, f"J{n}", t, rng)
+            n += 1
         assert coups < 20000, "partie figee"
         verifier(etat)
         verifier_secret(etat, t)
@@ -358,6 +361,27 @@ def scenario_envoi_en_retard():
     print("  Envoi en retard : ok")
 
 
+def scenario_retardataire():
+    etat = T.td_initialiser(["A", "B", "C"], 0.0, source="libre", rng=random.Random(4))
+    etat["fin_etape"], etat["echeance"] = 5.0, 7.5
+    T.td_ajouter_joueur(etat, "Tard", 0.0)
+    assert etat["fin_etape"] == TD_CONFIG["delai_arrivee"], "le temps d ecrire sa phrase"
+    for i in range(4):
+        T.td_action(etat, i, {"type": "td_contribuer", "contenu": "phrase %d" % i}, 1.0)
+    assert etat["etape"] == 1 and len(etat["albums"]) == 4
+    assert T.td_tache(etat, 3, 1.0)["modele"].startswith("phrase")
+    # Celui qui regarde (index 4) ne peut que voter.
+    assert T.td_action(etat, 4, {"type": "td_contribuer", "contenu": "x"}, 1.0) == []
+    while etat["phase"] == "etape":
+        T.td_expirer(etat, etat["echeance"] + 0.01)
+    T.td_action(etat, 0, {"type": "td_reveler"}, 9.0)
+    while etat["phase"] == "revelation":
+        T.td_action(etat, 0, {"type": "td_suivant"}, 9.0)
+    T.td_action(etat, 4, {"type": "td_voter", "cible": 1}, 9.0)
+    assert etat["phase"] == "vote_album" and etat["votes"] == {"4": 1}, "on ne l attend pas"
+    print("  ok    retardataire et vote du public")
+
+
 def scenario_pages_vides():
     """A zero, un dessin commence ne coute rien ; une page vide coute une gorgee (tous les modes)."""
     d = [{"c": 1, "e": 1, "p": enc(10) + enc(10)}]
@@ -406,6 +430,7 @@ def main():
     scenario_knockoff()
     scenario_speedrun()
     scenario_envoi_en_retard()
+    scenario_retardataire()
     scenario_pages_vides()
     scenario_vote_final()
     scenario_potes()
