@@ -260,6 +260,11 @@ def cerveau_justepinte(etat, i, mem):
             else:
                 valeur = round(valeur, 1)
         return lent({"type": "jp_repondre", "valeur": valeur}, 4.0, 12.0)
+    d = (etat["resultat"] or {}).get("distribution") if phase == "revelation" else None
+    if d and d["joueur"] == i and d["pour"] is None:
+        autres = _presents(etat, sauf=i)
+        if autres:
+            return lent({"type": "jp_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 5.0, 8.0)
     if phase == "revelation" and not etat["suivants"][i]:
         return lent({"type": "jp_suivant"}, 4.0, 8.0)
     return None
@@ -284,6 +289,15 @@ def cerveau_quidenous(etat, i, mem):
         favori = max(tous, key=lambda j: (desig[j] if j < len(desig) else 0, random.random()))
         pari = favori if random.random() < 0.5 else cible
         return lent({"type": "qn_voter", "cible": cible, "pari": pari}, 3.0, 9.0)
+    aveu = next((a for a in etat["resultat"]["aveux"] if a["joueur"] == i and a["avoue"] is None), None) \
+        if phase == "revelation" else None
+    if aveu:
+        autres = _presents(etat, sauf=i)
+        avoue = not autres or random.random() < 0.5
+        message = {"type": "qn_avouer", "avoue": avoue}
+        if not avoue:
+            message["pour"] = [random.choice(autres) for _ in range(aveu["distribue"])]
+        return lent(message, 5.0, 8.0)
     if phase == "revelation" and not etat["suivants"][i]:
         return lent({"type": "qn_suivant"}, 4.0, 8.0)
     return None

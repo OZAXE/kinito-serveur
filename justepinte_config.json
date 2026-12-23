@@ -2,7 +2,7 @@
   "_note": "Le Juste Pinte : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
   "joueurs": {
     "min": 2,
-    "max": 8
+    "max": 12
   },
   "manches": {
     "defaut": 10,
@@ -17,7 +17,8 @@
     "question": 30,
     "revelation": 30,
     "absent": 3,
-    "retour": 10
+    "retour": 10,
+    "apres_distribution": 8
   },
   "points": [3, 2, 1],
   "points_mille": 1,

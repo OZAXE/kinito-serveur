@@ -22,7 +22,9 @@ Regles :
     (a moins de 5 % de la reponse, ou d un an pour une annee, ou de la
     tolerance propre a la question).
   - Gorgees : le dernier boit 2, l avant-dernier 1 a partir de 5 repondants,
-    un present sans reponse boit 2 ; « dans le mille » distribue 3.
+    un present sans reponse boit 2. Dans le mille ET le plus proche (a
+    egalite, le premier a avoir repondu) : il distribue 3 gorgees et choisit
+    a qui, pendant la revelation.
   - On passe a la manche suivante quand tous les presents ont touche
     « Suivant », ou a l echeance. Fin : le dernier au classement boit 3.
 """
@@ -31,6 +33,7 @@ import math
 import os
 import random
 
+from distribution import dire_distribution, lire_distribution
 from justepinte_questions import JP_CATEGORIES, questions, cle, famille
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
@@ -149,6 +152,7 @@ def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None):
         "manche": 0,                 # indice de la manche en cours
         "phase": "question",
         "reponses": {},              # str(joueur) -> nombre : SECRET jusqu a la revelation
+        "instants": {},              # str(joueur) -> heure de sa derniere reponse (departage les ex aequo)
         "suivants": [False] * n,
         "points": [0] * n,
         "gorgees": [0] * n,
@@ -253,11 +257,20 @@ def _reveler(etat, ev, maintenant):
     for j in sans:
         etat["gorgees"][j] += _G["sans_reponse"]
     mille = [l["joueur"] for l in lignes if l["mille"]]
+    # Un seul distribue : le plus proche, le premier a avoir repondu en cas d egalite.
+    premiers = [l["joueur"] for l in lignes if l["rang"] == 1 and l["mille"]]
+    donneur = min(premiers, key=lambda j: etat["instants"][str(j)]) if premiers else None
+    if donneur is not None:
+        mille.remove(donneur)
+        mille.insert(0, donneur)
     etat["resultat"] = {
         "manche": etat["manche"] + 1,
         "lignes": lignes,
         "sans_reponse": [{"joueur": j, "boit": _G["sans_reponse"]} for j in sans],
-        "mille": [{"joueur": j, "distribue": _G["mille_distribue"]} for j in mille],
+        "mille": [{"joueur": j, "distribue": _G["mille_distribue"] if j == donneur else 0} for j in mille],
+        "distribution": None if donneur is None else {
+            "joueur": donneur, "nb": _G["mille_distribue"], "pour": None,
+            "egalite": len(premiers) > 1},   # pour = None tant qu il n a pas choisi
     }
     etat["historique"].append({"question": q[1], "reponse": reponse, "unite": q[3], "mille": mille})
     etat["phase"] = "revelation"
@@ -265,7 +278,7 @@ def _reveler(etat, ev, maintenant):
     noms = etat["noms"]
     if mille:
         etat["message"] = ("Dans le mille : " + ", ".join(noms[j] for j in mille)
-                           + f" ! Distribue {_G['mille_distribue']} gorgées.")
+                           + f" ! {noms[donneur]} distribue {_G['mille_distribue']} gorgées.")
     elif lignes:
         etat["message"] = f"Le plus proche : {noms[lignes[0]['joueur']]}."
     else:
@@ -277,6 +290,7 @@ def _reveler(etat, ev, maintenant):
 def _manche_suivante(etat, ev, maintenant):
     etat["manche"] += 1
     etat["reponses"] = {}
+    etat["instants"] = {}
     etat["suivants"] = [False] * etat["nb_joueurs"]
     if etat["manche"] >= etat["nb_manches"]:
         _terminer(etat, ev)
@@ -315,6 +329,8 @@ def _repondre(etat, ev, i, message, maintenant):
     v = _nombre(message.get("valeur"))
     if v is None:
         return _erreur(i, "Tape un nombre.")
+    if etat["reponses"].get(str(i)) != v:
+        etat["instants"][str(i)] = maintenant
     etat["reponses"][str(i)] = v
     ev.append(_prive(i, {"type": "jp_reponse", "index": i, "valeur": v}))
     if all(str(j) in etat["reponses"] for j in _presents(etat)):
@@ -333,7 +349,28 @@ def _suivant(etat, ev, i, message, maintenant):
     return ev
 
 
+def _distribuer(etat, ev, i, message, maintenant):
+    """Le plus proche, dans le mille, donne ses gorgees a qui il veut."""
+    if etat["phase"] != "revelation":
+        return _erreur(i, "Trop tard pour distribuer.")
+    d = etat["resultat"]["distribution"]
+    if d is None or d["joueur"] != i or d["pour"] is not None:
+        return []
+    pour = lire_distribution(message.get("pour"), i, d["nb"], etat["partis"])
+    if pour is None:
+        return _erreur(i, f"Choisis à qui tu donnes tes {d['nb']} gorgées.")
+    d["pour"] = pour
+    for j in pour:
+        etat["gorgees"][j] += 1
+    etat["message"] = f"{etat['noms'][i]} distribue : {dire_distribution(pour, etat['noms'])}."
+    ev.append(_tous({"type": "jp_distribution", "joueur": i, "pour": pour}))
+    # Que chacun ait le temps de voir ce qu il recoit avant la question suivante.
+    etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["apres_distribution"])
+    return ev
+
+
 JP_ACTIONS = {
+    "jp_distribuer": _distribuer,
     "jp_repondre": _repondre,
     "jp_suivant": _suivant,
 }

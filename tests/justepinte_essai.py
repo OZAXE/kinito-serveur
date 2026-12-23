@@ -1,6 +1,6 @@
 """
 Essai du moteur du Juste Pinte, hors ligne : des centaines de parties jouees
-au hasard (reponses valides et absurdes, absents, delais depasses), de 2 a 8
+au hasard (reponses valides et absurdes, absents, delais depasses), de 2 a 12
 joueurs, avec toutes les categories. On verifie qu aucune ne plante ni ne se
 fige, que les reponses ne fuient pas avant la revelation, et que les regles
 tiennent (classement, points, gorgees, fin).
@@ -62,6 +62,12 @@ def verifier_revelation(etat, avant_points):
         if l["mille"]:
             assert l["boit"] == 0
         assert etat["points"][l["joueur"]] - avant_points[l["joueur"]] == l["points"]
+    d = res["distribution"]
+    premiers = [l["joueur"] for l in lignes if l["mille"] and l["rang"] == 1]
+    assert (d is None) == (not premiers), "un seul distribue, s il est dans le mille"
+    if d:
+        assert d["joueur"] in premiers and d["pour"] is None
+        assert [m["joueur"] for m in res["mille"] if m["distribue"]] == [d["joueur"]] == [res["mille"][0]["joueur"]]
     if lignes and lignes[0]["ecart"] < lignes[-1]["ecart"] and not lignes[-1]["mille"]:
         assert lignes[-1]["boit"] == J._G["dernier"], "le plus loin boit"
     if len({l["rang"] for l in lignes}) <= 1:
@@ -107,7 +113,15 @@ def partie(n, graine):
             q = etat["tirage"][etat["manche"]]
             J.jp_action(etat, i, {"type": "jp_repondre", "valeur": valeur_hasard(q)}, t)
         else:
-            J.jp_action(etat, i, {"type": random.choice(["jp_suivant", "jp_repondre", "jp_rien"])}, t)
+            d = etat["resultat"]["distribution"]
+            libre = d is not None and d["pour"] is None
+            total = sum(etat["gorgees"])
+            pour = random.choice([None, [i] * 3, [0], [-1, 0, n], [random.randrange(n) for _ in range(3)]])
+            ev = J.jp_action(etat, i, {"type": random.choice(["jp_suivant", "jp_repondre", "jp_rien", "jp_distribuer",
+                                                              "jp_distribuer"]), "pour": pour}, t)
+            if any(e["msg"]["type"] == "jp_distribution" for e in ev):
+                assert libre and i == d["joueur"] and i not in pour
+                assert sum(etat["gorgees"]) == total + 3
         t += random.uniform(0, 3)
         if avant_phase == "question" and etat["phase"] == "revelation":
             reveles += 1
@@ -171,12 +185,32 @@ def scenario():
     assert e["phase"] == "revelation" and e["gorgees"] == [2, 2, 4]
 
 
+def distribution():
+    """Le plus proche dans le mille distribue seul ; a egalite, le plus rapide."""
+    e = J.jp_initialiser(["A", "B", "C", "D"], 0, manches=5)
+    q = e["tirage"][0]
+    q[2], q[3], q[4] = 100, "cl", None
+    J.jp_action(e, 2, {"type": "jp_repondre", "valeur": 100}, 1)
+    J.jp_action(e, 1, {"type": "jp_repondre", "valeur": 100}, 2)
+    J.jp_action(e, 2, {"type": "jp_repondre", "valeur": 100}, 3)     # la meme : il garde son rang
+    J.jp_action(e, 0, {"type": "jp_repondre", "valeur": 103}, 4)
+    J.jp_action(e, 3, {"type": "jp_repondre", "valeur": 300}, 5)
+    d = e["resultat"]["distribution"]
+    assert d["joueur"] == 2 and d["egalite"] and [m["distribue"] for m in e["resultat"]["mille"]] == [3, 0, 0]
+    assert J.jp_action(e, 1, {"type": "jp_distribuer", "pour": [0, 0, 0]}, 6) == []
+    assert J.jp_action(e, 2, {"type": "jp_distribuer", "pour": [2, 0, 0]}, 6)[0]["msg"]["type"] == "erreur"
+    J.jp_action(e, 2, {"type": "jp_distribuer", "pour": [3, 0, 3]}, 6)
+    assert e["gorgees"] == [1, 0, 0, 4] and d["pour"] == [0, 3, 3]
+    assert J.jp_action(e, 2, {"type": "jp_distribuer", "pour": [0, 0, 0]}, 7) == [], "une seule fois"
+
+
 if __name__ == "__main__":
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     verifier_banque()
     scenario()
     soiree()
     limites()
+    distribution()
     for k in range(nb):
         partie(random.Random(k).randint(J.JP_JOUEURS_MIN, J.JP_JOUEURS_MAX), k)
     print(f"Juste Pinte : {len(QUESTIONS)} questions, {nb} parties OK")

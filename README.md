@@ -14,7 +14,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   chiffres dans `telephone_config.json`, phrases de départ dans `telephone_phrases.py`), `conquete.py` (Royaumes : chiffres
   dans `conquete_config.json`, cartes dans `conquete_cartes.json`, fabriquées par `conquete_cartes.py`), `justepinte.py` (Le Juste Pinte : chiffres dans
   `justepinte_config.json`, questions dans `justepinte_questions.py`), `quidenous.py` (Qui de nous ? : chiffres dans
-  `quidenous_config.json`, cartes dans `quidenous_cartes.py`), `tournee.py` (La Tournée : chiffres dans
+  `quidenous_config.json`, cartes dans `quidenous_cartes.py`), `distribution.py` (gorgées données à qui on veut,
+  commun à ces deux jeux), `tournee.py` (La Tournée : chiffres dans
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`).
@@ -343,7 +344,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 
 ## Le Juste Pinte (estimation, préfixe `jp_`)
 
-- 2 à 8 joueurs, page `justepinte-3d-jeu.html`. Une question à réponse chiffrée par manche (fête, alcool,
+- 2 à 12 joueurs, page `justepinte-3d-jeu.html`. Une question à réponse chiffrée par manche (fête, alcool,
   ciné et musique, bouffe, jeux de bar, insolite ; jamais une ville en particulier), chacun tape un nombre
   en secret. Toutes les valeurs sont dans `justepinte_config.json`.
 - `jp_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `categories` (liste parmi `alcool`, `fete`,
@@ -351,31 +352,41 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   ne reviennent pas tant qu'il en reste. Au plus 3 questions d'année et 3 de degré d'alcool par partie
   (`limites` dans la config), sauf si les catégories choisies n'ont rien d'autre.
 - Actions : `jp_repondre` (`valeur` : nombre, ou texte « 12,5 », modifiable jusqu'à la révélation ; réponse
-  privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché).
+  privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché),
+  `jp_distribuer` (`pour` : 3 index de joueurs présents, soi exclu, un même joueur peut revenir ; événement
+  `jp_distribution`, et la révélation dure encore au moins 8 s).
 - Phases (`jp_etat.phase`) : `question` (30 s, finit dès que tous les présents ont répondu), `revelation`
   (30 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
   `fin` (`final` : classement, gagnants, derniers). Événements `jp_revelation` et `jp_fin`.
 - Classement par écart à la bonne réponse, ex aequo au même rang. Points 3 / 2 / 1, +1 « dans le mille »
   (5 % de la réponse, un an pour une année, ou la tolérance propre à la question).
 - Gorgées : le plus loin boit 2, l'avant-dernier 1 dès 5 répondants, un présent sans réponse boit 2 ;
-  « dans le mille » distribue 3 (jamais de gorgée pour lui) ; en fin de partie, le dernier au classement boit 3
+  « dans le mille » ne boit jamais, et le plus proche d'entre eux distribue 3 (à égalité, le premier à avoir
+  répondu) à qui il veut (`resultat.distribution` : `joueur`, `nb`, `pour`, `egalite`) ; en fin de partie, le dernier au classement boit 3
   (seules ces gorgées de fin partent dans `signaler` : celles des manches sont déjà bues).
 - Secret : `jp_etat` n'a ni la bonne réponse ni les réponses des joueurs avant la révélation.
 
 ## Qui de nous ? (vote social, préfixe `qn_`)
 
-- 3 à 8 joueurs, page `quidenous-3d-jeu.html`. Chaque manche tire une carte « Qui de nous… » (« …finit la
+- 3 à 12 joueurs, page `quidenous-3d-jeu.html`. Chaque manche tire une carte « Qui de nous… » (« …finit la
   soirée en dansant sur une table ») ; chacun désigne en secret un autre joueur et parie sur le plus désigné.
   Toutes les valeurs sont dans `quidenous_config.json`, les cartes dans `quidenous_cartes.py`.
 - `qn_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `paquet` (`gentil` par défaut, `epice` ou `melange`),
   `anonyme` (par défaut ; `false` = votes à découvert). Les cartes déjà tirées ce soir dans le salon ne
   reviennent pas tant qu'il en reste.
+- Cartes écrites : hors partie, chacun envoie `qn_cartes` (`cartes` : 1 ou 2 textes de 5 à 90 caractères, liste
+  vide = effacer, champ absent = relire les siennes). Réponse privée `qn_mes_cartes` (`cartes`, `nb` ou `refus`),
+  et à tous `qn_nb_cartes` (`nb` seulement, jamais le texte). Elles remplacent autant de cartes tirées (paquet
+  `perso`, au hasard s'il y en a trop) et sont effacées après la partie, jamais écrites en base.
 - Actions : `qn_voter` (`cible` : index d'un autre joueur présent, `pari` : index de n'importe quel joueur,
-  soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`.
+  soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`, `qn_avouer`
+  (`avoue`, et `pour` : 2 index si « Jamais » ; événement `qn_aveu`, la révélation dure encore au moins 8 s).
 - Phases (`qn_etat.phase`) : `vote` (25 s, finit dès que tous les présents ont voté ; `a_vote` dit qui a
   voté, jamais pour qui), `revelation` (30 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
   `bon`, `sans_vote`, `boit` par joueur, et `votes` (qui pour qui) seulement à découvert), `fin` (`final` :
   classement, gagnants, derniers, `titre` = le plus désigné de la partie). Événements `qn_revelation`, `qn_fin`.
+- Carte « a déjà… » (`carte.aveu`) : chaque plus désigné répond (`resultat.aveux`). « J'avoue » : il boit ses 2.
+  « Jamais » : il ne les boit pas et en donne 2 à qui il veut. Sans réponse, il boit.
 - Le ou les plus désignés (ex aequo) boivent 2. Bon pari +1 point, mauvais pari 1 gorgée, présent sans vote
   1 gorgée. Fin : meilleur devin = plus de points ; le dernier au classement boit 2 (seules ces gorgées de fin
   partent dans `signaler`).
@@ -643,7 +654,7 @@ python tests/undercover_essai.py             # règles, mot de Mr White (toléra
 python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigées, parties au hasard (invariants)
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
-python tests/quidenous_essai.py 300      # Qui de nous ? : cartes, non-fuite des votes, désignés, paris, gorgées
+python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/tournee_essai.py 300        # La Tournée : plateaux, chemins, retournements, équipes, mini-jeux, non-fuite des scores

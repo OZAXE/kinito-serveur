@@ -9,7 +9,8 @@
 //   1. le réglage (5 questions, catégories) part avec le lancement ;
 //   2. chacun tape sa réponse, la voit, peut la modifier ; la bonne réponse
 //      n'apparaît nulle part avant la révélation ;
-//   3. la révélation montre la bonne réponse, le classement, « dans le mille » ;
+//   3. la révélation montre la bonne réponse, le classement, « dans le mille », et Alice
+//      donne ses 3 gorgées depuis son téléphone (l'ancien site n'a pas ces tuiles) ;
 //   4. « Question suivante » enchaîne jusqu'au classement final, « Rejouer » relance ;
 //   5. aucune erreur JavaScript.
 const { chromium } = require('playwright');
@@ -96,7 +97,8 @@ async function attendreQue(test, delai, quoi) {
     b.click();
     return true;
   }, v);
-  let m = 0, jouees = 0;
+  let m = 0, jouees = 0, dons = 0;
+  const nouveau = await A.evaluate(() => fetch('commun/distribuer.js').then(r => r.ok));
   while (m < 5) {
     const e = await attendreQue(async () => { const x = await etat(code); return (x.phase === 'fin' || (x.phase === 'question' && x.jp.manche >= m)) && x; }, 60000, 'question ' + (m + 1))
       .catch(async err => { console.log(JSON.stringify(await etat(code))); for (const p of pages) console.log('---', await p.locator('#panneau').innerText()); throw err; });
@@ -126,11 +128,22 @@ async function attendreQue(test, delai, quoi) {
     const panneau = await A.locator('#panneau').innerText();
     if (vu && /🎯/.test(panneau) && /Alice/.test(panneau)) jouees++;
     if (jouees === 1 && vu) await capture(A, '3-revelation');
+    // Deux gorgées pour Bruno, une pour Chloe.
+    if (nouveau && vu && await A.locator('.don-tuile').count()) {
+      if (!dons) await capture(A, '3-don');
+      await A.evaluate(() => {
+        [1, 1, 2].forEach(i => document.querySelector(`.don-tuile[data-joueur="${i}"]`).click());
+        [...document.querySelectorAll('#panneau button')].find(b => /^Donner$/.test(b.textContent)).click();
+      });
+      if (await pages[1].waitForFunction(() => /Alice distribue : toi 2, Chloe 1/.test(document.getElementById('panneau').innerText), null, { timeout: 15000 }).then(() => true).catch(() => false)) dons++;
+      await A.locator('button', { hasText: /Question suivante|Voir le classement/ }).first().waitFor({ timeout: 10000 }).catch(() => {});
+    }
     await Promise.all(pages.map(p => p.evaluate(() => { const b = [...document.querySelectorAll('#panneau button')].find(b => /Question suivante|Voir le classement/.test(b.textContent)); if (b) b.click(); })));
     m++;
   }
   verifier(jouees >= 3, 'Alice dans le mille et classement affiché sur ' + jouees + ' manche(s) sur 5');
-  await attendreQue(async () => (await etat(code)).phase === 'fin', 30000, 'fin');
+  if (nouveau) verifier(dons >= 3, 'Alice a donné ses 3 gorgées sur ' + dons + ' manche(s), Bruno le voit');
+  await attendreQue(async () => (await etat(code)).phase === 'fin', 60000, 'fin');
   // (le panneau final arrive après la fin des animations de la dernière manche)
   await A.waitForFunction(() => /gagne/.test(document.getElementById('panneau').innerText), null, { timeout: 60000 }).catch(() => {});
   await fermerResultat(A);
