@@ -81,7 +81,21 @@ def verifier(etat):
 def nouvelle(n=3, **options):
     random.seed(1)
     e = C.sw_initialiser(["J%d" % k for k in range(n)], 0, options)
+    for j in e["j"]:
+        j["pieces"] = 0      # les scenarios comptent les pieces gagnees ; le depart a son essai
     return e
+
+
+def tests_depart():
+    """5 pieces au dernier a jouer, un peu plus aux premiers, et le premier choix en profite."""
+    for n in range(2, 9):
+        e = C.sw_initialiser(["J%d" % k for k in range(n)], 0)
+        avoirs = [e["j"][i]["pieces"] for i in e["ordre"]]
+        assert avoirs[-1] == CFG["pieces_depart"] == 5, avoirs
+        ecart = CFG["avance_par_rang"][str(n)]
+        assert all(a - b == ecart > 0 for a, b in zip(avoirs, avoirs[1:])), avoirs
+        assert erreur(act(e, e["joueur"], type="sw_choisir", rang=5)) is None
+    print("pieces de depart : ok")
 
 
 def donner_peuple(e, i, race, pouvoir, main=10):
@@ -572,6 +586,7 @@ def main():
     tests_couts()
     tests_pertes()
     tests_gorgees_plafond()
+    tests_depart()
     tests_file()
     tests_declin()
     tests_de()

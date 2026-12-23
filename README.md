@@ -56,6 +56,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 - `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
+- Picopoly : `pp_demarrer` prend `difficulte` et `duree` (30, 45 ou 60 minutes ; toute autre valeur donne 60). `pp_etat`
+  renvoie les deux.
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
   arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
@@ -306,6 +308,9 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   redéploiement) ou passer en déclin (fin du tour). Score de fin de tour : 1 pièce par région (actif et
   déclin) + bonus de race et de pouvoir. Partie en N tours par joueur (vitesse) ; égalité : le plus de
   régions, puis le sort. Premier joueur tiré au sort.
+- **Pièces de départ** : 5 pour le dernier à jouer (`pieces_depart`), et `avance_par_rang` pièces de plus par joueur
+  qui joue après soi (2 à 2 joueurs, 3 à 3, 2 à 4-5, 1 au-delà), parce que jouer tard rapporte plus. Mesuré avec les
+  bots : à 4 joueurs, le premier gagnait 15 % des parties et le dernier 37 % ; avec l'avance, 26 % et 27 à 32 %.
 - **Conquête** : coût = 2 + pions adverses + 1 en montagne + fortin + Titans − effets, jamais sous 1.
   Premier pas d'un peuple sur une région de bord, ensuite une voisine (Aérien, Marins, Souterrain, dragon :
   exceptions). Défenseur actif : perd 1 pion, récupère les autres en main ; peuple en déclin : perd tout.
@@ -661,6 +666,7 @@ python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, a
 node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôles, onglet par-dessus un jeu
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
+node tests/a_toi_navigateur.js               # Picopoly et Royaumes : signal « À toi ! », durée choisie, pièces de départ
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)

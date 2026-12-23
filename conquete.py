@@ -208,6 +208,11 @@ def sw_tours_conseilles(n, vitesse):
     return max(SW_CONFIG["tours_min"], min(SW_CONFIG["tours_max"], t))
 
 
+def sw_pieces_depart(n, rang):
+    """Pieces au lancement du joueur qui joue en position rang (0 = le premier)."""
+    return SW_CONFIG["pieces_depart"] + SW_CONFIG["avance_par_rang"].get(str(n), 0) * (n - 1 - rang)
+
+
 def sw_initialiser(noms, maintenant, options=None):
     options = options or {}
     n = len(noms)
@@ -255,9 +260,9 @@ def sw_initialiser(noms, maintenant, options=None):
         "etape": "choix",
         "echeance": None,
         "debut_tour": maintenant,
-        "j": [{"pieces": 0, "actif": None, "declins": [], "bu": 0, "distribue": 0,
+        "j": [{"pieces": sw_pieces_depart(n, (i - premier) % n), "actif": None, "declins": [], "bu": 0, "distribue": 0,
                "suite_pertes": 0, "interdits": [], "prises": 0, "pertes": 0}
-              for _ in range(n)],
+              for i in range(n)],
         "tour": {},
         "journal": [],
         "journal_n": 0,
@@ -268,7 +273,8 @@ def sw_initialiser(noms, maintenant, options=None):
     }
     _remplir_file(etat)
     _journal(etat, f"Partie lancée sur la carte à {carte['joueurs'][0]} joueurs ({len(carte['regions'])} régions), "
-                   f"{tours} tours chacun. {noms[premier]} commence.", genre="debut")
+                   f"{tours} tours chacun. {noms[premier]} commence. Pièces de départ : {sw_pieces_depart(n, 0)} pour le "
+                   f"premier, {SW_CONFIG['pieces_depart']} pour le dernier à jouer.", genre="debut")
     _debut_tour(etat, maintenant)
     return etat
 

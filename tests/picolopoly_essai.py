@@ -158,6 +158,19 @@ def une_partie(graine, nb, difficulte):
     return PAS_MAX
 
 
+def essai_duree():
+    """30, 45 ou 60 minutes ; toute autre valeur donne une heure."""
+    for demande, attendu in ((30, 30), (45, 45), (60, 60), (None, 60), (1, 60), ("30", 60), (True, 60), ([30], 60)):
+        e = pp.pp_initialiser(["A", "B"], 1000.0, "normal", demande)
+        public = pp.pp_etat_public(e, 1000.0)
+        verifier(public["duree"] == attendu and public["temps_restant"] == attendu * 60, "duree mal lue : " + repr(demande))
+        fin = 1000.0 + attendu * 60
+        pp.pp_action(e, e["courant"], {"type": "pp_lancer"}, fin - 1)
+        verifier(e["phase"] != "fin", "fin avant l heure")
+        pp.pp_expirer(e, fin)
+        verifier(e["phase"] == "fin", "le chrono choisi n arrete pas la partie")
+
+
 def essai_roulette():
     """Gains du tapis, comme au casino, sur un tirage force."""
     def lancer(mises, tirage, argent=1000):
@@ -285,6 +298,7 @@ def essai_nombres_tordus():
 
 def main():
     essai_nombres_tordus()
+    essai_duree()
     essai_roulette()
     essai_leviers()
     nb_parties = int(sys.argv[1]) if len(sys.argv) > 1 else 300

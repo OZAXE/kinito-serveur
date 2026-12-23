@@ -151,7 +151,8 @@ PP_ROULETTE_COMBIS = _combinaisons_roulette()
 PP_ROULETTE_GAINS_COMBI = {"cheval": 17, "transversale": 11, "carre": 8, "sixain": 5}
 
 # Rythme
-PP_DUREE_PARTIE = 3600        # chrono dur, en secondes
+PP_DUREES = (30, 45, 60)      # chrono dur au choix de l hote, en minutes
+PP_DUREE_DEFAUT = 60
 PP_DELAI_CHOIX = 30           # pour repondre a un choix (achat, cible...)
 PP_DELAI_TOUR = 90            # pour lancer, finir son tour, regler une dette
 PP_DELAI_ABSENT = 3           # quand on attend un joueur parti
@@ -432,16 +433,19 @@ def pp_patrimoine(etat, i):
 # INITIALISATION
 # =============================================================
 
-def pp_initialiser(noms, maintenant=None, difficulte=None):
+def pp_initialiser(noms, maintenant=None, difficulte=None, duree=None):
     """
     Etat d une nouvelle partie. noms : prenoms dans l ordre des places.
     difficulte : cle de PP_DIFFICULTES ; toute autre valeur (absente, ou
     envoyee de travers par un client) donne la difficulte par defaut.
+    duree : minutes, une de PP_DUREES ; sinon la duree par defaut.
     """
     if maintenant is None:
         maintenant = time.time()
     if not isinstance(difficulte, str) or difficulte not in PP_DIFFICULTES:
         difficulte = PP_DIFFICULTE_DEFAUT
+    if type(duree) is not int or duree not in PP_DUREES:
+        duree = PP_DUREE_DEFAUT
     nb = len(noms)
     chance = [c["id"] for c in PP_CHANCE]
     caisse = [c["id"] for c in PP_CAISSE]
@@ -479,13 +483,14 @@ def pp_initialiser(noms, maintenant=None, difficulte=None):
         "suite": [],
         "paquets": {"chance": chance, "caisse": caisse},   # SECRET : jamais diffuse
         "debut": maintenant,
-        "fin_prevue": maintenant + PP_DUREE_PARTIE,
+        "fin_prevue": maintenant + duree * 60,
         "echeance": None,
         "version": 0,
         "message": "La partie commence : à " + noms[0] + " de lancer les dés.",
         "classement": None,
         "cagnotte": 0,
         "difficulte": difficulte,
+        "duree": duree,
     }
     pp_armer(etat, maintenant)
     return etat
@@ -544,6 +549,7 @@ def pp_etat_public(etat, maintenant=None):
         "classement": etat["classement"],
         "cagnotte": etat["cagnotte"],
         "difficulte": etat["difficulte"],
+        "duree": etat["duree"],
     }
 
 
