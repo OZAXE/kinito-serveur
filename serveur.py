@@ -92,7 +92,7 @@ from jeux.kinito import (
 )
 from jeux.beerbattle import (
     BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_attaquer, bb_dame, bb_demarrer,
-    bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_placer, bb_poser_arme,
+    bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_parier, bb_placer, bb_poser_arme,
     bb_programmer_seul, bb_ramasser, bb_revenu,
 )
 from jeux.buckshot import (
@@ -1313,6 +1313,8 @@ async def _bb_traiter(code_salon, joueur, m):
         await bb_dame(code_salon, salons, diffuser, joueur, m.get("cible"), m.get("index_carte"))
     elif t == "bb_ne_rien_faire":
         await bb_ne_rien_faire(code_salon, salons, diffuser, joueur)
+    elif t == "bb_parier":
+        await bb_parier(code_salon, salons, diffuser, joueur, m.get("cible"))
     elif t == "bb_ramasser":
         await bb_ramasser(code_salon, salons, diffuser, joueur, m.get("decision"), m.get("index_echange"))
 

@@ -23,6 +23,9 @@ Regles (le jeu de cartes classique du « menteur », a la roulette) :
     6 joueurs ou plus), une seule balle placee au hasard, qui avance d un cran a chaque tir. « Clic » : une gorgee. La
     balle : cul sec, et le joueur est elimine. Dernier en vie : gagnant.
 
+  - Un elimine parie sur le prochain a tomber : juste, il donne une gorgee ;
+    faux, il la boit (paris.py).
+
 Modes (cartes speciales) :
   classique  6 Rois, 6 Dames, 6 As, 2 Jokers (par tranche de 4 joueurs)
   diable     classique, mais une carte devient le Diable. Il se pose SEUL.
@@ -35,6 +38,8 @@ Modes (cartes speciales) :
                          (une balle par vote, le Chaos l emporte sur le Maitre).
 """
 import random
+
+import paris
 
 # =============================================================
 # CONSTANTES
@@ -55,6 +60,7 @@ MT_DELAI_CIBLE = 25           # pour choisir une cible (Maitre, Chaos)
 MT_DELAI_ABSENT = 3           # quand on attend un joueur parti
 MT_DELAI_REVELATION = 5.0     # temps de lecture du retournement...
 MT_DELAI_PAR_TIR = 2.4        # ... plus l animation de chaque tir
+MT_DELAI_PARIS = 2            # ... et le resultat des paris
 
 # Composition d un « jeu » de cartes, pour 4 joueurs au plus. Au-dela, on en
 # melange deux : il faut 5 cartes par joueur (3 en chaos).
@@ -152,6 +158,7 @@ def mt_initialiser(noms, maintenant, mode=None):
         # Position de la balle dans chaque barillet : SECRET, jamais diffuse.
         "balles": [random.randrange(chambres) for _ in range(n)],
         "gorgees": [0] * n,
+        "paris": {},           # paris des elimines (paris.py)
         "mains": [[] for _ in range(n)],
         "phase": "jeu",
         "manche": 0,
@@ -225,6 +232,7 @@ def mt_etat_public(etat, maintenant):
             "tireurs": [int(k) for k in cibles["choix"]],
             "choisis": [int(k) for k, v in cibles["choix"].items() if v is not None],
         },
+        "paris": etat["paris"],
         "delai": delai,
         "gagnant": etat["gagnant"],
         "message": etat["message"],
@@ -317,6 +325,7 @@ def _crier(etat, ev, i, message, maintenant):
         "menteur": None,
         "votes": [],
         "tirs": [],
+        "paris": None,         # {"gagnants", "perdants"} si quelqu un est tombe
     }
     etat["num_revelation"] += 1
     etat["revelation"] = rev
@@ -366,6 +375,9 @@ def _apres_tirs(etat, suite, maintenant):
     if morts:
         etat["message"] += " " + ", ".join(etat["noms"][j] for j in morts) \
             + (" tombent." if len(morts) > 1 else " tombe : cul sec !")
+        rev["paris"] = paris.resoudre(etat["paris"], morts)
+        for j in (rev["paris"] or {}).get("perdants", []):
+            etat["gorgees"][j] += 1
     etat["cibles"] = None
     etat["pose"] = None
     etat["suite"] = suite
@@ -378,7 +390,8 @@ def _apres_tirs(etat, suite, maintenant):
             etat["message"] += " " + etat["noms"][vivants[0]] + " gagne la partie !"
         return
     etat["phase"] = "revelation"
-    etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"])
+    etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"]) \
+        + (MT_DELAI_PARIS if rev["paris"] else 0)
 
 
 def _choisir_cible(etat, ev, i, message, maintenant):
@@ -421,10 +434,16 @@ MT_ACTIONS = {
 
 def mt_action(etat, i, message, maintenant):
     fn = MT_ACTIONS.get(message.get("type"))
-    if fn is None or not 0 <= i < etat["nb_joueurs"]:
+    if (fn is None and message.get("type") != "mt_parier") or not 0 <= i < etat["nb_joueurs"]:
         return []
+    if message["type"] == "mt_parier":
+        # Pas de nouvelle version : seuls les paris changent, le tour et son delai continuent.
+        # Pendant la revelation, le serveur sait deja qui est tombe : trop tard pour miser.
+        if etat["phase"] in ("jeu", "cible") and paris.placer(etat["paris"], i, message.get("cible"), etat["vivants"]):
+            return [_tous({"type": "mt_paris", "paris": etat["paris"]})]
+        return _erreur(i, "Pari refusé : la partie a avancé, ou tu as déjà misé.")
     if not etat["vivants"][i]:
-        return _erreur(i, "Tu es éliminé : tu regardes la fin de la partie.")
+        return _erreur(i, "Tu es éliminé : tu peux seulement parier.")
     ev = []
     avant = etat["version"]
     res = fn(etat, ev, i, message, maintenant)

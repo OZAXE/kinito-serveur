@@ -117,7 +117,28 @@ def pluriel_des_cartes():
         assert etat["message"].endswith(attendu), etat["message"]
 
 
+def paris_des_elimines():
+    """Seul un elimine mise, une fois, sur un vivant ; la sortie suivante paie ou fait boire."""
+    etat = M.mt_initialiser(["J%d" % k for k in range(6)], 1000.0, "classique")
+    for i in (4, 5):
+        etat["vivants"][i], etat["mains"][i] = False, []
+    etat.update(courant=0, version=0)
+    etat["mains"][0], etat["carte_table"], etat["balles"][0] = ["D"] * 5, "R", 0
+    miser = lambda i, c: M.mt_action(etat, i, {"type": "mt_parier", "cible": c}, 1000.0)
+    for i, c in ((1, 0), (4, 5), (4, True), (4, None), (4, "0"), (4, 9)):
+        assert miser(i, c)[0]["msg"]["type"] == "erreur" and not etat["paris"], (i, c)
+    assert miser(4, 0)[0]["msg"] == {"type": "mt_paris", "paris": {"4": 0}} and etat["version"] == 0
+    assert miser(4, 1)[0]["msg"]["type"] == "erreur" and etat["paris"] == {"4": 0}
+    miser(5, 2)
+    M.mt_action(etat, 0, {"type": "mt_poser", "cartes": [0]}, 1000.0)
+    M.mt_action(etat, 1, {"type": "mt_menteur"}, 1000.0)
+    assert not etat["vivants"][0] and etat["revelation"]["paris"] == {"gagnants": [4], "perdants": [5]}
+    assert etat["gorgees"][4] == 0 and etat["gorgees"][5] == 1 and etat["paris"] == {}
+    assert etat["phase"] == "revelation" and miser(4, 1)[0]["msg"]["type"] == "erreur", "trop tard pendant la revelation"
+
+
 pluriel_des_cartes()
+paris_des_elimines()
 
 fins = {m: 0 for m in M.MT_MODES}
 speciaux = {}

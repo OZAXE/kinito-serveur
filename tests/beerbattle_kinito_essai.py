@@ -218,6 +218,33 @@ async def essai_tournee():
     serveur.arreter_minuteurs(salon)
 
 
+async def essai_paris():
+    print("BeerBattle : paris des elimines")
+    code, noms = "PARI", ["Lea", "Tom", "Zoe", "Max", "Ines"]
+    salon, ws, j = await asseoir(code, noms)
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = bb_preparer(salon)
+    e["elimine"][3] = e["elimine"][4] = True
+
+    async def miser(nom, cible):
+        await serveur.traiter_message(code, j[nom], {"type": "bb_parier", "cible": cible})
+
+    for nom, cible in (("Tom", 0), ("Max", 4), ("Max", None), ("Max", True), ("Max", 12)):
+        await miser(nom, cible)
+    verifier(e["paris"] == {}, "un vivant ne parie pas, et on ne mise ni sur un sorti ni sur n importe quoi")
+    await miser("Max", 1)
+    await miser("Max", 2)
+    await miser("Ines", 2)
+    verifier(ws["Lea"].de_type("bb_paris")[-1]["paris"] == {"3": 1, "4": 2}, "un pari pose ne change plus, tout le monde le voit")
+    e["mains"][0], e["verres"][1] = [carte("gorgee", 6)], 15
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_attaquer", "cible": 1, "type_attaque": "cc_gorgee", "index_carte": 0})
+    r = ws["Zoe"].de_type("bb_paris_resultat")
+    verifier(len(r) == 1 and r[0]["gagnants"] == [3] and r[0]["perdants"] == [4], "Tom sort : Max donne, Ines boit")
+    await miser("Tom", 2)
+    verifier(e["paris"] == {"1": 2}, "  les paris rouvrent, le nouveau sorti mise a son tour")
+    serveur.arreter_minuteurs(salon)
+
+
 async def essai_seul():
     print("BeerBattle : dernier joueur present")
     beerbattle.BB_DELAI_SEUL = 0.2
@@ -386,6 +413,7 @@ async def principal():
     await essai_kinito()
     await essai_cartes()
     await essai_tournee()
+    await essai_paris()
     await essai_seul()
     await essai_tous_partis()
     await essai_inactif()

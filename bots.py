@@ -130,10 +130,19 @@ def cerveau_kinito(etat, i, mem):
 # =============================================================
 # CAL 12 (menteur aux cartes + roulette)
 # =============================================================
+def _pari(etat, i, vivants, type_message):
+    """Un bot elimine mise au hasard sur le prochain a sortir (paris.py), une fois par sortie."""
+    if str(i) in etat["paris"]:
+        return None
+    return lent({"type": type_message, "cible": random.choice([j for j, v in enumerate(vivants) if v])}, 3.0, 8.0)
+
+
 @jeu("menteur")
 def cerveau_menteur(etat, i, mem):
-    if i >= etat["nb_joueurs"] or not etat["vivants"][i]:
+    if i >= etat["nb_joueurs"]:
         return None
+    if not etat["vivants"][i]:
+        return _pari(etat, i, etat["vivants"], "mt_parier") if etat["phase"] in ("jeu", "cible") else None
     phase = etat["phase"]
     if phase == "cible":
         choix = (etat.get("cibles") or {}).get("choix", {})
@@ -899,8 +908,10 @@ def _bb_pas_vers(depuis, vers, portee):
 @jeu("beerbattle", observer=_bb_observer)
 def cerveau_beerbattle(etat, i, mem):
     n = etat["nb_joueurs"]
-    if i >= n or etat["elimine"][i]:
+    if i >= n:
         return None
+    if etat["elimine"][i]:
+        return _pari(etat, i, [not x for x in etat["elimine"]], "bb_parier") if etat["phase"] == "jeu" else None
     taille = len(etat["plateau"])
     pos = etat["positions"]
     if etat["phase"] == "placement":
