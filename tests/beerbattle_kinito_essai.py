@@ -328,6 +328,31 @@ async def essai_inactif():
         inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF = delais
 
 
+async def essai_retardataires():
+    print("BeerBattle : un retardataire entre tant que personne n est elimine")
+    code = "TARD"
+    salon, ws, j = await asseoir(code, ["Lea", "Max", "Zoe"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = salon["etat"]
+    ws["Ana"] = FauxWS()
+    await serveur.arrivee(code, salon, ws["Ana"], "Ana")
+    await serveur.envoyer_instantane(code, salon["joueurs"][3], nouveau=True)
+    verifier(e["nb_joueurs"] == 4 and e["positions"][3] is None, "  pendant le placement : elle choisira sa case")
+    verifier(len(ws["Ana"].de_type("bb_ta_main")[-1]["main"]) == 4, "  elle a sa main")
+    verifier(ws["Lea"].de_type("bb_etat")[-1]["joueurs"][-1] == "Ana", "  toute la table la voit")
+    bb_preparer(salon)
+    e["verres"] = [4, 8, 12, 9]
+    await serveur.arrivee(code, salon, FauxWS(), "Bob")
+    verifier(e["nb_joueurs"] == 5 and e["verres"][4] == 8, "  en jeu : le verre moyen de la table (8)")
+    p = e["positions"][4]
+    verifier(p and p not in e["positions"][:4], "  sur une case libre")
+    e["elimine"][0] = True
+    await serveur.arrivee(code, salon, FauxWS(), "Tim")
+    verifier(e["nb_joueurs"] == 5, "  apres une elimination : il regarde")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
@@ -335,6 +360,7 @@ async def principal():
     await essai_seul()
     await essai_tous_partis()
     await essai_inactif()
+    await essai_retardataires()
 
 
 if __name__ == "__main__":

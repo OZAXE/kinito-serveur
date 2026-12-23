@@ -61,6 +61,26 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   arrivée à Picopoly). Même règle au Juste Pinte et à Qui de nous ? : l'arrivant joue dès la manche en cours, avec
   les points du dernier des présents (`jp_ajouter_joueur`, `qn_ajouter_joueur`). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
 
+### Retardataires
+
+Règle commune : l'arrivant part au niveau du dernier des présents, et entre au premier moment qui ne fausse rien.
+`asseoir_spectateurs` (`jeux/table.py`) assoit ceux qui attendent, dans l'ordre d'arrivée ; `X_asseoir` (`jeux/<jeu>.py`)
+choisit le moment. Kinito et Buckshot ajoutent la place directement (`serveur.py`).
+
+| Jeu | Quand il entre | Avec quoi |
+|---|---|---|
+| Kinito, Buckshot, Casino, Picopoly | tout de suite | voir ci-dessus |
+| Juste Pinte, Qui de nous ? | tout de suite | points du dernier, au moins 20 s pour répondre (`delais.arrivee`) |
+| Royaumes | tout de suite, en dernier du tour de table | pièces du dernier ; il faut 6 régions par joueur (`regions_par_joueur_min`) et deux tours restants |
+| BeerBattle | tout de suite, tant que personne n'est éliminé | verre moyen, main neuve, case libre au hasard ; 6 au plus sur le petit plateau |
+| La Tournée | au prochain lancer de dés | pièces et capsules du dernier, sans objet |
+| Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
+| Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
+| Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
+| Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
+| Loup-Garou | avant la première nuit : tous les rôles sont redistribués | ensuite il suit avec les fantômes : un rôle ajouté se devinerait, ou fausserait le compte des loups |
+| Enquête | jusqu'à la fin, en choisissant un portrait (`renfort`) | jamais tueur, ni accusable ; copies de plis déjà distribués, autant que le joueur qui en a le moins |
+
 ### Joueur inactif (Kinito, Buckshot, BeerBattle)
 
 Ces trois jeux n'ont pas de chrono. Un joueur présent que la table attend et qui ne fait rien pendant 90 s
@@ -565,7 +585,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   formations) sont dans `pichenette_config.json`.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
-  table (ordre des places) regarde (`spectateurs`).
+  table (ordre des places) regarde (`spectateurs`), et entre dès qu'un autre joueur arrive.
 - `pf_demarrer` : `buts` (3, 4 ou 5 ; défaut 3), `mode` (`"pur"` par défaut, ou `"objets"`).
 - Phases (`pf_etat.phase`) :
   - `formation` (45 s) : `pf_formation` (`attaque`, `defense` : identifiants parmi les 6 formations, `valider` :
@@ -667,6 +687,7 @@ node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones :
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
+node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer

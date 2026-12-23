@@ -5,7 +5,7 @@ import asyncio
 import random
 
 from jeux.table import (
-    diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
+    asseoir_spectateurs, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
 
 
@@ -15,6 +15,7 @@ from jeux.table import (
 BB_TAILLE = 6           # plateau 6x6 jusqu a 5 joueurs...
 BB_TAILLE_GRANDE = 8    # ... 8x8 avec deux paquets de 6 a 8 joueurs
 BB_JOUEURS_MAX = 8
+BB_JOUEURS_PETIT_PLATEAU = 6    # sur le 6x6, retardataires compris
 BB_VERRE_MAX = 20       # gorgees pour etre elimine
 
 
@@ -98,6 +99,43 @@ def bb_initialiser(nb_joueurs):
     }
  
  
+def bb_ajouter_joueur(etat, nom):
+    """
+    Un retardataire : une main neuve et un verre rempli comme la moyenne de
+    la table. Au placement il choisit sa case en dernier ; ensuite il arrive
+    sur une case libre au hasard et joue apres les autres.
+    """
+    n = etat["nb_joueurs"]
+    etat["nb_joueurs"] += 1
+    etat["mains"].append(random.sample(bb_creer_paquet(), etat["max_cartes"]))
+    etat["armes"].append([])
+    etat["verres"].append(sum(etat["verres"]) // n)
+    etat["elimine"].append(False)
+    etat["positions"].append(None)
+    if "tours" in etat:
+        etat["tours"].append(min(etat["tours"]))
+    if etat["phase"] != "placement":
+        t = bb_taille(etat)
+        l, c = random.choice([(l, c) for l in range(t) for c in range(t) if not bb_case_occupee(etat, l, c)])
+        etat["positions"][n] = {"ligne": l, "colonne": c}
+        etat["message"] = f"{nom} arrive avec un verre à {etat['verres'][n]}."
+
+
+def bb_asseoir(salon):
+    """
+    Un retardataire s assoit tant que personne n est elimine : apres, il
+    jouerait encore quand ceux qui etaient la depuis le debut regardent.
+    """
+    etat = salon["etat"]
+    absents = bb_absents(salon)
+    presents = etat["nb_joueurs"] - sum(1 for i in absents if i < etat["nb_joueurs"])
+    if etat["phase"] not in ("placement", "jeu") or any(etat["elimine"]) or presents < 2:
+        return False
+    # Le plateau 6x6 est serre a 7 : il ne prend qu un joueur de plus que prevu.
+    places = BB_JOUEURS_PETIT_PLATEAU if bb_taille(etat) == BB_TAILLE else BB_JOUEURS_MAX
+    return asseoir_spectateurs(salon, places - (etat["nb_joueurs"] - presents), bb_ajouter_joueur)
+
+
 def bb_distance(pos1, pos2):
     """Distance de Manhattan entre deux cases (sans diagonale)."""
     return abs(pos1["ligne"] - pos2["ligne"]) + abs(pos1["colonne"] - pos2["colonne"])

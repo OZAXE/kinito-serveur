@@ -2,6 +2,7 @@
   "_": "Royaumes (jeu de conquete, prefixe sw_) : TOUTES les valeurs chiffrees du jeu. Valeurs de depart, a regler en test.",
   "joueurs_min": 2,
   "joueurs_max": 8,
+  "regions_par_joueur_min": 6,
   "pions_min": 7,
   "_pions_min": "Une combinaison a au moins ce nombre de pions (race + pouvoir), complete si besoin.",
   "file_visible": 6,

@@ -87,7 +87,7 @@ from jeux.kinito import (
     kinito_nouvelle_manche, kinito_reaction, kinito_reprendre,
 )
 from jeux.beerbattle import (
-    BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_attaquer, bb_dame, bb_demarrer,
+    BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_asseoir, bb_attaquer, bb_dame, bb_demarrer,
     bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_placer, bb_poser_arme,
     bb_programmer_seul, bb_ramasser, bb_revenu,
 )
@@ -105,9 +105,9 @@ from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
 from jeux.quidenous import qn_demarrer, qn_programmer, qn_publier, qn_traiter
 from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_traiter
 from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
-from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
-from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_programmer, td_traiter
-from jeux.conquete import sw_demarrer, sw_programmer, sw_publier, sw_traiter
+from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
+from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
+from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
@@ -819,10 +819,12 @@ async def _beerbattle_instantane(code_salon, joueur, complet, nouveau):
     # reveiller : la partie etait figee pour de bon.
     if complet:
         await envoyer(joueur, {"type": "bb_demarree", "joueurs": noms})
-    await envoyer(joueur, bb_etat_public(salon))
-    # Sa main est secrete : elle part sur sa seule connexion. Un
-    # arrivant tardif n a pas de place dans l etat (les cartes sont
-    # distribuees au lancement) : il n a donc pas de main.
+    if nouveau:         # un arrivant agrandit la table : tout le monde doit le voir
+        await diffuser(code_salon, bb_etat_public(salon))
+    else:
+        await envoyer(joueur, bb_etat_public(salon))
+    # Sa main est secrete : elle part sur sa seule connexion. Un arrivant qui
+    # n a pas pu s asseoir (bb_asseoir) n a pas de main.
     if idx < etat["nb_joueurs"]:
         await envoyer(joueur, {"type": "bb_ta_main", "main": etat["mains"][idx], "mon_index": idx})
         # S il s etait coupe en plein ramassage, il lui faut aussi le
@@ -906,10 +908,13 @@ async def _telephone_instantane(code_salon, joueur, complet, nouveau):
     etat = salon["etat"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Sa tache (la seule contribution precedente) ne part que vers lui ; un
-    # arrivant en pleine partie regarde jusqu a la partie suivante.
+    # arrivant apres la premiere etape regarde, et vote a la revelation.
     if complet:
         await envoyer(joueur, {"type": "td_demarree", "joueurs": noms})
-    await envoyer(joueur, td_etat_public(etat, time.time()))
+    if nouveau:
+        await td_publier(code_salon, [])
+    else:
+        await envoyer(joueur, td_etat_public(etat, time.time()))
     tache = td_tache(etat, joueur["index"], time.time())
     if tache is not None:
         await envoyer(joueur, tache)
@@ -922,6 +927,10 @@ async def _conquete_instantane(code_salon, joueur, complet, nouveau):
     # Tout est public : la carte et le catalogue (sw_demarree), puis l etat.
     # La page ne reconstruit son plateau que si la carte ou les joueurs changent.
     etat = salons[code_salon]["etat"]
+    if nouveau:         # un arrivant agrandit la table : tout le monde doit le voir
+        await diffuser(code_salon, sw_catalogue(etat))
+        await sw_publier(code_salon, [])
+        return
     await envoyer(joueur, sw_catalogue(etat))
     await envoyer(joueur, sw_etat_public(etat, time.time()))
 
@@ -980,10 +989,13 @@ async def _pichenette_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Les visees et la formation de son equipe ne partent que vers lui et ses
-    # coequipiers. Un arrivant en pleine partie regarde.
+    # coequipiers. Un arrivant attend au bord du terrain (pf_asseoir).
     if complet:
         await envoyer(joueur, {"type": "pf_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer(joueur, pf_catalogue())
+    if nouveau:
+        await pf_publier(code_salon, [])
+        return
     await envoyer(joueur, pf_etat_public(etat, time.time()))
     vue = pf_vue(etat, joueur["index"])
     if vue is not None:
@@ -1294,6 +1306,7 @@ def _bb_revenu(code_salon, salon, idx):
 
 
 def _bb_arrivee(salon, joueur):
+    bb_asseoir(salon)
     # Un spectateur s assoit devant une partie que tous ses joueurs ont
     # quittee : le delai qui l arrete se met en route.
     code = next((c for c, s in salons.items() if s is salon), None)
@@ -1513,14 +1526,14 @@ JEUX = {
     "telephone": Jeu(
         "telephone", "Gribouillophone", "telephone-jeu.html", "td_demarrer", _prefixe("td_"),
         td_demarrer, td_traiter, _telephone_instantane,
-        joueur_parti=_td_parti, joueur_revenu=_td_revenu,
+        joueur_parti=_td_parti, joueur_revenu=_td_revenu, arrivee=td_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("td_minuteur",),
         programmer=td_programmer, etat_public=td_etat_public,
         min_joueurs=TD_JOUEURS_MIN, max_joueurs=TD_JOUEURS_MAX),
     "conquete": Jeu(
         "conquete", "Royaumes", "conquete-3d-jeu.html", "sw_demarrer", _prefixe("sw_"),
         sw_demarrer, sw_traiter, _conquete_instantane,
-        joueur_parti=_sw_parti, joueur_revenu=_sw_revenu,
+        joueur_parti=_sw_parti, joueur_revenu=_sw_revenu, arrivee=sw_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("sw_minuteur",),
         programmer=sw_programmer, etat_public=sw_etat_public,
         min_joueurs=SW_JOUEURS_MIN, max_joueurs=SW_JOUEURS_MAX),
@@ -1555,7 +1568,7 @@ JEUX = {
     "pichenette": Jeu(
         "pichenette", "Pichenette FC", "pichenette-3d-jeu.html", "pf_demarrer", _prefixe("pf_"),
         pf_demarrer, pf_traiter, _pichenette_instantane,
-        joueur_parti=_pf_parti, joueur_revenu=_pf_revenu,
+        joueur_parti=_pf_parti, joueur_revenu=_pf_revenu, arrivee=pf_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pf_minuteur",),
         programmer=pf_programmer, etat_public=pf_etat_public,
         min_joueurs=PF_JOUEURS_MIN, max_joueurs=PF_JOUEURS_MAX),

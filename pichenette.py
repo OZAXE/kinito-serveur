@@ -679,9 +679,55 @@ def pf_catalogue():
 # =============================================================
 # DEROULEMENT
 # =============================================================
+def pf_ajouter_joueur(etat, nom):
+    """Un retardataire prend place au bord du terrain : pf_faire_entrer lui trouve une equipe."""
+    i = etat["nb_joueurs"]
+    etat["nb_joueurs"] += 1
+    etat["noms"].append(nom)
+    etat["partis"].append(False)
+    etat["gorgees"].append(0)
+    etat["prets"].append(False)
+    etat["equipe_de"].append(None)
+    etat["spectateurs"].append(i)
+    etat["version"] += 1
+
+
+def pf_faire_entrer(etat, rng=random):
+    """
+    Entre deux tirs, ceux qui attendent au bord entrent en jeu sans jamais
+    desequilibrer les equipes : ils prennent la place d un absent (qui
+    attendra a son tour s il revient), ou entrent a deux, un par equipe.
+    """
+    attente = [i for i in _presents(etat) if etat["equipe_de"][i] is None]
+    entres = []
+
+    def placer(i, e):
+        etat["equipe_de"][i] = e
+        etat["equipes"][e] = sorted(etat["equipes"][e] + [i])
+        entres.append(etat["noms"][i])
+
+    for e in (0, 1):
+        for absent in [j for j in etat["equipes"][e] if etat["partis"][j]]:
+            if attente:
+                etat["equipes"][e].remove(absent)
+                etat["equipe_de"][absent] = None
+                placer(attente.pop(0), e)
+    # Un revenant dont la place a ete prise peut faire neuf presents : quatre par equipe au plus.
+    while len(attente) >= 2 and len(etat["equipes"][0]) < PF_JOUEURS_MAX // 2:
+        cotes = [0, 1]
+        rng.shuffle(cotes)
+        for e in cotes:
+            placer(attente.pop(0), e)
+    if entres:
+        etat["spectateurs"] = [i for i in range(etat["nb_joueurs"]) if etat["equipe_de"][i] is None]
+        etat["message"] = " et ".join(entres) + (" entrent" if len(entres) > 1 else " entre") + " en jeu !"
+        etat["version"] += 1
+
+
 def _coup_envoi(etat, ev, maintenant):
     etat["phase"] = "visee"
     etat["tour"] += 1
+    pf_faire_entrer(etat)
     etat["visees"] = {}
     etat["prets"] = [False] * etat["nb_joueurs"]
     etat["tir"] = None
