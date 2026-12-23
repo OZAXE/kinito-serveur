@@ -41,7 +41,7 @@ TYPES = [
     "bt_demarrer", "bt_composer", "bt_tirer", "bt_jouer_objet",
     # Picopoly
     "pp_demarrer", "pp_lancer", "pp_terminer", "pp_choix", "pp_construire", "pp_vendre",
-    "pp_hypothequer", "pp_lever", "pp_prison_payer", "pp_prison_carte", "pp_proposer_echange",
+    "pp_hypothequer", "pp_lever", "pp_prison_payer", "pp_prison_carte", "pp_proposer_echange", "pp_repondre_echange", "pp_annuler_echange",
     "pp_faillite", "pp_roulette",
     # Menteur
     "mt_demarrer", "mt_poser", "mt_menteur", "mt_cible",

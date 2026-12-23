@@ -233,6 +233,21 @@ def tests_gorgees_plafond():
     print("gorgees plafonnees par attaque : ok")
 
 
+def tests_decouverte():
+    """Partie decouverte : que des races et pouvoirs simples, tires jusqu au bout de la partie."""
+    simple = CFG["decouverte"]
+    assert set(simple["races"]) <= set(C.SW_RACES) and set(simple["pouvoirs"]) <= set(C.SW_POUVOIRS)
+    e = nouvelle(8, decouverte=True, aleatoire=True)
+    cat = C.sw_catalogue(e)
+    assert cat["reglage"]["decouverte"] is True and cat["reglage"]["aleatoire"] is False
+    assert set(cat["races"]) == set(simple["races"]) and set(cat["pouvoirs"]) == set(simple["pouvoirs"])
+    for _ in range(300):
+        c = C._tirer(e)
+        assert c["race"] in simple["races"] and c["pouvoir"] in simple["pouvoirs"]
+    assert nouvelle(3, decouverte="oui")["decouverte"] is False
+    print("partie decouverte : ok")
+
+
 def tests_file():
     e = nouvelle(3)
     i = e["joueur"]
@@ -587,6 +602,7 @@ def main():
     tests_pertes()
     tests_gorgees_plafond()
     tests_depart()
+    tests_decouverte()
     tests_file()
     tests_declin()
     tests_de()

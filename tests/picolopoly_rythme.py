@@ -47,8 +47,6 @@ def partie(nb, difficulte, graine, tours=TOURS_HEURE):
                 v = e["argent"][i] >= a["prix"] + 150
             elif ty in ("parc", "prison_carte"):
                 v = True
-            elif ty == "echange":
-                v = False
             else:
                 v = pp._valeur_defaut(e, a)
             ev = pp.pp_action(e, i, {"type": "pp_choix", "valeur": v}, t)

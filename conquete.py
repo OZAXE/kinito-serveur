@@ -228,6 +228,11 @@ def sw_initialiser(noms, maintenant, options=None):
     aleatoire = options.get("aleatoire") is True
     races = list(SW_RACES)
     pouvoirs = list(SW_POUVOIRS)
+    decouverte = options.get("decouverte") is True
+    if decouverte:
+        aleatoire = False
+        races = list(SW_CONFIG["decouverte"]["races"])
+        pouvoirs = list(SW_CONFIG["decouverte"]["pouvoirs"])
     if aleatoire:
         races = random.sample(races, min(len(races), SW_CONFIG["aleatoire"]["races"]))
         pouvoirs = random.sample(pouvoirs, min(len(pouvoirs), SW_CONFIG["aleatoire"]["pouvoirs"]))
@@ -244,6 +249,7 @@ def sw_initialiser(noms, maintenant, options=None):
         "minuteur": v["minuteur"],
         "mult": v["mult_gorgees"],
         "aleatoire": aleatoire,
+        "decouverte": decouverte,
         "vengeance": options.get("vengeance") is True,
         "races": races,
         "pouvoirs": pouvoirs,
@@ -1037,7 +1043,7 @@ def sw_catalogue(etat):
         "reglage": {"vitesse": etat["vitesse"], "titre_vitesse": SW_CONFIG["vitesses"][etat["vitesse"]]["titre"],
                     "tours": etat["tours_max"], "minuteur": etat["minuteur"], "mult": etat["mult"],
                     "tours_conseilles": sw_tours_conseilles(etat["nb_joueurs"], etat["vitesse"]),
-                    "aleatoire": etat["aleatoire"], "vengeance": etat["vengeance"]},
+                    "aleatoire": etat["aleatoire"], "decouverte": etat["decouverte"], "vengeance": etat["vengeance"]},
     }
 
 

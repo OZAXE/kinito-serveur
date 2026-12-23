@@ -13,8 +13,8 @@ Un message a envoyer est {"a": index du destinataire ou None pour tous,
 paquets Chance / Caisse de communaute n est jamais diffuse.
 
 Deroulement d un tour :
-  "tour"        le joueur courant gere (construire, hypothequer, echanger
-                avant son premier lancer, sortir de prison) puis lance
+  "tour"        le joueur courant gere (construire, hypothequer, sortir
+                de prison) puis lance
   "resolution"  les consequences du lancer s enchainent via la file
                 etat["suite"] ; elle s arrete des qu un choix
                 (etat["attente"]) ou une dette (etat["dette"]) la bloque
@@ -22,6 +22,10 @@ Deroulement d un tour :
   "fin"         partie terminee (faillites ou chrono)
 Tout ce qu on attend d un joueur a une echeance : un absent ne fige jamais
 la table, le serveur joue le choix par defaut a sa place.
+
+Les echanges vivent a cote du tour : chacun peut en proposer a tout moment
+(etat["offres"]), la partie continue, et l offre disparait si personne n y
+repond ou si elle ne tient plus.
 """
 import random
 import time
@@ -156,7 +160,8 @@ PP_DUREE_DEFAUT = 60
 PP_DELAI_CHOIX = 30           # pour repondre a un choix (achat, cible...)
 PP_DELAI_TOUR = 90            # pour lancer, finir son tour, regler une dette
 PP_DELAI_ABSENT = 3           # quand on attend un joueur parti
-PP_ECHANGES_PAR_TOUR = 3
+PP_DELAI_OFFRE = 60           # vie d une proposition d echange ; la partie continue pendant ce temps
+PP_ECHANGES_PAR_TOUR = 3      # propositions par joueur, remises a zero a chaque changement de tour
 # De rapide : 1, 2, 3, Bus, et le symbole Monopoly en double.
 PP_DE_RAPIDE = [1, 2, 3, "bus", "monopoly", "monopoly"]
 # Bus officiel : avancer d un de blanc OU de leur somme. True = n importe
@@ -475,7 +480,9 @@ def pp_initialiser(noms, maintenant=None, difficulte=None, duree=None):
         "a_lance": False,
         "rejouer": False,
         "doubles": 0,
-        "echanges_tour": 0,
+        "echanges_tour": [0] * nb,
+        "offres": [],          # propositions d echange en cours, une par auteur au plus
+        "offre_n": 0,
         "roulette_jouee": False,
         "des": None,
         "attente": None,
@@ -511,6 +518,7 @@ def pp_ajouter_joueur(etat, nom):
     etat["de_rapide"].append(False)
     etat["gorgees"].append(0)
     etat["partis"].append(False)
+    etat["echanges_tour"].append(0)
     etat["message"] = nom + " rejoint la partie."
     etat["version"] += 1
 
@@ -541,6 +549,7 @@ def pp_etat_public(etat, maintenant=None):
         "doubles": etat["doubles"],
         "des": etat["des"],
         "attente": etat["attente"],
+        "offres": [dict(_proposition(o), id=o["id"], reste=max(0, int(o["fin"] - maintenant))) for o in etat["offres"]],
         "dette": etat["dette"],
         "message": etat["message"],
         # Des durees et non des heures : l horloge des clients n est pas la notre.
@@ -963,7 +972,7 @@ def _tour_suivant(etat, ev):
     etat["a_lance"] = False
     etat["rejouer"] = False
     etat["doubles"] = 0
-    etat["echanges_tour"] = 0
+    etat["echanges_tour"] = [0] * n
     etat["roulette_jouee"] = False
     etat["suite"] = []
     etat["message"] = "À " + _nom(etat, suivant) + " de jouer."
@@ -1314,6 +1323,7 @@ def _fin(etat, ev, raison):
     etat["phase"] = "fin"
     etat["attente"] = None
     etat["dette"] = None
+    etat["offres"] = []
     etat["suite"] = []
     etat["echeance"] = None
     etat["classement"] = classement
@@ -1361,26 +1371,74 @@ def _lire_echange(etat, i, message):
 
 
 def _proposer_echange(etat, ev, i, message):
-    if etat["phase"] != "tour" or etat["courant"] != i or etat["a_lance"] or not _libre(etat):
-        return "On ne propose un échange qu'au début de son tour."
-    if etat["echanges_tour"] >= PP_ECHANGES_PAR_TOUR:
-        return "Assez d'échanges pour ce tour."
+    """A tout moment, meme pendant le tour d un autre : la partie continue en attendant la reponse."""
+    if etat["echanges_tour"][i] >= PP_ECHANGES_PAR_TOUR:
+        return "Assez de propositions pour ce tour : attends le joueur suivant."
+    if any(o["proposant"] == i for o in etat["offres"]):
+        return "Ta proposition précédente attend encore sa réponse."
     prop, err = _lire_echange(etat, i, message)
     if err:
         return err
-    etat["echanges_tour"] += 1
-    etat["attente"] = {"type": "echange", "joueur": prop["cible"], "proposition": prop}
-    etat["message"] = _nom(etat, i) + " propose un échange à " + _nom(etat, prop["cible"]) + "."
+    etat["echanges_tour"][i] += 1
+    etat["offre_n"] += 1
+    # "fin" est posee par pp_action, qui connait l heure.
+    offre = dict(prop, id=etat["offre_n"], fin=None)
+    etat["offres"].append(offre)
+    ev.append(_tous({"type": "pp_offre", "id": offre["id"], "proposition": prop}))
     return None
+
+
+def _annuler_echange(etat, ev, i, message=None):
+    offre = next((o for o in etat["offres"] if o["proposant"] == i), None)
+    if offre is None:
+        return "Cette proposition n'est plus en cours."
+    _retirer_offre(etat, ev, offre, "annule")
+    return None
+
+
+def _repondre_echange(etat, ev, i, message):
+    numero = _entier(message.get("id"))
+    offre = next((o for o in etat["offres"] if o["id"] == numero and o["cible"] == i), None)
+    if offre is None:
+        return "Cette proposition n'est plus en cours."
+    if not isinstance(message.get("valeur"), bool):
+        return "Réponse attendue : oui ou non."
+    if message["valeur"]:
+        etat["offres"].remove(offre)
+        _conclure_echange(etat, ev, _proposition(offre))
+    else:
+        _retirer_offre(etat, ev, offre, "refus")
+    return None
+
+
+def _proposition(offre):
+    return {k: v for k, v in offre.items() if k not in ("id", "fin")}
+
+
+def _retirer_offre(etat, ev, offre, raison):
+    """raison : refus, annule (par son auteur), expire, caduc (un titre ou l argent n y est plus)."""
+    etat["offres"].remove(offre)
+    ev.append(_tous({"type": "pp_echange", "accepte": False, "raison": raison, "proposition": _proposition(offre)}))
+
+
+def _trier_offres(etat, ev, maintenant):
+    """Date les offres neuves et retire celles qui sont echues ou ne tiennent plus."""
+    for o in list(etat["offres"]):
+        if o["fin"] is None:
+            o["fin"] = maintenant + PP_DELAI_OFFRE
+        if maintenant >= o["fin"]:
+            _retirer_offre(etat, ev, o, "expire")
+        elif etat["faillite"][o["proposant"]] or _lire_echange(etat, o["proposant"], o)[1]:
+            _retirer_offre(etat, ev, o, "caduc")
 
 
 def _conclure_echange(etat, ev, prop):
     i, cible = prop["proposant"], prop["cible"]
-    # Rien n a pu bouger depuis la proposition (la table attendait), mais
-    # on revalide : ce qui part ici est de l argent et des titres.
+    # La partie a continue depuis la proposition : on revalide, ce qui part
+    # ici est de l argent et des titres.
     _, err = _lire_echange(etat, i, prop)
     if err:
-        etat["message"] = "Échange annulé : " + err
+        ev.append(_tous({"type": "pp_echange", "accepte": False, "raison": "caduc", "proposition": prop}))
         return
     for c in prop["donne"]:
         etat["proprietes"][c]["proprietaire"] = cible
@@ -1389,8 +1447,13 @@ def _conclure_echange(etat, ev, prop):
     etat["argent"][i] += prop["argent_recu"] - prop["argent_donne"]
     etat["argent"][cible] += prop["argent_donne"] - prop["argent_recu"]
     ev.append(_tous({"type": "pp_echange", "accepte": True, "proposition": prop}))
-    etat["message"] = "Marché conclu entre " + _nom(etat, i) + " et " + _nom(etat, cible) + " : tournée générale !"
-    _boire(etat, ev, [(j, pp_regle(etat)["echange"]) for j in _vivants(etat)], "toast_echange")
+    etat["message"] = "Marché conclu entre " + _nom(etat, i) + " et " + _nom(etat, cible) + " !"
+    # Le toast fete un titre qui change de main : sinon, s echanger 50 € en
+    # boucle ferait boire toute la table pour rien.
+    if prop["donne"] or prop["recoit"]:
+        _boire(etat, ev, [(j, pp_regle(etat)["echange"]) for j in _vivants(etat)], "toast_echange")
+    # Un joueur endette peut vendre a un autre joueur pour s en sortir.
+    _verifier_dette(etat, ev)
 
 
 # --- Reponse a un choix ---------------------------------------
@@ -1403,7 +1466,7 @@ def _choix(etat, ev, i, message):
     t = a["type"]
 
     # Validation d abord, pour ne rien consommer sur une reponse invalide.
-    if t in ("achat", "prison_carte", "echange", "parc"):
+    if t in ("achat", "prison_carte", "parc"):
         if not isinstance(v, bool):
             return "Réponse attendue : oui ou non."
     elif t == "cible":
@@ -1459,12 +1522,6 @@ def _choix(etat, ev, i, message):
             etat["message"] = _nom(etat, i) + " sort sa carte : ni prison, ni gorgée."
         else:
             _emprisonner(etat, ev, i)
-    elif t == "echange":
-        if v:
-            _conclure_echange(etat, ev, a["proposition"])
-        else:
-            ev.append(_tous({"type": "pp_echange", "accepte": False, "proposition": a["proposition"]}))
-            etat["message"] = _nom(etat, i) + " refuse l'échange."
     elif t == "parc":
         if v:
             montant = etat["cagnotte"]
@@ -1497,7 +1554,7 @@ def _duel(etat, ev, i, cible, nombre):
 
 def _valeur_defaut(etat, a):
     t = a["type"]
-    if t in ("achat", "echange", "parc"):
+    if t in ("achat", "parc"):
         return False
     if t == "prison_carte":
         return True
@@ -1529,9 +1586,12 @@ PP_ACTIONS = {
     "pp_prison_payer": _prison_payer,
     "pp_prison_carte": _prison_carte,
     "pp_proposer_echange": _proposer_echange,
+    "pp_repondre_echange": _repondre_echange,
+    "pp_annuler_echange": _annuler_echange,
     "pp_faillite": _declarer_faillite,
     "pp_roulette": _roulette,
 }
+PP_ACTIONS_ECHANGE = ("pp_proposer_echange", "pp_repondre_echange", "pp_annuler_echange")
 
 
 def pp_action(etat, i, message, maintenant=None):
@@ -1555,12 +1615,22 @@ def pp_action(etat, i, message, maintenant=None):
     action = PP_ACTIONS.get(message.get("type"))
     if action is None:
         return ev
+    avant = _situation(etat)
     erreur = action(etat, ev, i, message)
     if erreur:
         return [_prive(i, {"type": "erreur", "message": erreur})]
     etat["version"] += 1
-    pp_armer(etat, maintenant)
+    _trier_offres(etat, ev, maintenant)
+    # Un echange ne rend pas de temps au joueur que la table attend : sinon,
+    # quelques propositions suffiraient a faire durer un tour sans fin.
+    if message.get("type") not in PP_ACTIONS_ECHANGE or _situation(etat) != avant:
+        pp_armer(etat, maintenant)
     return ev
+
+
+def _situation(etat):
+    """Ce que la table attend, et de qui."""
+    return etat["phase"], etat["courant"], etat["attente"], etat["dette"]
 
 
 def pp_attendu(etat):
@@ -1592,9 +1662,10 @@ def pp_prochaine_echeance(etat):
     """Instant du prochain reveil utile (choix par defaut ou fin du chrono)."""
     if etat["phase"] == "fin":
         return None
-    if etat["echeance"] is None:
-        return etat["fin_prevue"]
-    return min(etat["echeance"], etat["fin_prevue"])
+    echeances = [etat["fin_prevue"]] + [o["fin"] for o in etat["offres"]]
+    if etat["echeance"] is not None:
+        echeances.append(etat["echeance"])
+    return min(echeances)
 
 
 def pp_expirer(etat, maintenant=None):
@@ -1611,6 +1682,9 @@ def pp_expirer(etat, maintenant=None):
         _fin(etat, ev, "chrono")
         etat["version"] += 1
         return ev
+    _trier_offres(etat, ev, maintenant)
+    if ev:
+        etat["version"] += 1
     if etat["echeance"] is None or maintenant < etat["echeance"]:
         return ev
     if etat["attente"] is not None:
@@ -1623,5 +1697,6 @@ def pp_expirer(etat, maintenant=None):
     elif etat["phase"] == "fin_tour":
         _tour_suivant(etat, ev)
     etat["version"] += 1
+    _trier_offres(etat, ev, maintenant)
     pp_armer(etat, maintenant)
     return ev

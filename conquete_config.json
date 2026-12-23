@@ -47,6 +47,11 @@
   },
 
   "aleatoire": {"races": 12, "pouvoirs": 15},
+  "decouverte": {
+    "races": ["taupiers", "cultivateurs", "pillards", "intouchables", "colosses", "hordes", "nuees", "spectres", "pecheurs", "forgerons", "titans"],
+    "pouvoirs": ["sylvestre", "alpin", "fangeux", "chevaucheur", "aerien", "negociant", "transmuteur", "eclaireur", "mecene"]
+  },
+  "_decouverte": "Partie decouverte : seulement des races et des pouvoirs qui marchent tout seuls (rien a poser, a viser ou a activer).",
 
   "bannis": [["titans", "gardien"]],
   "_bannis": "Combinaisons [race, pouvoir] jamais tirees. null = n importe laquelle, ex. [\"hordes\", null].",

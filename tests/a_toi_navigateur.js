@@ -66,6 +66,7 @@ async function verifierSignal(actif, autre, quoi) {
   let autre = await verifierSignal(A, B, 'début');
   if (CAPTURES) await A.screenshot({ path: CAPTURES + '/picopoly-a-toi.png' });
   verifier(autre.sons.length === 0 && autre.aToi === 0, 'début : rien chez Bob, ce n’est pas son tour');
+  await A.waitForFunction(() => /\d:\d/.test(document.getElementById('chrono').textContent), null, { timeout: 10000 }).catch(() => {});
   const chrono = await A.evaluate(() => document.getElementById('chrono').textContent);
   verifier(/^⏱ (30:00|29:)/.test(chrono), 'chrono à 30 minutes (' + chrono + ')');
   // Ana joue son tour jusqu'au bout : le signal arrive chez Bob.
@@ -85,6 +86,8 @@ async function verifierSignal(actif, autre, quoi) {
   console.log('== Royaumes');
   code = await nouveau();
   const pages = await table(nav, 'conquete-3d-jeu.html', code);
+  await pages[0].click('label:has-text("Partie découverte")');
+  if (CAPTURES) await pages[0].screenshot({ path: CAPTURES + '/royaumes-attente.png' });
   await pages[0].click('text=Démarrer la partie');
   await pages[0].waitForFunction(() => window.royaumesEssai.etat() && window.royaumesEssai.etat().phase === 'jeu', null, { timeout: 20000 });
   const depart = await pages[0].evaluate(() => window.royaumesEssai.etat());
@@ -95,10 +98,18 @@ async function verifierSignal(actif, autre, quoi) {
   verifier(autre.sons.length === 0 && autre.aToi === 0, 'début : rien chez l’autre');
   const choix = await premier.$$('.combi button:not([disabled])');
   verifier(choix.length === 6, 'les 6 combinaisons sont abordables dès le premier choix (' + choix.length + ')');
+  // Partie découverte et conseils : une combinaison conseillée, un conseil à chaque étape, masquable.
+  const pouvoirs = await premier.evaluate(() => Object.keys(window.royaumesEssai.catalogue().pouvoirs).length);
+  verifier(pouvoirs === 9, 'partie découverte : 9 pouvoirs simples (' + pouvoirs + ')');
+  verifier(await premier.locator('.combi .conseille').count() === 1, 'une combinaison est conseillée');
   await premier.click('.combi button >> nth=0');
+  await premier.waitForSelector('.conseil:has-text("pions en main")');
+  if (CAPTURES) await premier.screenshot({ path: CAPTURES + '/royaumes-conquete.png' });
+  await premier.click('.conseil button');
+  verifier(await premier.locator('.conseil').count() === 0, 'les conseils se masquent');
   await premier.click('#panneau button:has-text("Ne rien conquérir"), #panneau button:has-text("Terminer mes conquêtes")');
   for (let k = 0; k < 20 && !(await signaux(second)).aToi; k++) {
-    await premier.evaluate(() => { const b = [...document.querySelectorAll('#panneau button')].find(x => /Valider/.test(x.textContent) && !x.disabled); if (b) b.click(); });
+    await premier.evaluate(() => { const b = [...document.querySelectorAll('#panneau button')].find(x => /alider/.test(x.textContent) && !x.disabled); if (b) b.click(); });
     await premier.waitForTimeout(500);
   }
   await verifierSignal(second, premier, 'tour suivant');
