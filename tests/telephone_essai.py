@@ -109,12 +109,14 @@ def verifier(etat):
     # Rotation : chacun au plus une fois par album, jamais deux contributions a la meme etape.
     for a, album in enumerate(etat["albums"]):
         auteurs = [c["auteur"] for c in album if c["auteur"] is not None]
-        assert len(auteurs) == len(set(auteurs)), "un joueur revient sur le meme album"
+        # A nombre pair, chacun dessine d abord sa propre phrase, puis ne revient plus sur l album.
+        propre = len(auteurs) > 1 and auteurs[0] == auteurs[1] and album[0]["auteur"] is not None
+        assert propre <= T._decalage(etat, 1) and len(auteurs) == len(set(auteurs)) + propre, "un joueur revient sur le meme album"
         for k, c in enumerate(album):
             if c["auteur"] is not None:
                 assert T.album_de(etat, c["auteur"], k) == a, "mauvaise rotation"
                 if etat["mode"] != "speedrun":
-                    assert (c["auteur"] + k) % n == a, "mauvaise rotation"
+                    assert (c["auteur"] + k - T._decalage(etat, k)) % n == a, "mauvaise rotation"
             assert c["type"] == ("dessin" if T.nature_etape(k, etat["mode"]) == "dessin" else "texte")
             if c["type"] == "texte":
                 assert isinstance(c["contenu"], str) and 1 <= len(c["contenu"]) <= TD_CONFIG["texte_max"]
@@ -139,9 +141,11 @@ def partie(n, graine):
     etapes = rng.choice([None, 1, 2, n - 1, n + 3, "x"])
     etat = T.td_initialiser(noms, t, hote=rng.randrange(n), vitesse=vitesse, source=source,
                             etapes=etapes, mode=mode, rng=rng)
-    maxi = n if mode == "knockoff" else n - 1
+    maxi = n if mode == "knockoff" else n - n % 2
     defaut = min(maxi, TD_CONFIG["speedrun"]["etapes_defaut"]) if mode == "speedrun" else maxi
     attendu = defaut if not isinstance(etapes, int) or not 1 <= etapes <= maxi else etapes
+    if mode != "knockoff":
+        attendu += attendu % 2
     assert etat["nb_etapes"] == attendu
     assert etat["etape"] == (1 if source == "banque" or mode == "knockoff" else 0)
     compteur = [0]
@@ -212,6 +216,10 @@ def partie(n, graine):
     verifier_secret(etat, t)
     # Fin : un resultat par album, et des gorgees coherentes.
     assert len(etat["resultats"]) == n
+    if mode != "knockoff":
+        assert all(al[-1]["type"] == "texte" for al in etat["albums"]), "un album finit sur un dessin"
+    assert len({a for a, _ in T._candidats_final(etat)}) == len(T._candidats_final(etat)) == n, "un dessin par album"
+    assert sum(etat["retards"]) == sum(g["raison"] == "retard" for g in etat["gorgees"])
     mult = TD_CONFIG["vitesses"][etat["vitesse"]]["multiplicateur"]
     for g in etat["gorgees"]:
         base = TD_CONFIG["gorgees"][g["raison"] if g["raison"] != "retard" else "retard"]
@@ -250,7 +258,7 @@ def scenario_simple():
     assert e["phase"] == "pret"
     assert e["albums"][(1 + 2) % 3][2]["contenu"] == "brouillon de B"
     assert e["albums"][(2 + 2) % 3][2]["contenu"] == "..."
-    assert [g["joueur"] for g in e["gorgees"]] == [1, 2], "les retardataires boivent"
+    assert [g["joueur"] for g in e["gorgees"]] == [2], "seule la page vide boit, pas le brouillon de B"
     # Seul l hote revele.
     assert T.td_action(e, 0, {"type": "td_reveler"}, t)[0]["msg"]["type"] == "erreur"
     T.td_action(e, 1, {"type": "td_reveler"}, t)
@@ -311,13 +319,17 @@ def scenario_speedrun():
             e = T.td_initialiser([f"J{i}" for i in range(n)], 0.0, mode="speedrun", vitesse="flash",
                                  etapes=n - 1, rng=rng)
             assert e["fin_etape"] == TD_CONFIG["vitesses"]["flash"]["speedrun_phrase"]
-            for k in range(n):
+            for k in range(e["nb_etapes"] + 1):
                 for i in range(n):
                     T.td_action(e, i, {"type": "td_contribuer", "contenu": "x%d %d" % (k, i)
                                        if T.nature_etape(e["etape"], "speedrun") != "dessin" else []}, 0.0)
             assert e["phase"] == "pret"
             for album in e["albums"]:
-                assert sorted(c["auteur"] for c in album) == list(range(n)), "chacun une fois par album"
+                auteurs = [c["auteur"] for c in album]
+                if n % 2 == 0:
+                    assert auteurs[0] == auteurs[1], "a nombre pair, on dessine d abord sa phrase"
+                    auteurs = auteurs[1:]
+                assert sorted(auteurs) == list(range(n)), "chacun une fois par album"
     e = T.td_initialiser(["A", "B", "C", "D", "E", "F", "G", "H"], 0.0, mode="speedrun")
     assert e["nb_etapes"] == TD_CONFIG["speedrun"]["etapes_defaut"]
     print("  Speedrun : ok")
@@ -340,12 +352,42 @@ def scenario_envoi_en_retard():
     print("  Envoi en retard : ok")
 
 
+def scenario_pages_vides():
+    """A zero, un dessin commence ne coute rien ; une page vide coute une gorgee (tous les modes)."""
+    d = [{"c": 1, "e": 1, "p": enc(10) + enc(10)}]
+    gomme = [{"c": T.GOMME, "e": 1, "p": enc(10) + enc(10)}]
+    for mode in TD_CONFIG["modes"]:
+        e = T.td_initialiser(["A", "B", "C", "D"], 0.0, mode=mode, source="banque")
+        for i, c in enumerate((d, [], gomme)):
+            T.td_action(e, i, {"type": "td_contribuer", "contenu": c, "auto": True}, 1.0)
+        assert [g["joueur"] for g in e["gorgees"]] == [1, 2], (mode, e["gorgees"])
+    print("  Pages vides : ok")
+
+
+def scenario_vote_final():
+    """Un dessin par album : le plus mal compris, jamais une page blanche s il y a mieux."""
+    d = [{"c": 1, "e": 1, "p": enc(10) + enc(10)}]
+    e = T.td_initialiser(["A", "B", "C", "D"], 0.0, source="libre")
+    bons, faux = ["un chat noir", "un chat noir !", "une fusee"], ["un chat noir", "un camion", "un camion"]
+    for a, album in enumerate(e["albums"]):
+        textes = faux if a % 2 else bons
+        for k in range(5):
+            album.append({"auteur": (a + k) % 4, "type": "dessin" if k % 2 else "texte", "auto": False,
+                          "contenu": d if k % 2 else textes[k // 2]})
+    assert T._candidats_final(e) == [[0, 3], [1, 1], [2, 3], [3, 1]], T._candidats_final(e)
+    e["albums"][0][3]["contenu"] = []
+    assert T._candidats_final(e)[0] == [0, 1]
+    print("  Vote final : ok")
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     scenario_simple()
     scenario_knockoff()
     scenario_speedrun()
     scenario_envoi_en_retard()
+    scenario_pages_vides()
+    scenario_vote_final()
     for g in range(nb):
         partie(3 + g % 6, g)
     print(f"  {nb} parties au hasard (3 a 8 joueurs) : ok")

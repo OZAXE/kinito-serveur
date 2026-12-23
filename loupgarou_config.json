@@ -5,8 +5,12 @@
     "max": 20
   },
   "loups": {
-    "_note": "Nombre de loups automatique : 1, plus un loup par seuil dépassé (7 joueurs = 2 loups, 11 = 3, 14 = 4, 17 = 5).",
-    "seuils": [6, 10, 13, 16]
+    "_note": "Nombre de loups automatique : 1, plus un loup par seuil dépassé (8 joueurs = 2 loups, 11 = 3, 14 = 4, 17 = 5).",
+    "seuils": [7, 10, 13, 16]
+  },
+  "nuit_calme": {
+    "_note": "Première nuit sans mort (loups, Assassin et potion de mort au repos). Automatique à ces nombres de joueurs, là où deux loups pèsent trop lourd, sinon au choix du créateur.",
+    "joueurs": [8]
   },
   "speciaux": {
     "_note": "Rôles spéciaux (identifiants internes : cartomancienne = Voyante, videur = Salvateur, herboriste = Sorcière, braconnier = Chasseur). a_partir_de : nombre de joueurs à partir duquel le rôle entre automatiquement ; les rôles absents de a_partir_de ne viennent que si le créateur les coche. infect et loup_blanc prennent une place de loup ; soeur compte 2 cartes, frere 3. vampire, pyromane et assassin (rôles solitaires des versions en ligne) ne viennent que cochés.",

@@ -77,6 +77,20 @@ pas à ceux des autres.
 | `tour_bientot_passe` | `secondes` : au joueur attendu seul, 20 s avant |
 | `tour_passe` | `nom`, `index` : à tous, juste avant l'état |
 
+### BeerBattle et Cal 12 : des parties plus courtes
+
+Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Cal 12 d'environ 15 à 11 min.
+
+- **BeerBattle, dernière tournée** (`jeux/beerbattle.py`) : quand chaque joueur en lice et présent a fini 4 tours
+  (`BB_TOURS_AVANT_TOURNEE`), tout le monde boit 2 gorgées (`BB_GORGEES_TOURNEE`) à la fin de chacun de ses tours, tour passé
+  pour inactivité compris. Exception : le seul présent face à des absents ne boit pas, il va gagner (`BB_DELAI_SEUL`).
+  `bb_etat` porte `tour`, `tours_avant_tournee`, `derniere_tournee` et `gorgees_tournee`.
+- **BeerBattle, `bb_coup`** (à tous, juste avant l'état qui l'applique) : `auteur` (null pour la tournée), `cible`, `gorgees`,
+  `nature` (`cc_mains_nues`, `cc_gorgee`, `arme`, `as`, `joker`, `tournee`), `gros` (8 gorgées et plus, `BB_GROS_COUP`), `ko`.
+  La page affiche en grand les coups `gros` ou `ko`.
+- **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
+  cours de partie ; la page lit `chambres` dans `mt_etat`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -259,12 +273,23 @@ Le métier du badge est purement visuel, sans effet en jeu.
 - `uc_demarrer` : `famille` (`classique`, `trash`, `melange`), `undercover` et `white` (nombre de chaque).
   Réglage conseillé par `uc_repartition(n)` ; un réglage invalide (aucun infiltré, ou pas plus de Civils
   que d'infiltrés) est remplacé par le conseillé.
-- Actions : `uc_pret`, `uc_fini` (l'orateur a parlé), `uc_voter` (`cible`, modifiable jusqu'au dernier
-  vote), `uc_deviner` (`mot`, Mr White éliminé). Égalité : les ex aequo redonnent un indice, revote, puis
+- Actions : `uc_pret`, `uc_fini` (l'orateur a parlé), `uc_voter` (`cible`, modifiable jusqu'à la fin du
+  compte à rebours), `uc_prolonger` (« +1 min », voir « Fin d'un vote oral »), `uc_deviner` (`mot`, Mr White éliminé). Égalité : les ex aequo redonnent un indice, revote, puis
   le sort. Le mot de Mr White tolère accents, articles, pluriel et une ou deux fautes, mais pas le mot
   de l'Undercover.
 - Secret : `uc_etat` n'a jamais les mots ni les rôles des vivants avant la fin ; chacun reçoit son mot
   par `uc_mot`. Les points (2 / 6 / 10) et les paires déjà jouées suivent d'une partie à l'autre du salon.
+
+## Fin d'un vote oral (`scrutin.py`, Undercover et Loup-Garou)
+
+- Tous les présents ont voté : compte à rebours de 5 s (`DELAI_CLOTURE`), pendant lequel on peut changer d'avis.
+- Il ne manque qu'un absent (téléphone en veille, coupure) : la table l'attend 20 s (`DELAI_ABSENT`). S'il a déjà
+  manqué son tour, on ne l'attend plus jusqu'à son retour (`oublies`). À Undercover, un orateur absent a aussi 20 s
+  (`UC_DELAI_PAROLE_ABSENT`) avant que son tour de parole saute.
+- « +1 min » (`uc_prolonger`, `lg_prolonger`, par un vivant) : deux fois par scrutin. Demandé pendant le compte à
+  rebours, il l'arrête ; le prochain vote le relance.
+- État public `scrutin` : `cloture` (`vote`, `absent` ou null), `pause`, `prolongations` (restantes).
+- Les pages gardent l'écran allumé pendant la partie (`commun/salon.js` du site, si le téléphone l'accepte).
 
 ## Gribouillophone
 
@@ -281,14 +306,15 @@ Le métier du badge est purement visuel, sans effet en jeu.
   - `speedrun` : comme Normal avec des minuteurs très courts (dessin 8 / 12 / 15 s) et 4 étapes par défaut ;
     à chaque étape, l'album de chacun est tiré au hasard (jamais un album déjà touché, tous jouent).
 - `td_demarrer` : `vitesse` (`flash`, `normal`, `long`), `source` des phrases de départ (`libre`, `banque` :
-  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (1 à N-1, N en
-  Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
+  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
+  un album finit toujours sur une phrase ; 1 à N en Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
   présent le remplace.
-- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Étape 0 : phrase,
+- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Avec N
+  étapes (nombre pair de joueurs), chacun dessine d'abord sa propre phrase, puis l'album (i + k - 1) % N. Étape 0 : phrase,
   impaires : dessin, paires : description. L'étape finit quand tous les présents ont envoyé, ou à
   l'échéance (+ `delai_grace`) : ce qui manque est rempli par le brouillon, sinon page vide ou « ... ».
 - Messages : `td_contribuer` (`contenu` : texte de 80 caractères au plus, ou dessin ; `auto: true` quand la
-  page envoie seule à zéro, compte comme un retard ; `etape` : facultatif, l'étape visée, un envoi arrivé
+  page envoie seule à zéro, coûte 1 gorgée seulement si la page est vide ; `etape` : facultatif, l'étape visée, un envoi arrivé
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
@@ -297,14 +323,15 @@ Le métier du badge est purement visuel, sans effet en jeu.
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
   2500 points : le dessin tient dans un message de 16 Ko. Aucune image n'est acceptée.
 - Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `vote_album`
-  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris),
+  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris, parmi
+  un seul par album : `candidats`, celui dont la description suivante ressemble le moins à la phrase d'avant),
   `fin` (`resultats`, `final`).
 - Secret : `td_etat` ne contient que l'album en cours de révélation, jusqu'à la contribution dévoilée ;
   chacun reçoit par `td_tache` la SEULE contribution précédente de son album. En Knock-Off, `td_tache` a `copie` et `vision` (secondes de
   visionnage restantes) ; passé ce délai, le serveur ne renvoie plus le modèle (une page rechargée non plus). Tous les albums (`td_galerie`)
   ne partent qu'au vote final.
 - Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : la plus votée d'un album distribue 2, la plus votée de la
-  partie distribue 3, le dessin le plus mal compris boit 1, une contribution pas envoyée à temps boit 1
+  partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
   (`td_gorgees` à chaque fois).
 
 ## Royaumes (conquête, préfixe `sw_`)
@@ -372,11 +399,12 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   en secret. Toutes les valeurs sont dans `justepinte_config.json`.
 - `jp_demarrer` : `manches` (5, 10 ou 15 ; défaut 10), `categories` (liste parmi `alcool`, `fete`,
   `culture`, `bouffe`, `jeux`, `insolite` ; vide = toutes). Les questions déjà posées ce soir dans le salon
-  ne reviennent pas tant qu'il en reste.
+  ne reviennent pas tant qu'il en reste. Au plus 3 questions d'année et 3 de degré d'alcool par partie
+  (`limites` dans la config), sauf si les catégories choisies n'ont rien d'autre.
 - Actions : `jp_repondre` (`valeur` : nombre, ou texte « 12,5 », modifiable jusqu'à la révélation ; réponse
   privée `jp_reponse`), `jp_suivant` (passer à la manche suivante quand tous les présents l'ont touché).
 - Phases (`jp_etat.phase`) : `question` (30 s, finit dès que tous les présents ont répondu), `revelation`
-  (12 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
+  (30 s, `question.reponse`, `question.info`, `resultat.lignes` : valeur, écart, rang, points, gorgées),
   `fin` (`final` : classement, gagnants, derniers). Événements `jp_revelation` et `jp_fin`.
 - Classement par écart à la bonne réponse, ex aequo au même rang. Points 3 / 2 / 1, +1 « dans le mille »
   (5 % de la réponse, un an pour une année, ou la tolérance propre à la question).
@@ -396,7 +424,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Actions : `qn_voter` (`cible` : index d'un autre joueur présent, `pari` : index de n'importe quel joueur,
   soi compris ; modifiable jusqu'à la révélation ; réponse privée `qn_vote`), `qn_suivant`.
 - Phases (`qn_etat.phase`) : `vote` (25 s, finit dès que tous les présents ont voté ; `a_vote` dit qui a
-  voté, jamais pour qui), `revelation` (12 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
+  voté, jamais pour qui), `revelation` (30 s, `resultat` : `compte` par joueur, `designes`, `paris` avec
   `bon`, `sans_vote`, `boit` par joueur, et `votes` (qui pour qui) seulement à découvert), `fin` (`final` :
   classement, gagnants, derniers, `titre` = le plus désigné de la partie). Événements `qn_revelation`, `qn_fin`.
 - Le ou les plus désignés (ex aequo) boivent 2. Bon pari +1 point, mauvais pari 1 gorgée, présent sans vote
@@ -542,11 +570,13 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   - **Capitaine** (option `capitaine` de `lg_demarrer`, automatique dès 9 joueurs) : élu au premier jour (phase
     `election`, `lg_voter`, on peut voter pour soi), sa voix compte double, il nomme son successeur en mourant
     (phase `succession`, `lg_tir` avec `cible` ; au hasard sinon).
-- `lg_demarrer` : `loups` (nombre ; absent = automatique : 1 jusqu'à 6 joueurs, 2 jusqu'à 10, 3 jusqu'à 13, 4
+- `lg_demarrer` : `loups` (nombre ; absent = automatique : 1 jusqu'à 7 joueurs, 2 jusqu'à 10, 3 jusqu'à 13, 4
   jusqu'à 16, puis 5 ; jamais plus d'un loup pour deux autres joueurs), `speciaux` (liste ; absent = selon le
   nombre de joueurs : Voyante dès 4, Salvateur 6, Sorcière 7, Chasseur 8, Cupidon 9, Petite Fille 10, Ancien 11,
   Infect 12, Idiot 13, Corbeau 14, Renard 15, Enfant Sauvage 16, Loup Blanc 17, Montreur 18, Chevalier 19,
-  Bouc 20 ; Ange, Chien-Loup, Sœurs, Frères, Vampire, Pyromane et Assassin seulement sur demande), `capitaine` (booléen). Infect et Loup Blanc
+  Bouc 20 ; Ange, Chien-Loup, Sœurs, Frères, Vampire, Pyromane et Assassin seulement sur demande), `capitaine` (booléen),
+  `nuit_calme` (booléen ; absent = automatique à 8 joueurs : personne ne meurt la première nuit, `type_nuit` `calme`
+  pour les loups et l'Assassin, potion de mort refusée). Infect et Loup Blanc
   prennent une place de loup (Loup Blanc : 2 loups au moins). Les autres sont Simples Villageois. La composition
   est publique (`composition`), les rôles non.
 - Phases (`lg_etat.phase`) : `role` (30 s, `lg_pret`), `nuit` (50 s), `potion` (seulement si la Sorcière est dans la
@@ -555,11 +585,11 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `debat` (180 s), `verdict` (`lg_suivant`), `fin`.
 - La nuit, **tout le monde en vie** envoie `lg_nuit` (`cible`) pour que personne ne se trahisse à la table ;
   `lg_secret.type_nuit` dit quoi faire : `meute` (réponse privée `lg_meute` à chaque loup), `vision`, `protection`,
-  `renard`, `corbeau`, `cupidon`, `modele`, `vampire`, `pyromane`, `assassin`, ou `suspect` (le « flair », compté en fin de partie). La nuit finit
+  `renard`, `corbeau`, `cupidon`, `modele`, `vampire`, `pyromane`, `assassin`, `calme`, ou `suspect` (le « flair », compté en fin de partie). La nuit finit
   quand tous ont agi et que la meute est d'accord, ou à l'échéance : la victime est le choix majoritaire de la
   meute (égalité : le sort ; Cupidon et l'Enfant Sauvage absents : au hasard). `lg_potion` (`soin` : booléen,
   `poison` : index ou null). `lg_tir` (`cible`). `lg_voter` (`cible` : index d'un autre vivant, ou null = blanc ;
-  modifiable, réponse privée `lg_vote`). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
+  modifiable, réponse privée `lg_vote`), `lg_prolonger` (« +1 min » de débat). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
   personne, sauf le Bouc Émissaire.
 - `lg_etat` (public) : `vivants`, `roles` (ceux des morts et de l'Idiot dévoilé, tous à la fin), `a_vote`, `attente`,
   `annonce` (aube : `morts` avec rôle, cause et `converti`, `corbeau`, `grogne` ; verdict : `votes` avec `poids`,
@@ -588,7 +618,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   formations) sont dans `pichenette_config.json`.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
-  table (ordre des places) regarde (`spectateurs`).
+  table regarde (`spectateurs`), puis chacun son tour : qui vient de regarder joue forcément le match suivant.
 - `pf_demarrer` : `buts` (3, 4 ou 5 ; défaut 3), `mode` (`"pur"` par défaut, ou `"objets"`).
 - Phases (`pf_etat.phase`) :
   - `formation` (45 s) : `pf_formation` (`attaque`, `defense` : identifiants parmi les 6 formations, `valider` :
@@ -610,7 +640,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     même équipe, pas tirée ce tour, juste après une capsule tirée de cette équipe. Contrôle
     (`physique.controle_passe`, vrai par défaut) : le bouchon s'arrête alors collé à la receveuse, sans la pousser. Puis il pivote autour d'elle (quelques
     images en plus) pour se placer face au but adverse, ou le plus près possible si une capsule ou une bande gêne.
-  - `fin` : `final` (`gagnante`, `gagnants`, `perdants`, `derniers`, `score`).
+  - `fin` : `final` (`gagnante`, `gagnants`, `perdants`, `derniers`, `score`, `raison`).
+- Durée : 8 min de jeu après le premier coup d'envoi (`match` dans la config ; `pf_etat.match` : `reste` en secondes,
+  `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
+  but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
   son tireur boit 2 de plus (contre son camp). Replacement : formation d'attaque pour l'équipe qui a marqué,
@@ -674,7 +707,7 @@ python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, 
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
-python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées
+python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées, dernière tournée
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
 python tests/bingo_essai.py
@@ -691,6 +724,7 @@ node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : a
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
 node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
+node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte

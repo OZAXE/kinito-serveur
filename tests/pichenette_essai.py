@@ -123,6 +123,7 @@ def etat_objets(n=4):
         etat["formations"][e]["valide"] = True
     P.pf_expirer(etat, 2000.0)
     assert etat["phase"] == "visee", etat["phase"]
+    etat["fin_match"] = 1e9           # ces essais sautent dans le temps
     return etat
 
 
@@ -411,7 +412,62 @@ def partie(rng, n):
         t = (etat["echeance"] or t) + 0.01
         P.pf_expirer(etat, t)
     verifier_fin(etat)
+    RAISONS[etat["final"]["raison"]] = RAISONS.get(etat["final"]["raison"], 0) + 1
+    # Le match est borne : 8 min, 3 min de but en or, et le dernier tour.
+    duree = t - (etat["fin_match"] - C["match"]["duree"])
+    assert duree <= C["match"]["duree"] + C["match"]["but_en_or"] + 60, duree
     return tours
+
+
+RAISONS = {}
+
+
+def verifier_temps():
+    """Fin du temps : l equipe qui mene gagne ; sinon but en or, puis le terrain decide."""
+    M = C["match"]
+
+    def au_bout(score, balle=None):
+        e = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(2))
+        P.pf_expirer(e, 100.0)
+        assert P.pf_etat_public(e, 100.0)["match"] == {"reste": M["duree"], "but_en_or": False}
+        e["score"] = list(score)
+        t = e["fin_match"] + 1
+        e["echeance"] = t
+        P.pf_expirer(e, t)
+        return e, t
+    e, _ = au_bout([2, 1])
+    assert e["phase"] == "fin" and e["final"]["gagnante"] == 0 and e["final"]["raison"] == "temps"
+    assert e["gorgees"][e["equipes"][1][0]] == C["gorgees"]["defaite"]
+    for but in (True, False):
+        e, t = au_bout([1, 1])
+        assert e["phase"] == "tir" and e["but_en_or"] and "but en or" in e["message"]
+        P.pf_expirer(e, t + 10)
+        assert P.pf_etat_public(e, t + 10)["match"]["but_en_or"]
+        a = e["equipes"][0][0]
+        e["palets"] = [[-0.4, -0.6 + 0.1 * k] for k in range(4)] + [[0.0, 0.42]] + [[0.4, 0.6 - 0.1 * k] for k in range(5)]
+        e["balle"] = [0.0, 0.6]
+        if but:
+            tir = jouer(e, {a: [(4, 0, 1, 1.0)]}, t=t + 11)
+            assert tir["but"] == 0 and e["final"]["raison"] == "but_en_or" and e["score"] == [2, 1]
+        else:
+            jouer(e, {}, t=t + 11)
+            assert e["phase"] == "tir", "le but en or s arrete trop tot"
+            P.pf_expirer(e, t + 20)
+            jouer(e, {}, t=t + M["but_en_or"] + 1)
+            assert e["phase"] == "fin" and e["final"]["raison"] == "terrain" and e["final"]["gagnante"] == 0
+
+
+def verifier_spectateur():
+    """A 3 joueurs, celui qui regarde change a chaque match, et un arrivant joue tout de suite."""
+    noms, regards, avant, suite = ["A", "B", "C"], {}, set(), []
+    for _ in range(9):
+        i = P.choisir_spectateur(noms, regards, avant)
+        assert P.pf_initialiser(noms, 0, spectateur=i)["spectateurs"] == [i]
+        regards[noms[i]] = regards.get(noms[i], 0) + 1
+        avant = {noms[i]}
+        suite.append(noms[i])
+    assert suite[0] == "C" and all(a != b for a, b in zip(suite, suite[1:])) and set(regards.values()) == {3}, suite
+    assert P.choisir_spectateur(noms + ["D", "E"], regards, avant | {"D", "E"}) < 3
 
 
 def controler(etat, score_avant, gorgees_avant):
@@ -469,7 +525,14 @@ def verifier_fin(etat):
     f = etat["final"]
     assert f and etat["echeance"] is None
     g = f["gagnante"]
-    assert etat["score"][g] == etat["buts_victoire"] and etat["score"][1 - g] < etat["buts_victoire"]
+    a, b = etat["score"][g], etat["score"][1 - g]
+    if f["raison"] == "buts":
+        assert a == etat["buts_victoire"] and b < a
+    elif f["raison"] == "terrain":
+        assert a == b and etat["but_en_or"] and etat["balle"][1] * (1 if g == 0 else -1) >= 0
+    else:
+        assert b < a < etat["buts_victoire"]
+        assert (f["raison"] == "but_en_or") == etat["but_en_or"] and (a == b + 1 or f["raison"] == "temps")
     assert f["gagnants"] == etat["equipes"][g] and f["perdants"] == etat["equipes"][1 - g]
     assert [d["joueur"] for d in f["derniers"]] == etat["equipes"][1 - g]
     for s in etat["spectateurs"]:
@@ -481,12 +544,14 @@ def main():
     verifier_formations()
     verifier_physique()
     verifier_objets()
+    verifier_temps()
+    verifier_spectateur()
     rng = random.Random(1234)
     total = 0
     for k in range(parties):
         n = rng.randint(P.PF_JOUEURS_MIN, P.PF_JOUEURS_MAX)
         total += partie(rng, n)
-    print(f"OK : {parties} parties de Pichenette FC, {total} etapes, formations, physique, non-fuite, gorgees.")
+    print(f"OK : {parties} parties de Pichenette FC, {total} etapes, formations, physique, non-fuite, gorgees. Fins : {RAISONS}")
 
 
 if __name__ == "__main__":

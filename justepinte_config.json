@@ -8,9 +8,14 @@
     "defaut": 10,
     "choix": [5, 10, 15]
   },
+  "limites": {
+    "_note": "Au plus tant de questions d'année et de degré d'alcool par partie (plus seulement si les catégories choisies n'ont rien d'autre).",
+    "annee": 3,
+    "degre": 3
+  },
   "delais": {
     "question": 30,
-    "revelation": 12,
+    "revelation": 30,
     "absent": 3,
     "retour": 10
   },
