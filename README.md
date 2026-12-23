@@ -235,12 +235,23 @@ Le métier du badge est purement visuel, sans effet en jeu.
 - `uc_demarrer` : `famille` (`classique`, `trash`, `melange`), `undercover` et `white` (nombre de chaque).
   Réglage conseillé par `uc_repartition(n)` ; un réglage invalide (aucun infiltré, ou pas plus de Civils
   que d'infiltrés) est remplacé par le conseillé.
-- Actions : `uc_pret`, `uc_fini` (l'orateur a parlé), `uc_voter` (`cible`, modifiable jusqu'au dernier
-  vote), `uc_deviner` (`mot`, Mr White éliminé). Égalité : les ex aequo redonnent un indice, revote, puis
+- Actions : `uc_pret`, `uc_fini` (l'orateur a parlé), `uc_voter` (`cible`, modifiable jusqu'à la fin du
+  compte à rebours), `uc_prolonger` (« +1 min », voir « Fin d'un vote oral »), `uc_deviner` (`mot`, Mr White éliminé). Égalité : les ex aequo redonnent un indice, revote, puis
   le sort. Le mot de Mr White tolère accents, articles, pluriel et une ou deux fautes, mais pas le mot
   de l'Undercover.
 - Secret : `uc_etat` n'a jamais les mots ni les rôles des vivants avant la fin ; chacun reçoit son mot
   par `uc_mot`. Les points (2 / 6 / 10) et les paires déjà jouées suivent d'une partie à l'autre du salon.
+
+## Fin d'un vote oral (`scrutin.py`, Undercover et Loup-Garou)
+
+- Tous les présents ont voté : compte à rebours de 5 s (`DELAI_CLOTURE`), pendant lequel on peut changer d'avis.
+- Il ne manque qu'un absent (téléphone en veille, coupure) : la table l'attend 20 s (`DELAI_ABSENT`). S'il a déjà
+  manqué son tour, on ne l'attend plus jusqu'à son retour (`oublies`). À Undercover, un orateur absent a aussi 20 s
+  (`UC_DELAI_PAROLE_ABSENT`) avant que son tour de parole saute.
+- « +1 min » (`uc_prolonger`, `lg_prolonger`, par un vivant) : deux fois par scrutin. Demandé pendant le compte à
+  rebours, il l'arrête ; le prochain vote le relance.
+- État public `scrutin` : `cloture` (`vote`, `absent` ou null), `pause`, `prolongations` (restantes).
+- Les pages gardent l'écran allumé pendant la partie (`commun/salon.js` du site, si le téléphone l'accepte).
 
 ## Gribouillophone
 
@@ -518,11 +529,13 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   - **Capitaine** (option `capitaine` de `lg_demarrer`, automatique dès 9 joueurs) : élu au premier jour (phase
     `election`, `lg_voter`, on peut voter pour soi), sa voix compte double, il nomme son successeur en mourant
     (phase `succession`, `lg_tir` avec `cible` ; au hasard sinon).
-- `lg_demarrer` : `loups` (nombre ; absent = automatique : 1 jusqu'à 6 joueurs, 2 jusqu'à 10, 3 jusqu'à 13, 4
+- `lg_demarrer` : `loups` (nombre ; absent = automatique : 1 jusqu'à 7 joueurs, 2 jusqu'à 10, 3 jusqu'à 13, 4
   jusqu'à 16, puis 5 ; jamais plus d'un loup pour deux autres joueurs), `speciaux` (liste ; absent = selon le
   nombre de joueurs : Voyante dès 4, Salvateur 6, Sorcière 7, Chasseur 8, Cupidon 9, Petite Fille 10, Ancien 11,
   Infect 12, Idiot 13, Corbeau 14, Renard 15, Enfant Sauvage 16, Loup Blanc 17, Montreur 18, Chevalier 19,
-  Bouc 20 ; Ange, Chien-Loup, Sœurs, Frères, Vampire, Pyromane et Assassin seulement sur demande), `capitaine` (booléen). Infect et Loup Blanc
+  Bouc 20 ; Ange, Chien-Loup, Sœurs, Frères, Vampire, Pyromane et Assassin seulement sur demande), `capitaine` (booléen),
+  `nuit_calme` (booléen ; absent = automatique à 8 joueurs : personne ne meurt la première nuit, `type_nuit` `calme`
+  pour les loups et l'Assassin, potion de mort refusée). Infect et Loup Blanc
   prennent une place de loup (Loup Blanc : 2 loups au moins). Les autres sont Simples Villageois. La composition
   est publique (`composition`), les rôles non.
 - Phases (`lg_etat.phase`) : `role` (30 s, `lg_pret`), `nuit` (50 s), `potion` (seulement si la Sorcière est dans la
@@ -531,11 +544,11 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `debat` (180 s), `verdict` (`lg_suivant`), `fin`.
 - La nuit, **tout le monde en vie** envoie `lg_nuit` (`cible`) pour que personne ne se trahisse à la table ;
   `lg_secret.type_nuit` dit quoi faire : `meute` (réponse privée `lg_meute` à chaque loup), `vision`, `protection`,
-  `renard`, `corbeau`, `cupidon`, `modele`, `vampire`, `pyromane`, `assassin`, ou `suspect` (le « flair », compté en fin de partie). La nuit finit
+  `renard`, `corbeau`, `cupidon`, `modele`, `vampire`, `pyromane`, `assassin`, `calme`, ou `suspect` (le « flair », compté en fin de partie). La nuit finit
   quand tous ont agi et que la meute est d'accord, ou à l'échéance : la victime est le choix majoritaire de la
   meute (égalité : le sort ; Cupidon et l'Enfant Sauvage absents : au hasard). `lg_potion` (`soin` : booléen,
   `poison` : index ou null). `lg_tir` (`cible`). `lg_voter` (`cible` : index d'un autre vivant, ou null = blanc ;
-  modifiable, réponse privée `lg_vote`). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
+  modifiable, réponse privée `lg_vote`), `lg_prolonger` (« +1 min » de débat). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
   personne, sauf le Bouc Émissaire.
 - `lg_etat` (public) : `vivants`, `roles` (ceux des morts et de l'Idiot dévoilé, tous à la fin), `a_vote`, `attente`,
   `annonce` (aube : `morts` avec rôle, cause et `converti`, `corbeau`, `grogne` ; verdict : `votes` avec `poids`,
