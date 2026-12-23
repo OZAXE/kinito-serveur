@@ -96,12 +96,16 @@ Deroulement :
 Gorgees : mort la nuit 2, abattu 2, elimine au vote 2 (loup demasque 3),
 mort de chagrin 2, chaque accusateur d un innocent elimine 1, et en fin de
 partie chaque joueur du camp perdant 2 (seules celles de la fin partent dans
-signaler). Les morts voient tous les roles (et se taisent).
+signaler). Pendant le debat, un fantome parie sur celui qui sera elimine au
+vote (lg_parier, paris.py) : bon, il donne 1 gorgee a qui il veut (a l oral) ;
+faux, il la boit ; personne ne sort, rien. Les morts voient tous les roles (et
+se taisent).
 """
 import json
 import os
 import random
 
+import paris
 import scrutin
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
@@ -362,6 +366,7 @@ def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capit
         "succession": None,                  # capitaine mort qui doit nommer son successeur
         # Jour
         "votes": {},                         # str(joueur) -> cible ou None (blanc) : SECRET jusqu au verdict
+        "paris": {},                         # fantome -> joueur vise : SECRET jusqu au verdict
         "suivants": [False] * n,
         "annonce": None,                     # aube ou verdict : morts, votes
         "tirs": [],                          # Chasseurs morts qui n ont pas encore tire
@@ -408,6 +413,8 @@ def lg_etat_public(etat, maintenant):
         "a_vote": [str(i) in etat["votes"] for i in range(n)] if phase in ("debat", "election") else [False] * n,
         # La nuit, un simple compte : tout le monde agit, rien ne se devine.
         "attente": {"fait": len([i for i in concernes if i not in attendus]), "total": len(concernes)},
+        # On sait qui a parie, jamais sur qui : un fantome connait les roles.
+        "a_parie": [str(i) in etat["paris"] for i in range(n)],
         "scrutin": scrutin.public(etat) if phase in ("debat", "election") else None,
         "nuit_calme": etat["nuit_calme"],
         "suivants": etat["suivants"],
@@ -516,6 +523,7 @@ def lg_vue(etat, i):
         "morsures": None,
         "arroses": None,
         "allumer": None,
+        "pari": etat["paris"].get(str(i)),
         "tous_roles": list(etat["roles"]) if fantome else None,
         "tous_vampires": list(etat["vampires"]) if fantome else None,
         "tous_convertis": list(etat["convertis"]) if fantome else None,
@@ -978,6 +986,12 @@ def _depouiller(etat, ev, maintenant, alea):
         if b is not None:
             bouc = b
             _mourir(etat, b, "bouc", morts)
+    # Le pari des fantomes : sur qui sort au vote. Personne ne sort : rien n est bu.
+    pari = (paris.resoudre(etat["paris"], [m["joueur"] for m in morts]) if morts else None) \
+        or {"gagnants": [], "perdants": []}
+    etat["paris"].clear()
+    for j in pari["perdants"]:
+        etat["gorgees"][j] += _G["pari"]
     sans_vote = [j for j in _vivants(etat) + [m["joueur"] for m in morts]
                  if str(j) not in etat["votes"] and not etat["partis"][j] and etat["idiot_revele"] != j]
     etat["phase"] = "verdict"
@@ -987,6 +1001,7 @@ def _depouiller(etat, ev, maintenant, alea):
         "type": "verdict", "jour": etat["jour"], "compte": compte, "blancs": blancs, "votes": votes,
         "elimine": elimine, "egalite": egalite, "morts": morts, "accusateurs": accusateurs,
         "sans_vote": sans_vote, "corbeau": corbeau, "idiot": idiot, "bouc": bouc,
+        "paris": pari,
     }
     noms = etat["noms"]
     if idiot is not None:
@@ -1300,6 +1315,14 @@ def _prolonger(etat, ev, i, message, maintenant, alea):
     return ev
 
 
+def _parier(etat, ev, i, message, maintenant, alea):
+    if etat["phase"] != "debat":
+        return _erreur(i, "Les paris ouvrent pendant le débat.")
+    if not paris.placer(etat["paris"], i, _indice(message.get("cible"), etat["nb_joueurs"]), etat["vivants"]):
+        return _erreur(i, "Pari impossible : un seul par débat, réservé aux fantômes, sur un vivant.")
+    return ev
+
+
 def _suivant(etat, ev, i, message, maintenant, alea):
     if etat["phase"] not in ("aube", "verdict") or etat["suivants"][i]:
         return []
@@ -1316,6 +1339,7 @@ LG_ACTIONS = {
     "lg_tir": _tir,
     "lg_voter": _voter,
     "lg_prolonger": _prolonger,
+    "lg_parier": _parier,
     "lg_suivant": _suivant,
 }
 

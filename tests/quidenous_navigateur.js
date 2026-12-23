@@ -12,7 +12,9 @@
 //   3. la révélation montre le désigné, les votes (à découvert), les paris ;
 //   4. « Carte suivante » enchaîne jusqu'au classement final (titre de la soirée),
 //      « Rejouer » relance ;
-//   5. aucune erreur JavaScript.
+//   5. une carte « a déjà… » écrite par Alice avant la partie sort, et la désignée
+//      jure « Jamais » : elle donne ses 2 gorgées (l'ancien site n'a pas ces boutons) ;
+//   6. aucune erreur JavaScript.
 const { chromium } = require('playwright');
 const { equiper, fermerResultat } = require('./outils_navigateur');
 const fs = require('fs');
@@ -79,6 +81,19 @@ async function attendreQue(test, delai, quoi) {
   await A.locator('button', { hasText: /^5$/ }).click();
   await A.locator('.mode', { hasText: 'Épicé' }).click();
   await A.locator('.mode', { hasText: 'À découvert' }).click();
+  // Une carte écrite par Alice : elle sortira forcément (elle remplace une carte tirée).
+  const CARTE = 'a déjà testé ce jeu tout seul';
+  const nouveau = await A.locator('button', { hasText: /crire mes cartes/ }).count() > 0;
+  if (nouveau) {
+    await A.locator('button', { hasText: /crire mes cartes/ }).click();
+    await A.locator('#cartes-perso input').first().fill(CARTE);
+    await capture(A, '1-cartes');
+    await A.locator('button', { hasText: /Garder mes cartes/ }).click();
+    await A.locator('button', { hasText: /Mes cartes \(1\)/ }).waitFor();
+    await pages[1].waitForFunction(() => /1 carte écrite par la table/.test(document.body.innerText));
+    verifier(!(await pages[1].evaluate(() => document.body.innerText)).includes(CARTE), 'Bruno voit qu’une carte est écrite, pas laquelle');
+  }
+  let carteVue = false, jamais = 0;
   await capture(A, '1-attente');
   await A.locator('button', { hasText: /D.marrer la partie/ }).first().click();
   await attendreQue(async () => (await etat(code)).phase === 'vote', 15000, 'phase vote');
@@ -141,6 +156,25 @@ async function attendreQue(test, delai, quoi) {
     const panneau = await A.locator('#panneau').innerText();
     verifier(/Chloe/.test(await A.locator('.designe').innerText()) && /A voté/.test(panneau) && /✓ Chloe/.test(panneau),
       'carte ' + (m + 1) + ' : Chloe désignée, votes à découvert, paris affichés');
+    if (panneau.includes(CARTE)) carteVue = true;
+    // Carte « a déjà… » : Chloe jure que jamais une fois (2 gorgées pour Bruno), puis avoue.
+    const C = pages[2];
+    await C.waitForSelector('.designe', { timeout: 30000 });
+    const cliquer = (p, motif) => p.evaluate(x => { const b = [...document.querySelectorAll('#panneau button')].find(e => new RegExp(x).test(e.textContent)); if (b) b.click(); return !!b; }, motif);
+    if (await C.locator('button', { hasText: /avoue/ }).count()) {
+      verifier(await C.locator('button', { hasText: /Carte suivante|Voir le classement/ }).count() === 0, 'Chloe répond avant de passer à la suite');
+      if (!jamais) {
+        await capture(C, '3-aveu');
+        await cliquer(C, 'Jamais');
+        await C.evaluate(() => { const t = document.querySelector('.don-tuile[data-joueur="1"]'); t.click(); t.click(); });
+        await capture(C, '3-don');
+        await cliquer(C, '^Donner$');
+        await A.waitForFunction(() => /jamais ! 🍺 Bruno 2/.test(document.getElementById('panneau').innerText));
+        jamais = 1;
+        verifier(true, 'Chloe jure que jamais, et donne 2 gorgées à Bruno');
+      } else await cliquer(C, 'avoue');
+      await C.locator('button', { hasText: /Carte suivante|Voir le classement/ }).first().waitFor();
+    }
     if (m === 0) { await capture(A, '3-revelation'); await capture(pages[2], '3-revelation-chloe'); }
     await Promise.all(pages.map(p => p.locator('button', { hasText: /Carte suivante|Voir le classement/ }).click({ timeout: 20000 }).catch(() => {})));
   }
@@ -151,7 +185,9 @@ async function attendreQue(test, delai, quoi) {
   verifier(/gagnent/.test(fin) && /Chloe/.test(fin) && /Titre de la soirée : Chloe/.test(fin), 'fin : Alice et Chloe gagnent, Chloe a le titre');
   const ef = await etat(code);
   verifier(JSON.stringify(ef.qn.points) === '[5,0,5]', 'points 5 / 0 / 5, reçus ' + JSON.stringify(ef.qn.points));
-  verifier(JSON.stringify(ef.qn.gorgees) === '[0,7,10]', 'gorgées 0 / 7 / 10, reçues ' + JSON.stringify(ef.qn.gorgees));
+  if (nouveau) verifier(carteVue && jamais === 1, 'la carte écrite par Alice est sortie');
+  const attendues = JSON.stringify([0, 7 + 2 * jamais, 10 - 2 * jamais]);
+  verifier(JSON.stringify(ef.qn.gorgees) === attendues, 'gorgées ' + attendues + ', reçues ' + JSON.stringify(ef.qn.gorgees));
   await capture(A, '4-fin');
 
   // 4. Rejouer.

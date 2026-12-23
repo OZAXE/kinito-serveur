@@ -165,6 +165,11 @@ def cartes(paquet):
     return [("gentil", t) for t in GENTIL] + [("epice", t) for t in EPICE]
 
 
+def est_aveu(texte):
+    """Carte « a déjà... » : le désigné répond « J'avoue » ou « Jamais »."""
+    return texte.casefold().startswith(("a déjà ", "a deja "))
+
+
 def cle(carte):
     """Identifiant stable d'une carte (pour ne pas la reposer dans la soirée)."""
     return carte[1][:60]

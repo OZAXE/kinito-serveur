@@ -330,7 +330,8 @@ class Profils:
         noms = [j["nom"] for j in salon["joueurs"]
                 if not j.get("parti") and j["index"] < assis and j["index"] not in spectateurs]
         debut = salon.get("debut_jeu") or self.horloge()
-        if jeu in self.config["sans_fin"]:
+        # Un tournoi au Casino a une fin et un vainqueur : une partie comme une autre.
+        if jeu in self.config["sans_fin"] and not details.get("tournoi"):
             return self._manche(table, jeu, debut, noms, perdants, details)
         if type_evt in ("victoire", "meilleur"):
             return self._finir(table, jeu, self.horloge() - debut, noms, gagnants)

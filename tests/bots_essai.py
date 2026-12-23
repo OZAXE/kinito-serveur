@@ -50,6 +50,7 @@ casino.CS_DELAI_BJ_FIN = 0.1
 casino.CS_DELAI_PAR_CARTE = 0.01
 casino.CS_DELAI_POKER_FIN = 0.1
 casino.CS_DELAI_POKER_CARTE = 0.01
+casino.CS_TOURNOI_DUREE = 6
 
 ECHECS = []
 ERREURS_CERVEAU = []
@@ -163,10 +164,10 @@ PARTIES = {
         # continue jusqu a ce que chacun ait joue. Un bot vraiment bloque echoue toujours, au chrono.
         lambda s, ws: nb(ws, "bt_manche_fin") >= 3 and all(j.get("actions", 0) for j in s["joueurs"] if j.get("bot"))),
     "justepinte": lambda: partie(
-        "JUST", "justepinte", {"type": "jp_demarrer", "manches": 5}, 4,
+        "JUST", "justepinte", {"type": "jp_demarrer", "manches": 5}, 11,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "quidenous": lambda: partie(
-        "QUID", "quidenous", {"type": "qn_demarrer", "manches": 5}, 4,
+        "QUID", "quidenous", {"type": "qn_demarrer", "manches": 5, "paquet": "epice"}, 11,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
@@ -185,6 +186,10 @@ PARTIES = {
     "casino_blackjack": lambda: partie(
         "CSBJ", "casino", {"type": "cs_demarrer"}, 3,
         lambda s, ws: (s.get("etat") or {}).get("manche", 0) >= 4, apres={"type": "cs_choisir", "jeu": "blackjack"},
+        extra=casino_humain),
+    "casino_tournoi": lambda: partie(
+        "CSTO", "casino", {"type": "cs_demarrer", "mode": "tournoi"}, 3,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", apres={"type": "cs_choisir", "jeu": "blackjack"},
         extra=casino_humain),
     "casino_poker": lambda: partie(
         "CSPK", "casino", {"type": "cs_demarrer"}, 4,
