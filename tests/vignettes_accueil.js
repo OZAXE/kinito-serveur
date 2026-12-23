@@ -28,7 +28,7 @@ const JEUX = {
   undercover: { page: 'undercover-3d-jeu.html', bots: 4, tours: 3, vue: [0, 1.7, 1.5, 0, 0, -0.15, 40] },
   telephone: { page: 'telephone-jeu.html', bots: 3, tours: 0, dessin: true },
   conquete: { page: 'conquete-3d-jeu.html', bots: 3, tours: 12, vue: [0.9, 1.1, 1.6, 0, 0, -0.1, 42] },
-  justepinte: { page: 'justepinte-3d-jeu.html', bots: 4, tours: 1, vue: [0, 1.7, 1.5, 0, 0, -0.15, 40] },
+  justepinte: { page: 'justepinte-3d-jeu.html', bots: 4, tours: 1, attente: 14000, vue: [0, 1.7, 1.5, 0, 0, -0.15, 40] },
   quidenous: { page: 'quidenous-3d-jeu.html', bots: 4, tours: 1, vue: [-0.7, 1.1, 2.6, 0, 0.55, -0.5, 50] },
   tournee: { page: 'tournee-3d-jeu.html', bots: 3, tours: 3, reglage: '[data-plateau]', vue: [0, 3.2, 4.2, 0, 0.4, 0, 45] },
   loupgarou: { page: 'loupgarou-3d-jeu.html', bots: 6, tours: 2, vue: [0.5, 0.85, 1.9, 0, 0.3, -0.4, 48] },
@@ -185,15 +185,18 @@ async function photographierTirage(nav, code) {
   const ctx = await contexte(nav, code, 'Lea', { width: 320, height: 200 }, 2);
   const p = await ctx.newPage();
   await p.goto(SITE + 'tirage.html');
-  await p.evaluate(() => {
+  // Le vrai paquet et le vrai salon de la page : son dessin est lu dans tirage.html.
+  const dessin = (await (await fetch(SITE + 'tirage.html')).text()).match(/const CADEAU = ([\s\S]*?);\n/)[1];
+  const cadeau = require('vm').runInNewContext(dessin);
+  await p.evaluate((cadeau) => {
     document.body.textContent = '';
     const d = document.createElement('div');
-    d.textContent = '🎁';
-    d.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;font-size:104px;line-height:1;' +
-      'background:radial-gradient(circle at 50% 50%, #3a2f63, #0a0f2c 75%);text-shadow:0 0 34px rgba(233,196,106,.55)';
+    d.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;background:#97333a url(icons/salon-noel.svg) 50% 88% / 108%';
+    d.innerHTML = '<div class="cadeau" style="width:138px"></div>';
+    d.firstChild.innerHTML = cadeau;
     document.body.appendChild(d);
-    window.Fete.confettis({ duree: 0, densite: 45 });
-  });
+    window.Fete.confettis({ duree: 0, densite: 30 });
+  }, cadeau);
   await attendre(4000);
   await p.screenshot({ path: path.join(dossier, 'tirage.png') });
   await ctx.close();
