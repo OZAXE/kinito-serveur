@@ -1228,8 +1228,9 @@ def _attendus(etat):
         return [j for j in presents if str(j) not in etat["des"]
                 or (etat["options"].get(str(j)) and str(j) not in etat["choix"])]
     if etat["phase"] in _PAUSES:
+        # Seul present, on n a personne a servir : pas la peine d attendre son choix.
         return [j for j in presents if (str(j) in etat["boutiques"] and str(j) not in etat["achats"])
-                or (str(j) in etat["a_distribuer"] and str(j) not in etat["distributions"])]
+                or (len(presents) > 1 and str(j) in etat["a_distribuer"] and str(j) not in etat["distributions"])]
     if etat["phase"] == "duel":
         return [j for j in etat["duel"]["joueurs"] if str(j) not in etat["scores_duel"]]
     if etat["phase"] == "minijeu":

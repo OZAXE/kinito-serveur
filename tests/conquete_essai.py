@@ -9,6 +9,7 @@ Essai du moteur de Royaumes (conquete.py, prefixe sw_), hors ligne :
   et les invariants tiennent apres chaque coup.
 Usage : python tests/conquete_essai.py [nombre de parties]
 """
+import copy
 import json
 import os
 import random
@@ -363,6 +364,14 @@ def tests_redeploiement():
     tour_de(e2, 0, "redeploiement")
     e2["tour"]["rassemble"] = True
     assert erreur(act(e2, 0, type="sw_redeployer", pions={"0": 6, "1": 0, "2": 0})) is None
+    # Nomades sabotes : 4 regions, 1 pion au total. Les vides inevitables passent, pas un de plus.
+    e2 = nouvelle(3)
+    n = donner_peuple(e2, 0, "nomades", "alpin", main=0)
+    for r, pions in ((0, 1), (1, 0), (2, 0), (3, 0)):
+        poser(e2, r, n, pions)
+    tour_de(e2, 0, "redeploiement")
+    e2["tour"]["rassemble"] = True
+    assert erreur(act(e2, 0, type="sw_redeployer", pions={"0": 1, "1": 0, "2": 0, "3": 0})) is None
     # Gardien : region gardee imprenable
     e3 = nouvelle(3)
     g = donner_peuple(e3, 1, "hordes", "gardien", main=0)
@@ -474,6 +483,19 @@ def tests_minuteur_et_fin():
     assert len(e3["races"]) == CFG["aleatoire"]["races"] and len(e3["pouvoirs"]) == CFG["aleatoire"]["pouvoirs"]
     assert all(c["race"] in e3["races"] and c["pouvoir"] in e3["pouvoirs"] for c in e3["file"])
     print("minuteur, absents, fin, vitesses, mode aleatoire : ok")
+
+
+def tests_refus_sans_effet():
+    """Une conquete refusee ne change rien : on peut encore passer en declin."""
+    for m in ({"type": "sw_conquerir", "region": 0}, {"type": "sw_tenter", "region": 0},
+              {"type": "sw_dragon", "region": 0}, {"type": "sw_abandonner", "region": 99}):
+        e = nouvelle(3)
+        poser(e, 0, donner_peuple(e, 0, "hordes", "alpin", main=0), 4)
+        tour_de(e, 0)
+        avant = copy.deepcopy(e)
+        assert erreur(act(e, 0, **m)) and e == avant, m
+        assert erreur(act(e, 0, type="sw_declin")) is None and e["j"][0]["actif"] is None, m
+    print("refus sans effet : ok")
 
 
 def tests_vengeance():
@@ -630,6 +652,7 @@ def main():
     tests_redeploiement()
     tests_pouvoirs_speciaux()
     tests_minuteur_et_fin()
+    tests_refus_sans_effet()
     tests_vengeance()
     tests_retardataire()
     vitesses = list(CFG["vitesses"]) + [None]
