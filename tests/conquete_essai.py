@@ -99,6 +99,12 @@ def tests_depart():
     print("pieces de depart : ok")
 
 
+def tests_vitesse_absurde():
+    """Une vitesse qui n est pas un texte (message trafique) : celle conseillee, sans planter."""
+    for v in ({}, [], 3, None, "x"):
+        assert C.sw_initialiser(["A", "B", "C"], 0, {"vitesse": v})["vitesse"] in CFG["vitesses"], v
+
+
 def donner_peuple(e, i, race, pouvoir, main=10):
     pid = e["prochain_peuple"]
     e["prochain_peuple"] += 1
@@ -670,6 +676,7 @@ def main():
     tests_wifi_en_boucle()
     tests_vengeance()
     tests_retardataire()
+    tests_vitesse_absurde()
     vitesses = list(CFG["vitesses"]) + [None]
     total_coups = 0
     victoires = {}
