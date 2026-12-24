@@ -16,7 +16,8 @@ seulement les decisions : un cerveau par jeu, PUR et sans reseau.
     contient les messages recus depuis la derniere reflexion (ses messages
     prives : un regard au Buckshot...), ranges par observer() s il existe.
   - le message peut porter "_delai" (secondes de « reflexion » avant d agir),
-    retire avant l envoi.
+    retire avant l envoi, et "_pendant" : une fonction(part du delai ecoulee)
+    qui rend un message a envoyer entre-temps, ou None (mini-jeux en direct).
 
 Le cerveau est appele deux fois : pour savoir s il y a quelque chose a faire,
 puis de nouveau sous le verrou du salon juste avant d agir (l etat a pu
@@ -774,6 +775,27 @@ def _tr_score(m):
     return round(m["max"] * random.uniform(0.25, 0.8))
 
 
+def _tr_direct(mj, score, consignes):
+    """Ou en est le bot a chaque instant, pour que les autres le voient jouer (« tr_direct »)."""
+    def pendant(part):
+        joue = max(0.0, (part - consignes) / (1 - consignes))
+        if joue <= 0:
+            return None
+        b = {"v": round(score * joue)} if mj["sens"] == "grand" else {"n": 1 + int(joue * 3), "m": 3}
+        return {"type": "tr_direct", "cle": mj["graine"], "b": b}
+    return pendant
+
+
+def _tr_jouer(type_msg, mj, maxi, mem, debut, fin):
+    """Un score de joueur moyen, au bout d un temps de jeu credible."""
+    if mem.get("tr_jeu", (None,))[0] != mj["graine"]:
+        mem["tr_jeu"] = (mj["graine"], _tr_score({"sens": mj["sens"], "max": maxi}))
+    score = mem["tr_jeu"][1]
+    m = lent({"type": type_msg, "score": score}, mj["consignes"] + mj["duree"] * debut, mj["consignes"] + mj["duree"] * fin)
+    m["_pendant"] = _tr_direct(mj, score, min(0.9, mj["consignes"] / (mj["consignes"] + mj["duree"] * debut)))
+    return m
+
+
 @jeu("tournee")
 def cerveau_tournee(etat, i, mem):
     from tournee import _OBJETS, _minijeu
@@ -811,8 +833,7 @@ def cerveau_tournee(etat, i, mem):
     if phase == "duel":
         jeu = etat["duel"]["jeu"]
         if i in etat["duel"]["joueurs"] and str(i) not in etat["scores_duel"]:
-            return lent({"type": "tr_duel", "score": _tr_score(jeu)},
-                        jeu["consignes"] + jeu["duree"] * 0.5, jeu["consignes"] + jeu["duree"] * 0.9)
+            return _tr_jouer("tr_duel", jeu, jeu["max"], mem, 0.5, 0.9)
         return None
     if phase in ("boutique", "distribution") and str(i) in etat["a_distribuer"] and str(i) not in etat["distributions"]:
         autres = [j for j in range(etat["nb_joueurs"]) if j != i and not etat["partis"][j]]
@@ -831,8 +852,7 @@ def cerveau_tournee(etat, i, mem):
             return None
         mj = etat["minijeu"]
         m = _minijeu(mj["id"])
-        return lent({"type": "tr_score", "score": _tr_score(m)},
-                    mj["consignes"] + mj["duree"] * 0.6, mj["consignes"] + mj["duree"] * 0.95)
+        return _tr_jouer("tr_score", mj, m["max"], mem, 0.6, 0.95)
     if phase == "resultats":
         if not etat["suivants"][i]:
             return lent({"type": "tr_suivant"}, 4.0, 9.0)

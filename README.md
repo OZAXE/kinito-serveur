@@ -608,6 +608,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      5...). Chaque téléphone joue en local avec la même graine, puis envoie `tr_score` (`score`, borné à
      `[0, max]`, une seule fois ; `gorgees` bues pendant le jeu, bornées à `gorgees_max`, jamais de cul sec ;
      réponse privée `tr_score_recu`). `a_joue` dit qui a joué, jamais son score. Événement `tr_minijeu`.
+     Pendant le mini-jeu ou le duel, chaque téléphone montre aux autres où il en est avec `tr_direct` (`jeux/direct.py`) :
+     envoi `{cle: graine, b: {v | n, m, e}, o: {...}}` (`b` : la bande des joueurs ; `o` : l'objet libre des jeux à plusieurs,
+     lisible par `direct.lire(salon, graine)`), réception `{cle, j: {index: {b, o}}}`. Seul le dernier état compte, un
+     téléphone lent en saute, et l'état de la partie n'est ni modifié ni renvoyé. Le score envoyé s'y affiche (`f: true`).
      Un joueur coupé pendant le mini-jeu, sans score, est attendu 10 s après sa coupure (`attente_coupure`) quand tous
      les autres ont fini ; revenu, il retrouve le délai normal. Jamais au-delà de la fin prévue.
   4. `resultats` (10 s, ou `tr_suivant` de tous) : `resultat_minijeu.lignes` (score, rang, pièces, gorgées du
@@ -817,6 +821,7 @@ python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles d
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
+python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
 python tests/tournee_essai.py 300        # La Tournée : plateaux, chemins, retournements, équipes, mini-jeux, non-fuite des scores
 python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, absents, faillites) : invariants du plateau
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
