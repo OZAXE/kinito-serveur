@@ -625,7 +625,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   - rapidité : Tape-Tonneau (`tape_tonneau`), Tire-Bouchon (`tire_bouchon`, temps, le plus bas gagne),
     Chasse-Mouches (`chasse_mouches`), Tranche-Citron (`tranche_citron`, bouteille = 1 gorgée, 2 au plus),
     Attrape-Glaçons (`attrape_glacons`, piment = 1 gorgée, 2 au plus) ;
-  - esquive et survie : Sol glissant (`sol_glissant`), Saute-Tabouret (`saute_tabouret`), Plateau en équilibre
+  - esquive et survie : Sol glissant (`sol_glissant`, 1 point par dixième de seconde tenu, 10 par pièce ramassée), Saute-Tabouret (`saute_tabouret`), Plateau en équilibre
     (`equilibre`) ; les deux qui font tomber le plateau ou la pinte = 1 gorgée ;
   - mémoire et observation : Mémo-Cocktail (`memo_cocktail`), Paires de Sous-Bocks (`paires`, temps),
     Bonneteau (`bonneteau`), Le Bon Compte (`bon_compte`, écart, 3 ou plus = 1 gorgée), Le Bon Verre
