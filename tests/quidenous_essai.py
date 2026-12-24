@@ -110,6 +110,12 @@ def partie(n, graine):
                 Q.qn_joueur_revenu(etat, i, t)
             elif sum(not p for p in etat["partis"]) > 1:
                 Q.qn_joueur_parti(etat, i, t)
+        elif r < 0.06 and n < Q.QN_JOUEURS_MAX:
+            # Un retardataire s assoit, au niveau du dernier des presents.
+            mini = min(etat["points"][j] for j in range(n) if not etat["partis"][j])
+            Q.qn_ajouter_joueur(etat, f"J{n}", t)
+            n += 1
+            assert etat["points"][-1] == mini and etat["phase"] == avant_phase
         elif r < 0.12:
             t = etat["echeance"] + 0.1
             Q.qn_expirer(etat, t)
@@ -250,6 +256,24 @@ def perso():
     assert e["nb_manches"] == 5 and all(c[0] == "perso" for c in e["tirage"])
 
 
+def retardataire():
+    """D arrive pendant un vote (on peut le designer), E pendant la revelation."""
+    e = Q.qn_initialiser(["A", "B", "C"], 0, manches=5)
+    e["points"] = [3, 1, 2]
+    Q.qn_ajouter_joueur(e, "D", 1)
+    assert e["points"] == [3, 1, 2, 1]
+    for i in (0, 1, 2):
+        Q.qn_action(e, i, {"type": "qn_voter", "cible": 3, "pari": 3}, 2)
+    assert e["phase"] == "vote", "on attend aussi le vote de D"
+    Q.qn_action(e, 3, {"type": "qn_voter", "cible": 0, "pari": 3}, 2)
+    assert e["phase"] == "revelation" and e["resultat"]["designes"] == [3]
+    Q.qn_ajouter_joueur(e, "E", 3)
+    assert e["resultat"]["compte"] == [1, 0, 0, 3, 0] and len(e["resultat"]["boit"]) == 5
+    for i in range(4):
+        Q.qn_action(e, i, {"type": "qn_suivant"}, 3)
+    assert e["phase"] == "vote" and e["manche"] == 1, "E ne retient pas la table"
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     verifier_cartes()
@@ -257,6 +281,7 @@ def main():
     scenario()
     aveu()
     perso()
+    retardataire()
     for k in range(nb):
         partie(random.Random(k).randint(Q.QN_JOUEURS_MIN, Q.QN_JOUEURS_MAX), k)
     print(f"Qui de nous ? : {nb} parties au hasard OK, {len(GENTIL)} cartes gentilles, "

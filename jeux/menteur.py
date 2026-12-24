@@ -6,12 +6,12 @@ import asyncio
 import time
 
 from menteur import (
-    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_etat_public, mt_expirer, mt_initialiser,
-    mt_main, mt_prochaine_echeance,
+    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_etat_public, mt_expirer,
+    mt_initialiser, mt_main, mt_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
-    verrou,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
+    salons, signaler, verrou,
 )
 
 
@@ -44,6 +44,16 @@ async def mt_demarrer(code_salon, mode=None):
     await diffuser(code_salon, {"type": "mt_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
     await mt_publier(code_salon, [])
+
+
+def mt_asseoir(salon):
+    """Entre deux manches, juste avant la donne : les retardataires entrent en jeu."""
+    etat = salon["etat"]
+    if etat["phase"] != "revelation":
+        return False
+    # Un absent encore en vie recoit des cartes : sa place compte aussi.
+    absents = sum(1 for v, p in zip(etat["vivants"], etat["partis"]) if v and p)
+    return asseoir_spectateurs(salon, MT_JOUEURS_MAX - absents, mt_ajouter_joueur)
 
 
 async def mt_publier(code_salon, evenements):
@@ -98,6 +108,8 @@ async def mt_minuteur(code_salon, salon, echeance):
         # Plus personne a table : on ne joue pas toute la partie a leur place.
         if personne_a_table(salon):
             return
+        if mt_asseoir(salon):
+            await envoyer_indices(code_salon)
         version = etat["version"]
         evenements = mt_expirer(etat, time.time())
         if etat["version"] != version:
@@ -117,4 +129,7 @@ async def mt_traiter(code_salon, joueur, message):
         await mt_publier(code_salon, evenements)
     else:
         for e in evenements:
-            await bt_envoyer_prive(salon, e["a"], e["msg"])
+            if e["a"] is None:
+                await diffuser(code_salon, e["msg"])
+            else:
+                await bt_envoyer_prive(salon, e["a"], e["msg"])

@@ -75,4 +75,7 @@ async function fermerResultat(page, delai = 4000) {
   await page.waitForFunction(() => !document.querySelector('.res-voile'), null, { timeout: 10000 });
 }
 
-module.exports = { equiper, dessinerPourDeVrai, fermerResultat };
+// Le serveur se fusionne avant le site : la page d'un nouveau jeu peut ne pas y être encore.
+async function pagePubliee(url) { return (await fetch(url, { method: 'HEAD' })).status !== 404; }
+
+module.exports = { equiper, dessinerPourDeVrai, fermerResultat, pagePubliee };

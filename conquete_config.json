@@ -2,9 +2,14 @@
   "_": "Royaumes (jeu de conquete, prefixe sw_) : TOUTES les valeurs chiffrees du jeu. Valeurs de depart, a regler en test.",
   "joueurs_min": 2,
   "joueurs_max": 8,
+  "regions_par_joueur_min": 6,
   "pions_min": 7,
   "_pions_min": "Une combinaison a au moins ce nombre de pions (race + pouvoir), complete si besoin.",
   "file_visible": 6,
+  "pieces_depart": 5,
+  "_pieces_depart": "Pieces de chacun au lancement : de quoi sauter des combinaisons des le premier choix.",
+  "avance_par_rang": {"2": 2, "3": 3, "4": 2, "5": 2, "6": 1, "7": 1, "8": 1},
+  "_avance_par_rang": "Pieces en plus par joueur qui joue apres soi au premier tour (le dernier n en a aucune). Jouer tard rapporte plus : sans cette avance, le dernier gagnait 37 % des parties a 4 joueurs et le premier 15 % (mesure avec les bots).",
   "cartes": {"2": 18, "3": 27, "4": 36, "5": 45, "6": 54, "7": 60, "8": 66},
   "_cartes": "Regions conquerables par nombre de joueurs (une carte par nombre). Regle de conception de l extension officielle Realms : 9 par joueur en moyenne ; un peu moins a 7 et 8 pour rester jouable au doigt sur un telephone. Changer ces chiffres = relancer python conquete_cartes.py.",
   "aire_region": 6.0,
@@ -43,6 +48,11 @@
   },
 
   "aleatoire": {"races": 12, "pouvoirs": 15},
+  "decouverte": {
+    "races": ["taupiers", "cultivateurs", "pillards", "intouchables", "colosses", "hordes", "nuees", "spectres", "pecheurs", "forgerons", "titans"],
+    "pouvoirs": ["sylvestre", "alpin", "fangeux", "chevaucheur", "aerien", "negociant", "transmuteur", "eclaireur", "mecene"]
+  },
+  "_decouverte": "Partie decouverte : seulement des races et des pouvoirs qui marchent tout seuls (rien a poser, a viser ou a activer).",
 
   "bannis": [["titans", "gardien"]],
   "_bannis": "Combinaisons [race, pouvoir] jamais tirees. null = n importe laquelle, ex. [\"hordes\", null].",

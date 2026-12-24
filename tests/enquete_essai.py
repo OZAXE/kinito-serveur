@@ -46,7 +46,7 @@ def partie(n, graine=1, vitesse=None):
 def essai_jeux_au_temps():
     """Les jeux payes au temps : 1 PE par quart d heure a toute la table, puis un bonus aux gagnants."""
     for jeu, bonus in (("tournee", 2), ("conquete", 2), ("loupgarou", 1), ("pichenette", 1), ("justepinte", 1),
-                       ("quidenous", 1), ("telephone", 1)):
+                       ("quidenous", 1), ("mime", 1), ("telephone", 1)):
         e, t = en_cours(5, 2)
         noms = [j["nom"] for j in e["joueurs"]]
         pe = lambda n: e["perso"][m.cle_nom(n)]["pe"]
@@ -240,16 +240,25 @@ def essai_points_et_indices():
     # Épuisement du stock
     e, t = en_cours(4, 9)
     taille = len(e["pool"])
-    distribues = 0
+    stock = {(x["categorie"], x["element"]) for x in e["pool"]}
+    distribues, premiers, epuise_trop_tot = 0, None, None
     for i in range(60):
         nom = NOMS[i % 4]
         e["perso"][m.cle_nom(nom)]["obtenus"] = []
         e["perso"][m.cle_nom(nom)]["pe"] = 99
         ev = m.action(e, nom, {"type": "enq_indice"}, t)
         distribues += any(x["msg"]["type"] == "enq_nouvel_indice" for x in ev)
-    tous = [(x["categorie"], x["element"]) for j in e["perso"].values() for x in j["archive"]]
-    verifier(distribues == taille and len(set(tous)) == len(tous), "tout le stock est distribué, sans doublon entre joueurs")
-    verifier(e["dossier_epuise"] or not e["pool"], "  puis « dossier épuisé »")
+        if distribues == taille and premiers is None:
+            premiers = [(x["categorie"], x["element"]) for j in e["perso"].values() for x in j["archive"]]
+            epuise_trop_tot = e["dossier_epuise"]
+    verifier(set(premiers) == stock and len(premiers) == taille, "tout le stock est distribué, sans doublon entre joueurs")
+    verifier(not epuise_trop_tot and distribues > taille, "  ensuite les indices déjà sortis circulent")
+    par_joueur = {k: [(x["categorie"], x["element"]) for x in j["archive"]] for k, j in e["perso"].items()}
+    verifier(all(len(set(v)) == len(v) and set(v) == {x for x in stock if x[0] != "suspect" or m.cle_nom(x[1]) != k}
+                 for k, v in par_joueur.items()),
+             "  chacun peut tout avoir, jamais deux fois le même ni sa propre innocence, et rien de plus que le stock")
+    ev = m.action(e, "Lea", {"type": "enq_indice"}, t + 7200)
+    verifier(ev[0]["msg"]["type"] == "enq_erreur" and "épuisé" in ev[0]["msg"]["message"], "  alors seulement : « dossier épuisé »")
 
 
 def essai_accusations():
@@ -341,7 +350,32 @@ async def essai_couche():
         await serveur.couche_action(code, nom, {"type": "enq_portrait", "portrait": portraits[i]})
     for w in ws.values():
         w.recus.clear()
+    table = {}
+    for i, nom in enumerate(NOMS[:5]):       # tous assis a un jeu
+        table[nom] = FauxWS()
+        serveur.salons[code]["joueurs"].append({"nom": nom, "ws": table[nom], "index": i, "parti": False})
     await serveur.couche_action(code, "Lea", {"type": "enq_lancer"})
+    alertes = {n: w.de_type("soiree_alerte") for n, w in table.items()}
+    verifier(all(x == alertes["Lea"] and len(x) == 1 and "parlez-vous" in x[0]["texte"] for x in alertes.values()),
+             "lancée : la même alerte pour tous à leur table de jeu, tueur compris")
+    couche = serveur.couches[code]["enq"]
+    copie = json.loads(json.dumps(couche.etat))
+    t = couche.etat["ouverture_fin_a"] + 1
+    m.expirer(couche.etat, t)
+    await couche._publier(serveur._contexte(code, couche), m.demarrer_evenement(couche.etat, "interrogatoire", t, random.Random(1)))
+    vises = couche.etat["evenement"]["interroges"]
+    verifier(all(w.de_type("soiree_alerte")[-1]["urgent"] == (n in vises) for n, w in table.items()), "interrogatoire : les deux interrogés sont prévenus")
+    m._terminer(couche.etat, "tueur", "heure", None)
+    await couche._publier(serveur._contexte(code, couche), [])
+    await couche._publier(serveur._contexte(code, couche), [])
+    fins = [x for x in table["Max"].de_type("soiree_alerte") if "fin" in x]
+    verifier(len(fins) == 1 and couche.etat["tueur"] not in fins[0]["texte"], "finie : annoncée une seule fois, sans dévoiler le coupable")
+    couche.etat.clear()
+    couche.etat.update(copie)
+    serveur.salons[code]["joueurs"].clear()
+    for w in ws.values():
+        w.recus = [x for x in w.recus if x["type"] != "enq_moi" or x["role"]]
+    await couche._publier(serveur._contexte(code, couche), [])
     moi = {n: w.de_type("enq_moi")[-1] for n, w in ws.items()}
     verifier(sum(x["role"] == "tueur" for x in moi.values()) == 1, "lancée : un seul tueur parmi les 5")
     verifier(len({tuple(sorted(x)) for x in moi.values()}) == 1, "  messages privés de même forme pour tous")
@@ -362,6 +396,33 @@ async def essai_couche():
     verifier(w.de_type("enq_pack") and w.de_type("enq_etat") and w.de_type("enq_moi"),
              "un joueur qui se reconnecte reçoit le pack, l'état et sa vue")
     await serveur.arret()
+
+
+def essai_renfort():
+    print("Retardataire : il entre en renfort")
+    e, t = en_cours(5, graine=8)
+    t += 60
+    rng = random.Random(5)
+    for j in e["joueurs"]:
+        for _ in range(2):
+            m.donner_indice(e, j["nom"], "essai", t, rng, m.CONFIG)
+    stock, tueur = len(e["pool"]), e["tueur"]
+    libre = next(p["id"] for p in m.PACKS[e["univers"]]["portraits"] if p["id"] not in {j["portrait"] for j in e["joueurs"]})
+    pris = e["joueurs"][0]["portrait"]
+    verifier(m.action(e, "Tard", {"type": "enq_portrait", "portrait": pris}, t) and len(e["joueurs"]) == 5, "un portrait déjà pris est refusé")
+    m.action(e, "Tard", {"type": "enq_portrait", "portrait": libre}, t)
+    v, p = m.vue_publique(e, t), m.vue_privee(e, "Tard", t)
+    verifier(v["joueurs"][-1]["renfort"] and not any(j["renfort"] for j in v["joueurs"][:5]), "tout le monde sait qu'il est arrivé après")
+    verifier(p["inscrit"] and p["role"] == "enqueteur" and e["tueur"] == tueur, "il enquête, le tueur ne change pas")
+    verifier(len(p["archive"]) == 2 and len(e["pool"]) == stock, "deux copies de plis, sans toucher au stock")
+    verifier(p.keys() == m.vue_privee(e, tueur, t).keys(), "même forme de message que les autres")
+    lea = e["joueurs"][0]["nom"]
+    err = m.action(e, lea, {"type": "enq_accuser", "suspect": "Tard", "arme": e["armes"][0], "lieu": e["lieux"][0]}, e["fin_a"] - 5)
+    verifier(err and err[0]["msg"]["type"] == "enq_erreur" and not e["accusations"], "on ne peut pas l'accuser")
+    verifier("Tard" not in m._candidats(e, "suspect"), "ni semer un faux sur lui")
+    verifier(m.action(e, lea, {"type": "enq_portrait", "portrait": libre}, t)[0]["msg"]["type"] == "enq_erreur", "un inscrit ne change pas de portrait en cours de route")
+    m.action(e, "Tard", {"type": "enq_accuser", **{"suspect": tueur, "arme": e["solution"]["arme"], "lieu": e["solution"]["lieu"]}}, e["fin_a"] - 5)
+    verifier(e["phase"] == "fin" and e["detective"] == "Tard", "il peut résoudre l'enquête")
 
 
 def essai_temoin_anonyme():
@@ -403,7 +464,8 @@ def essai_temoin_anonyme():
     # Stock vidé : les bonus s'arrêtent, dossier épuisé annoncé.
     e, t = en_cours(4, 2)
     r = random.Random(1)
-    for _ in range(40):
+    e["fin_a"] = 1e9                 # les indices circulent : il en faut beaucoup plus
+    for _ in range(200):
         if e["prochain_bonus_a"] is None:
             break
         m.expirer(e, e["prochain_bonus_a"], rng=r)
@@ -947,7 +1009,24 @@ def essai_demo():
             evts.add(e["evenement"]["type"])
         reveils += 1
     verifier(e["phase"] == "fin" and t <= e["fin_a"] + 1, f"la partie se termine en 10 minutes ({e['raison_fin']})")
-    verifier(pe_lea >= 3, f"  Léa gagne des PE toute seule ({pe_lea} en 10 min) : elle peut demander des indices")
+    # Le hasard d une seule partie ne dit rien : on compte sur plusieurs.
+    total = 0
+    for g in range(8):
+        e2 = m.nouvelle_partie("ABCD", "Lea", 0.0)
+        m.action(e2, "Lea", {"type": "enq_config", "vitesse": "demo"}, 0.0)
+        m.action(e2, "Lea", {"type": "enq_portrait", "portrait": "comtesse"}, 0.0)
+        for _ in range(3):
+            m.action(e2, "Lea", {"type": "enq_bot_ajouter"}, 0.0, rng=random.Random(g))
+        m.action(e2, "Lea", {"type": "enq_lancer"}, 0.0, rng=random.Random(g))
+        r2 = random.Random(g)
+        while e2["phase"] in ("ouverture", "enquete"):
+            t2 = m.prochaine_echeance(e2)
+            m.expirer(e2, t2, rng=r2)
+            m.tic_paliers(e2, [], t2)
+            avant = m._perso(e2, "Lea")["pe"]
+            m.tic_bots(e2, t2, r2)
+            total += max(0, m._perso(e2, "Lea")["pe"] - avant)
+    verifier(total / 8 >= 3, f"  Léa gagne des PE toute seule ({total / 8:.1f} en 10 min en moyenne) : elle peut demander des indices")
     verifier(len(evts) >= 2, f"  plusieurs événements vus ({', '.join(sorted(evts))})")
     verifier(sum(len(m._perso(e, j['nom'])["archive"]) for j in e["joueurs"] if j.get("bot")) >= 3, "  les joueurs fictifs jouent toutes les 15 s")
 
@@ -959,6 +1038,7 @@ essai_non_fuite()
 essai_stock_indices()
 essai_points_et_indices()
 essai_accusations()
+essai_renfort()
 essai_temoin_anonyme()
 essai_contre_expertise()
 essai_sabotages()

@@ -9,8 +9,8 @@
 //   1. réglages et lancement, l'hôte est celui qui lance ;
 //   2. phrase, dessin AU DOIGT (événements tactiles du pointeur), description ;
 //   3. chacun ne voit que la contribution précédente de son album ;
-//   4. révélation pilotée par l'hôte, vote « meilleur moment », vote final ;
-//   5. fin de partie avec le bilan des gorgées ; aucune erreur JavaScript ;
+//   4. chacun fait défiler son album, les réactions désignent le meilleur moment, vote final ;
+//   5. fin de partie avec le bilan des gorgées, un album revu en entier et enregistré en image ; aucune erreur JavaScript ;
 //   6. une autre partie avec des coupures : le retour d'un joueur ne ferme pas le clavier des autres,
 //      un dessin survit à une coupure, un envoi perdu dans la coupure rend la main.
 const { chromium } = require('playwright');
@@ -188,26 +188,29 @@ async function partieAvecCoupures(navigateur, erreurs) {
     await p.getByRole('button', { name: 'Valider' }).click();
   }
 
-  // 5. Révélation : seul l'hôte (Léa) a les commandes.
+  // 5. Révélation : seul l'hôte (Léa) la lance, puis chacun fait défiler son album.
+  const nouveau = await pages[0].evaluate(() => /garderAlbum/.test(document.documentElement.innerHTML));   // site d'avant : l'hôte fait tout
   await attendreQue(async () => (await texte(pages[0])).includes('Lancer la révélation'), 15000, 'albums prêts');
   if ((await texte(pages[1])).includes('Lancer la révélation')) throw new Error('Max a les commandes de l’hôte');
   await pages[0].getByRole('button', { name: 'Lancer la révélation' }).click();
   for (let album = 0; album < 3; album++) {
     for (let k = 0; k < 3; k++) {
-      await attendreQue(async () => (await pages[0].locator('.contribution').count()) === k + 1, 10000, `album ${album} contribution ${k}`);
+      const lecteur = nouveau ? pages[album] : pages[0];
+      await attendreQue(async () => (await lecteur.locator('.contribution').count()) === k + 1, 10000, `album ${album} contribution ${k}`);
+      if (nouveau && album === 1 && (await pages[2].getByRole('button', { name: /^(Suivant|Fin de l’album)$/ }).count())) throw new Error('Zoe peut faire défiler l’album de Max');
       if (album === 0 && k === 1) {
         await pages[1].getByRole('button', { name: 'Réagir 😂' }).click();
         await attendre(1600);
         await capture(pages[1], '5-revelation');
       }
-      await pages[0].getByRole('button', { name: /Suivant|Passer au vote/ }).click();
-    }
-    // Vote : chacun touche la première contribution qu'il peut choisir.
-    for (const p of pages) {
-      await attendreQue(async () => (await p.locator('.contribution.votable').count()) > 0, 10000, 'vote d’album');
-      await p.locator('.contribution.votable').first().click();
+      await lecteur.getByRole('button', { name: /^(Suivant|Passer au vote|Fin de l’album)$/ }).click();
     }
     await attendreQue(async () => /Album suivant|Vote final/.test(await texte(pages[0])), 10000, 'résultat de l’album');
+    if (album === 0) {
+      // Seule réaction : celle de Max, au dessin de Zoé (contribution 1).
+      const r = await pages[0].evaluate(() => window.gribouilleEssai.etat().resultat);
+      if (JSON.stringify(r.gagnants) !== '[1]' || r.votes['1'] !== 1) throw new Error('la réaction de Max ne compte pas : ' + JSON.stringify(r));
+    }
     if (album === 0) await capture(pages[0], '6-resultat');
     await pages[0].getByRole('button', { name: /Album suivant|Vote final/ }).click();
   }
@@ -222,6 +225,19 @@ async function partieAvecCoupures(navigateur, erreurs) {
   await capture(pages[1], '7-fin');
   const fin = await texte(pages[1]);
   if (!fin.includes('Gorgées de la partie') || !fin.includes('Meilleur moment')) throw new Error('bilan incomplet');
+
+  if (nouveau) {
+    // Un album se revoit en entier et s'enregistre en image.
+    const album = pages[1].locator('details.souvenir').first();
+    await album.locator('summary').click();
+    await attendreQue(async () => (await album.locator('.contribution').count()) === 3, 10000, 'album revu en entier');
+    await pages[1].evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
+    const [fichier] = await Promise.all([pages[1].waitForEvent('download', { timeout: 15000 }), album.getByRole('button', { name: /Enregistrer en image/ }).click()]);
+    const chemin = await fichier.path();
+    if (fs.statSync(chemin).size < 20000) throw new Error('image de l’album vide');
+    if (CAPTURES) fs.copyFileSync(chemin, path.join(CAPTURES, '8-album.jpg'));
+    await capture(pages[1], '9-album-ouvert');
+  }
 
   await partieAvecCoupures(navigateur, erreurs);
   if (erreurs.length) throw new Error('erreurs JavaScript :\n' + erreurs.join('\n'));

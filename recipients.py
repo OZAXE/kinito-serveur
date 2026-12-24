@@ -100,7 +100,7 @@ def tirer(etat, rng=None):
     rng.shuffle(cles)
     etat["chaine"] = cles
     for c in cles:
-        etat["p"][c]["vu"] = False
+        etat["p"][c]["vu"] = etat["p"][c]["receveur_change"] = False
     etat["revele"] = 0
 
 
@@ -185,6 +185,8 @@ def action(etat, nom, message, maintenant, rng=None):
             etat["chaine"] = [kn if c == kc else c for c in etat["chaine"]]
             if etat["hote"] == kc:
                 etat["hote"] = kn
+            for d in etat.get("desistes", {}).values():
+                d["avant"], d["apres"] = (kn if x == kc else x for x in (d["avant"], d["apres"]))
             anciens = etat.setdefault("anciens", {})
             for a, v in list(anciens.items()):
                 if v == kc:
@@ -201,6 +203,7 @@ def action(etat, nom, message, maintenant, rng=None):
         if moi is None or phase == "inscription" or moi["vu"]:
             return []
         moi["vu"] = True
+        moi["receveur_change"] = False
         etat["version"] += 1
         return []
 
@@ -220,6 +223,12 @@ def action(etat, nom, message, maintenant, rng=None):
         etat["version"] += 1
         return []
 
+    if t in ("rcp_desister", "rcp_revenir"):
+        if phase != "tire" or etat["revele"]:
+            return _erreur(nom, "Possible seulement après le tirage et avant la révélation.")
+        cible = cle_nom(message.get("nom", ""))
+        return (_desister if t == "rcp_desister" else _revenir)(etat, nom, cible)
+
     if t == "rcp_hote":
         cible = cle_nom(message.get("nom", ""))
         if cible not in etat["p"] or cible == etat["hote"]:
@@ -235,6 +244,7 @@ def action(etat, nom, message, maintenant, rng=None):
             return _erreur(nom, f"Il faut au moins {CONFIG['min']} participants.")
         tirer(etat, rng)
         etat["phase"] = "tire"
+        etat["desistes"] = {}
         etat["tire_a"] = maintenant
         etat["version"] += 1
         return [_a(None, {"type": "rcp_tirage_fait"})]
@@ -244,11 +254,12 @@ def action(etat, nom, message, maintenant, rng=None):
         if phase not in ("tire", "revele"):
             return []
         etat["phase"] = "inscription"
+        etat["desistes"] = {}
         etat["chaine"] = []
         etat["tire_a"] = None
         etat["revele"] = 0
         for p in etat["p"].values():
-            p["vu"] = False
+            p["vu"] = p["receveur_change"] = False
         etat["version"] += 1
         return [_a(None, {"type": "rcp_tirage_annule"})]
 
@@ -287,6 +298,68 @@ def action(etat, nom, message, maintenant, rng=None):
 def _retirer(etat, cle):
     etat["p"].pop(cle, None)
     etat["ordre"] = [c for c in etat["ordre"] if c != cle]
+
+
+def _desister(etat, nom, cible):
+    """
+    Quelqu un ne vient plus, apres le tirage : la chaine est raccordee. Celui
+    qui lui donnait donne a la personne suivante ; rien ne change pour les
+    autres, qui ont peut-etre deja leur recipient. Sa place est gardee
+    (« desistes ») pour pouvoir le remettre.
+    """
+    if cible not in etat["chaine"]:
+        return _erreur(nom, "Cette personne n'est pas dans le tirage.")
+    if cible == etat["hote"]:
+        return _erreur(nom, "Passe d'abord l'organisation à quelqu'un d'autre.")
+    ch = etat["chaine"]
+    if len(ch) <= CONFIG["min"]:
+        return _erreur(nom, f"Il faut garder au moins {CONFIG['min']} participants.")
+    i = ch.index(cible)
+    avant, apres = ch[i - 1], ch[(i + 1) % len(ch)]
+    etat.setdefault("desistes", {})[cible] = {"p": etat["p"][cible], "avant": avant, "apres": apres}
+    ch.pop(i)
+    _retirer(etat, cible)
+    _nouveau_receveur(etat, avant)
+    return _prevenir_changement(nom, etat["desistes"][cible]["p"]["nom"] + " est retiré du tirage.")
+
+
+def _revenir(etat, nom, cible):
+    """Finalement, il vient : il reprend sa place dans la chaine (ou la plus proche encore la)."""
+    d = etat.get("desistes", {}).get(cible)
+    if d is None:
+        return _erreur(nom, "Cette personne n'est pas dans la liste des absents.")
+    if cible in etat["p"]:
+        return _erreur(nom, "Ce prénom est déjà pris dans le tirage.")
+    ch = etat["chaine"]
+    if d["avant"] in ch:
+        i = ch.index(d["avant"]) + 1
+    elif d["apres"] in ch:
+        i = ch.index(d["apres"])
+    else:
+        i = len(ch)
+    ch.insert(i, cible)
+    # Son receveur a pu changer pendant son absence : il redecouvre son tirage.
+    meme = ch[(i + 1) % len(ch)] == d["apres"]
+    etat["p"][cible] = d["p"]
+    etat["ordre"].append(cible)
+    del etat["desistes"][cible]
+    if not meme:
+        _nouveau_receveur(etat, cible)
+    _nouveau_receveur(etat, ch[i - 1])
+    return _prevenir_changement(nom, d["p"]["nom"] + " est de retour dans le tirage.")
+
+
+def _nouveau_receveur(etat, cle):
+    p = etat["p"][cle]
+    p["vu"] = False
+    p["receveur_change"] = True
+    etat["version"] += 1
+
+
+def _prevenir_changement(nom, texte):
+    # Sans dire qui : l organisateur ne doit pas apprendre une paire.
+    return [_a(nom, {"type": "rcp_info", "message": texte + " Quelqu'un a un nouveau receveur : demande à tout le "
+                     "monde de rouvrir la page du tirage."})]
 
 
 def _devoiles(etat):
@@ -358,6 +431,10 @@ def vue_privee(etat, nom):
         "donne_a_metier": etat["p"][r]["metier"] if r else None,
         "donne_a_libre": etat["p"][r]["libre"] if r else None,
         "donne_a_photo": etat["p"][r]["photo"] if r else None,
+        # Son receveur n est plus le meme qu au tirage (quelqu un s est desiste) : a redecouvrir.
+        "receveur_change": bool(inscrit and etat["p"][k].get("receveur_change")),
+        # L organisateur peut remettre ceux qu il a retires apres le tirage.
+        "absents": [d["p"]["nom"] for d in etat.get("desistes", {}).values()] if inscrit and k == etat["hote"] else None,
         # Son propre badge (cache aux autres dans la vue publique).
         "badge": _badge_de(etat["p"][k]) if inscrit else None,
         # L organisateur recoit les metiers de tous (pour preparer les fiches).

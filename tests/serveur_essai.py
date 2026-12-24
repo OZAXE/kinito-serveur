@@ -108,12 +108,16 @@ async def etat(code: str):
         "qn": {"manche": e.get("manche"), "nb_manches": e.get("nb_manches"), "votes": e.get("votes"),
                "points": e.get("points"), "gorgees": e.get("gorgees")}
               if salon.get("jeu") == "quidenous" else None,
+        # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
+        "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
+              if salon.get("jeu") == "mime" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
                "scores": e.get("scores"), "minijeu": e.get("minijeu"), "des": e.get("des"),
                "plateau": e.get("plateau"), "choix": e.get("choix"), "phase": e.get("phase"),
-               "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case")}
+               "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case"),
+               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions")}
               if salon.get("jeu") == "tournee" else None,
         # Loup-Garou : les roles et la nuit en cours, pour jouer chaque role depuis les pages.
         "lg": {"roles": e.get("roles"), "vivants": e.get("vivants"), "nuit": e.get("nuit"), "jour": e.get("jour"),
@@ -175,6 +179,20 @@ async def pf_objets(code: str, blondes: str = "", brunes: str = "", pastille: in
     return {"ok": True}
 
 
+@serveur.app.get("/test/mm_sonner/{code}")
+async def mm_sonner(code: str):
+    """Le Mime du comptoir : le chrono en cours arrive au bout."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "mime" or e.get("echeance") is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["echeance"] = time.time()
+        serveur.mm_programmer(code)
+    return {"ok": True}
+
+
 @serveur.app.get("/test/cs_avancer/{code}/{secondes}")
 async def cs_avancer(code: str, secondes: float):
     """Casino : avance le chrono du tournoi, sans attendre les 20 minutes."""
@@ -215,6 +233,30 @@ async def tr_preparer(code: str):
     e["version"] += 1
     await serveur.tr_publier(code, [])
     return {"ok": True, "boutique": boutique}
+
+
+@serveur.app.get("/test/tr_duel/{code}/{jeu}")
+async def tr_duel(code: str, jeu: str):
+    """La Tournee : tout de suite un duel entre les deux premiers joueurs, au jeu demande, puis le
+    troisieme distribue des gorgees."""
+    import time as _t
+    import tournee
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "tournee" or e.get("phase") != "des" or e["nb_joueurs"] < 3:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        tous = tournee._DUEL["jeux"]
+        tournee._DUEL["jeux"] = [d for d in tous if d["id"] == jeu]
+        e["duels"], e["a_distribuer"], e["pieces"] = [[0, 1]], {"2": 2}, [10] * e["nb_joueurs"]
+        ev = []
+        try:
+            tournee._apres_deplacement(e, ev, _t.time())
+        finally:
+            tournee._DUEL["jeux"] = tous
+        e["version"] += 1
+        await serveur.tr_publier(code, ev)
+    return {"ok": True}
 
 
 @serveur.app.get("/test/couper/{code}/{nom}")
@@ -279,9 +321,12 @@ tournee._D["des"] = float(os.environ.get("TR_DES", "60"))
 
 # Pichenette FC : sur une machine d essai lente (4 scenes 3D sans carte graphique), le chrono
 # de visee passerait avant que les pages aient fini de viser.
+import mime  # noqa: E402
+mime._D["tour"] = float(os.environ.get("MM_TOUR", "300"))
 import pichenette  # noqa: E402
 pichenette._D["visee"] = float(os.environ.get("PF_VISEE", "300"))
 pichenette._D["formation"] = float(os.environ.get("PF_FORMATION", "300"))
+pichenette._D["formation_reprise"] = pichenette._D["formation"]
 pichenette._M["duree"] = float(os.environ.get("PF_MATCH", "3600"))
 
 

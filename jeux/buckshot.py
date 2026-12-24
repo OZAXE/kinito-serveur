@@ -3,7 +3,7 @@ Buckshot en ligne : actions recues, minuteurs et messages. Les regles sont ici a
 """
 import random
 
-from jeux.table import bt_envoyer_prive, diffuser, envoyer, salons, signaler
+from jeux.table import bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler
 
 
 # =============================================================
@@ -27,6 +27,8 @@ BT_OBJETS = [
 
 
 BT_JOUEURS_MAX = 8
+BT_MANCHES = 5          # la derniere double les gorgees ; ensuite, le plus gros buveur perd
+BT_PART_REELLES = 3     # au moins une cartouche reelle sur trois : sans ca, une manche pouvait ne faire boire personne
 
 
 def bt_bornes_cartouches(etat):
@@ -39,11 +41,23 @@ def bt_bornes_cartouches(etat):
     return max(4, n), max(8, 2 * n)
 
 
+def bt_reelles_min(total):
+    """Le moins de reelles qu un chargeur peut mettre (arrondi au-dessus)."""
+    return -(-total // BT_PART_REELLES)
+
+
+def bt_derniere(etat):
+    """Vrai pendant la derniere manche : chaque gorgee compte double."""
+    return etat["manche"] >= BT_MANCHES
+
+
 def bt_initialiser(nb_joueurs):
     """Initialise l etat d une partie de Buckshot."""
     return {
         "nb_joueurs": nb_joueurs,
-        "phase": "composition",     # composition | objets | manche_fin
+        "phase": "composition",     # composition | objets | fin
+        "manche": 1,                # de 1 a BT_MANCHES
+        "perdants": [],             # index, a la fin de la partie
         "gorgees": [0] * nb_joueurs,
         "objets": [None] * nb_joueurs,   # {"id","nom","icone","utilise"} par manche
         "menottes": [False] * nb_joueurs,
@@ -100,6 +114,11 @@ def bt_etat_public(salon):
         "annonce_total": etat.get("annonce_total", 0),
         "cartouches_min": bt_bornes_cartouches(etat)[0],
         "cartouches_max": bt_bornes_cartouches(etat)[1],
+        "part_reelles": BT_PART_REELLES,
+        "manche": etat["manche"],
+        "manches": BT_MANCHES,
+        "double": bt_derniere(etat),
+        "perdants": etat["perdants"],
         "partis": [i in absents for i in range(etat["nb_joueurs"])],
         "message": etat.get("message", ""),
     }
@@ -115,6 +134,12 @@ async def bt_envoyer_index(code_salon, salons):
 async def bt_demarrer(code_salon, salons, diffuser):
     """Demarre une partie Buckshot (le createur du salon lance)."""
     salon = salons[code_salon]
+    # Rejouer : les places vides de la partie finie ne sont pas redistribuees.
+    if any(j.get("parti") for j in salon["joueurs"]):
+        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
+        for i, j in enumerate(salon["joueurs"]):
+            j["index"] = i
+        await envoyer_indices(code_salon)
     nb = len(salon["joueurs"])
     if nb < 2:
         await diffuser(code_salon, {"type": "erreur", "message": "Buckshot demande au moins 2 joueurs."})
@@ -146,7 +171,7 @@ async def bt_composer(code_salon, salons, diffuser, joueur, total, reel):
         return
     mini, maxi = bt_bornes_cartouches(etat)
     total = max(mini, min(maxi, total))
-    reel = max(0, min(total, reel))
+    reel = max(bt_reelles_min(total), min(total, reel))
 
     # Construction et melange de la pile
     pile = ["reel"] * reel + ["blanc"] * (total - reel)
@@ -291,6 +316,8 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
         if etat["scie_active"]:
             gorgees = 2
             etat["scie_active"] = False
+        if bt_derniere(etat):
+            gorgees *= 2
         etat["gorgees"][cible] += gorgees
         etat["compteur_reel"] += 1
         etat["dernier_reel"][cible] = etat["compteur_reel"]
@@ -316,17 +343,28 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
 
 
 async def bt_manche_fin(code_salon, salons, diffuser):
-    """Fin de manche : bilan des gorgees, le plus vide rechargera."""
+    """Fin de manche : bilan des gorgees, le plus vide rechargera. Apres la derniere, la partie est finie."""
     salon = salons[code_salon]
     etat = salon["etat"]
     etat["chargeur"] = bt_le_plus_vide(etat, bt_absents(salon))
-    etat["phase"] = "composition"
-    etat["message"] = "Manche terminée."
+    finie = bt_derniere(etat)
+    if finie:
+        etat["phase"] = "fin"
+        absents = bt_absents(salon)
+        presents = [i for i in range(etat["nb_joueurs"]) if i not in absents]
+        pire = max((etat["gorgees"][i] for i in presents), default=0)
+        etat["perdants"] = [i for i in presents if pire and etat["gorgees"][i] == pire]
+        etat["message"] = "Partie terminée."
+    else:
+        etat["phase"] = "composition"
+        etat["manche"] += 1
+        etat["message"] = "Dernière manche : gorgées doublées !" if bt_derniere(etat) else "Manche terminée."
     await diffuser(code_salon, {
         "type": "bt_manche_fin",
         "joueurs": [j["nom"] for j in salon["joueurs"]],
         "gorgees": etat["gorgees"],
         "chargeur": etat["chargeur"],
+        "fini": finie,
     })
     await diffuser(code_salon, bt_etat_public(salon))
     # Les gorgees de Buckshot se cumulent : les couches recoivent celles de
@@ -396,6 +434,8 @@ def bt_revenu(salon):
 def bt_attendu(salon):
     """Index du seul joueur qui peut faire avancer la partie, ou None (voir jeux/inactif.py)."""
     etat = salon["etat"]
+    if etat["phase"] == "fin":
+        return None
     index = etat["chargeur"] if etat["phase"] == "composition" else etat["courant"]
     return None if index in bt_absents(salon) else index
 

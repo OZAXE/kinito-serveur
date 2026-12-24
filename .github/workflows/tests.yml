@@ -30,6 +30,7 @@ jobs:
           - bingo_essai.py
           - enquete_essai.py
           - recipients_essai.py
+          - vote_essai.py
           - casino_essai.py
           - undercover_essai.py
           - beerbattle_kinito_essai.py
@@ -38,6 +39,7 @@ jobs:
           - conquete_essai.py 300
           - justepinte_essai.py 300
           - quidenous_essai.py 300
+          - mime_essai.py 300
           - tournee_essai.py 300
           - loupgarou_essai.py 300
           - pichenette_essai.py 300

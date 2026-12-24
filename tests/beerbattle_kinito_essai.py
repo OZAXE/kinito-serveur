@@ -218,6 +218,33 @@ async def essai_tournee():
     serveur.arreter_minuteurs(salon)
 
 
+async def essai_paris():
+    print("BeerBattle : paris des elimines")
+    code, noms = "PARI", ["Lea", "Tom", "Zoe", "Max", "Ines"]
+    salon, ws, j = await asseoir(code, noms)
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = bb_preparer(salon)
+    e["elimine"][3] = e["elimine"][4] = True
+
+    async def miser(nom, cible):
+        await serveur.traiter_message(code, j[nom], {"type": "bb_parier", "cible": cible})
+
+    for nom, cible in (("Tom", 0), ("Max", 4), ("Max", None), ("Max", True), ("Max", 12)):
+        await miser(nom, cible)
+    verifier(e["paris"] == {}, "un vivant ne parie pas, et on ne mise ni sur un sorti ni sur n importe quoi")
+    await miser("Max", 1)
+    await miser("Max", 2)
+    await miser("Ines", 2)
+    verifier(ws["Lea"].de_type("bb_paris")[-1]["paris"] == {"3": 1, "4": 2}, "un pari pose ne change plus, tout le monde le voit")
+    e["mains"][0], e["verres"][1] = [carte("gorgee", 6)], 15
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_attaquer", "cible": 1, "type_attaque": "cc_gorgee", "index_carte": 0})
+    r = ws["Zoe"].de_type("bb_paris_resultat")
+    verifier(len(r) == 1 and r[0]["gagnants"] == [3] and r[0]["perdants"] == [4], "Tom sort : Max donne, Ines boit")
+    await miser("Tom", 2)
+    verifier(e["paris"] == {"1": 2}, "  les paris rouvrent, le nouveau sorti mise a son tour")
+    serveur.arreter_minuteurs(salon)
+
+
 async def essai_seul():
     print("BeerBattle : dernier joueur present")
     beerbattle.BB_DELAI_SEUL = 0.2
@@ -381,14 +408,133 @@ async def essai_inactif():
         inactif.DELAI_INACTIF, inactif.PREAVIS_INACTIF = delais
 
 
+async def essai_kinito_revelation():
+    print("Kinito : apres « Menteur ! », les pages ont de quoi montrer les des")
+    code = "KIRE"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "demarrer"})
+    e = salon["etat"]
+    e.update(phase="annonce", score_reel=44, joueur_courant=1)
+    await serveur.traiter_message(code, j["Tom"], {"type": "annoncer", "score": 66})
+    await serveur.traiter_message(code, j["Zoe"], {"type": "reaction", "choix": "menteur"})
+    fin = ws["Lea"].de_type("fin_manche")[-1]
+    verifier((fin["index_annonceur"], fin["index_accusateur"], fin["score_reel"]) == (1, 2, 44), "qui annonce, qui accuse, le vrai score")
+    verifier(ws["Lea"].de_type("table_resultat")[-1].get("delai", 0) >= 3000, "  l ecran de resultat attend la revelation")
+    await serveur.traiter_message(code, j["Lea"], {"type": "nouvelle_manche"})
+    e.update(phase="annonce", premiere_annonce=False, annonce_precedente=66, joueur_courant=0)
+    await serveur.traiter_message(code, j["Lea"], {"type": "abandonner"})
+    verifier("delai" not in ws["Lea"].de_type("table_resultat")[-1], "  sans des a montrer, il n attend pas")
+    serveur.arreter_minuteurs(salon)
+
+
+async def essai_kinito_paris():
+    print("Kinito : le pari de ceux qui ne jouent pas")
+    code = "KIPA"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe", "Max"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "demarrer", "difficulte": "normal"})
+    e = salon["etat"]
+
+    async def annonce(reel, dit):
+        e.update(phase="annonce", score_reel=reel, joueur_courant=0)
+        await serveur.traiter_message(code, j["Lea"], {"type": "annoncer", "score": dit})
+
+    async def pari(nom, choix):
+        await serveur.traiter_message(code, j[nom], {"type": "pari", "choix": choix})
+
+    await annonce(44, 66)
+    for w in ws.values():
+        w.recus.clear()
+    await pari("Zoe", "ment")
+    await pari("Zoe", "vrai")
+    await pari("Max", "n importe quoi")
+    await pari("Max", "vrai")
+    await pari("Lea", "ment")
+    await pari("Tom", "ment")
+    verifier(e["paris"] == {2: "ment", 3: "vrai"}, "Zoe et Max parient une fois ; ni l annonceur, ni celui qui repond")
+    verifier([len(ws[n].recus) for n in ("Lea", "Tom", "Zoe", "Max")] == [0, 0, 1, 1], "  les paris restent secrets")
+    await serveur.traiter_message(code, j["Tom"], {"type": "reaction", "choix": "menteur"})
+    fin = ws["Lea"].de_type("fin_manche")[-1]
+    verifier([(p["nom"], p["gagne"]) for p in fin["paris"]] == [("Zoe", True), ("Max", False)], "  « Menteur ! » : Zoe gagne, Max perd")
+    r = ws["Lea"].de_type("table_resultat")[-1]
+    verifier(r["gorgees"].get("Max") == 1 and "Zoe" not in r["gorgees"] and "Zoe" in r["notes"] and r["perdants"] == ["Lea"],
+             "  Max boit une gorgee, Zoe en donne une, seule Lea perd la manche")
+    await serveur.traiter_message(code, j["Lea"], {"type": "nouvelle_manche"})
+    await annonce(44, 44)
+    await pari("Zoe", "ment")
+    await serveur.traiter_message(code, j["Tom"], {"type": "reaction", "choix": "prends"})
+    await pari("Max", "ment")
+    verifier(e["phase"] == "lancer" and "Max" not in [salon["joueurs"][i]["nom"] for i in e["paris"]], "  annonce acceptee : trop tard pour parier")
+    e.update(phase="annonce", score_reel=66)
+    await serveur.traiter_message(code, j["Tom"], {"type": "annoncer", "score": 66})
+    verifier(e["paris"] == {}, "  et les anciens paris sont oublies")
+    serveur.arreter_minuteurs(salon)
+
+
+async def essai_buckshot_fin():
+    print("Buckshot : cinq manches, la derniere double, un perdant")
+    code = "BTFI"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    noms = ["Lea", "Tom", "Zoe"]
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    for manche in range(1, 6):
+        verifier(e["phase"] == "composition" and e["manche"] == manche, f"manche {manche}")
+        await serveur.traiter_message(code, j[noms[e["chargeur"]]], {"type": "bt_composer", "total": 7, "reel": 0})
+        verifier(e["annonce_reel"] == 3, "  zero reelle demandee : trois sur sept imposees")
+        bues = sum(e["gorgees"])
+        while e["phase"] == "objets":
+            await serveur.traiter_message(code, j[noms[e["courant"]]], {"type": "bt_tirer", "cible": 1})
+        verifier(sum(e["gorgees"]) - bues == (6 if manche == 5 else 3), "  gorgees " + ("doublees" if manche == 5 else "simples"))
+    dernier = ws["Lea"].de_type("bt_etat")[-1]
+    verifier(dernier["phase"] == "fin" and dernier["perdants"] == [1], "partie finie : Tom, qui a tout bu, perd")
+    verifier(ws["Lea"].de_type("bt_manche_fin")[-1]["fini"] is True, "  annoncee dans le bilan de la manche")
+    await partir(code, salon, j["Tom"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    verifier(e["phase"] == "composition" and e["manche"] == 1 and e["nb_joueurs"] == 2, "Rejouer : partie neuve, sans la place vide")
+    await serveur.traiter_message(code, j["Lea"], {"type": "bt_demarrer"})
+    verifier(salon["etat"] is e, "  mais pas en pleine partie")
+    serveur.arreter_minuteurs(salon)
+
+
+async def essai_retardataires():
+    print("BeerBattle : un retardataire entre tant que personne n est elimine")
+    code = "TARD"
+    salon, ws, j = await asseoir(code, ["Lea", "Max", "Zoe"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = salon["etat"]
+    ws["Ana"] = FauxWS()
+    await serveur.arrivee(code, salon, ws["Ana"], "Ana")
+    await serveur.envoyer_instantane(code, salon["joueurs"][3], nouveau=True)
+    verifier(e["nb_joueurs"] == 4 and e["positions"][3] is None, "  pendant le placement : elle choisira sa case")
+    verifier(len(ws["Ana"].de_type("bb_ta_main")[-1]["main"]) == 4, "  elle a sa main")
+    verifier(ws["Lea"].de_type("bb_etat")[-1]["joueurs"][-1] == "Ana", "  toute la table la voit")
+    bb_preparer(salon)
+    e["verres"] = [4, 8, 12, 9]
+    await serveur.arrivee(code, salon, FauxWS(), "Bob")
+    verifier(e["nb_joueurs"] == 5 and e["verres"][4] == 8, "  en jeu : le verre moyen de la table (8)")
+    p = e["positions"][4]
+    verifier(p and p not in e["positions"][:4], "  sur une case libre")
+    e["elimine"][0] = True
+    await serveur.arrivee(code, salon, FauxWS(), "Tim")
+    verifier(e["nb_joueurs"] == 5, "  apres une elimination : il regarde")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
+    await essai_kinito_revelation()
+    await essai_kinito_paris()
+    await essai_buckshot_fin()
     await essai_cartes()
     await essai_tournee()
+    await essai_paris()
     await essai_seul()
     await essai_tous_partis()
     await essai_inactif()
+    await essai_retardataires()
 
 
 if __name__ == "__main__":

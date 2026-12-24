@@ -6,11 +6,11 @@ import asyncio
 import time
 
 from conquete import (
-    SW_JOUEURS_MAX, SW_JOUEURS_MIN, sw_action, sw_catalogue, sw_etat_public, sw_expirer,
-    sw_initialiser, sw_prochaine_echeance,
+    SW_JOUEURS_MAX, SW_JOUEURS_MIN, sw_action, sw_ajouter_joueur, sw_catalogue, sw_etat_public, sw_expirer,
+    sw_initialiser, sw_places, sw_prochaine_echeance,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
 
 
@@ -36,12 +36,22 @@ async def sw_demarrer(code_salon, message):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    options = {k: message.get(k) for k in ("vitesse", "tours", "aleatoire", "vengeance")}
+    options = {k: message.get(k) for k in ("vitesse", "tours", "aleatoire", "decouverte", "vengeance")}
     salon["etat"] = sw_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), options)
     salon["jeu"] = "conquete"
     await diffuser(code_salon, sw_catalogue(salon["etat"]))
     await envoyer_indices(code_salon)
     await sw_publier(code_salon, [])
+
+
+def sw_asseoir(salon, _joueur=None):
+    """
+    Un retardataire joue des ce tour de table, si la carte a encore de la place
+    et s il lui reste au moins deux tours a jouer.
+    """
+    etat = salon["etat"]
+    return etat["phase"] == "jeu" and etat["manche"] < etat["tours_max"] and asseoir_spectateurs(
+        salon, sw_places(etat) - sum(etat["partis"]), sw_ajouter_joueur)
 
 
 async def sw_diffuser_evenements(salon, code_salon, evenements):

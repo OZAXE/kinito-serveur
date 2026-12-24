@@ -81,7 +81,21 @@ def verifier(etat):
 def nouvelle(n=3, **options):
     random.seed(1)
     e = C.sw_initialiser(["J%d" % k for k in range(n)], 0, options)
+    for j in e["j"]:
+        j["pieces"] = 0      # les scenarios comptent les pieces gagnees ; le depart a son essai
     return e
+
+
+def tests_depart():
+    """5 pieces au dernier a jouer, un peu plus aux premiers, et le premier choix en profite."""
+    for n in range(2, 9):
+        e = C.sw_initialiser(["J%d" % k for k in range(n)], 0)
+        avoirs = [e["j"][i]["pieces"] for i in e["ordre"]]
+        assert avoirs[-1] == CFG["pieces_depart"] == 5, avoirs
+        ecart = CFG["avance_par_rang"][str(n)]
+        assert all(a - b == ecart > 0 for a, b in zip(avoirs, avoirs[1:])), avoirs
+        assert erreur(act(e, e["joueur"], type="sw_choisir", rang=5)) is None
+    print("pieces de depart : ok")
 
 
 def donner_peuple(e, i, race, pouvoir, main=10):
@@ -217,6 +231,21 @@ def tests_gorgees_plafond():
         assert erreur(act(e, 0, type="sw_conquerir", region=r)) is None
     assert e["j"][1]["bu"] == CFG["gorgees"]["plafond_par_attaque"], e["j"][1]["bu"]
     print("gorgees plafonnees par attaque : ok")
+
+
+def tests_decouverte():
+    """Partie decouverte : que des races et pouvoirs simples, tires jusqu au bout de la partie."""
+    simple = CFG["decouverte"]
+    assert set(simple["races"]) <= set(C.SW_RACES) and set(simple["pouvoirs"]) <= set(C.SW_POUVOIRS)
+    e = nouvelle(8, decouverte=True, aleatoire=True)
+    cat = C.sw_catalogue(e)
+    assert cat["reglage"]["decouverte"] is True and cat["reglage"]["aleatoire"] is False
+    assert set(cat["races"]) == set(simple["races"]) and set(cat["pouvoirs"]) == set(simple["pouvoirs"])
+    for _ in range(300):
+        c = C._tirer(e)
+        assert c["race"] in simple["races"] and c["pouvoir"] in simple["pouvoirs"]
+    assert nouvelle(3, decouverte="oui")["decouverte"] is False
+    print("partie decouverte : ok")
 
 
 def tests_file():
@@ -552,7 +581,7 @@ def partie(n, graine, options):
         t += rng.random() * 3
         x = rng.random()
         if x < 0.01:
-            k = rng.randrange(n)
+            k = rng.randrange(e["nb_joueurs"])
             (C.sw_joueur_revenu if e["partis"][k] else C.sw_joueur_parti)(e, k, t)
         elif x < 0.04 or e["partis"][e["joueur"]]:
             t = max(t, e["echeance"] + 0.01)
@@ -562,8 +591,29 @@ def partie(n, graine, options):
             ev = C.sw_action(e, i, m, t)
             for x2 in ev:
                 json.dumps(x2)
+        if graine % 3 == 0 and rng.random() < 0.02 and e["phase"] == "jeu" and e["nb_joueurs"] < C.sw_places(e):
+            C.sw_ajouter_joueur(e, "Tard%d" % e["nb_joueurs"])
         verifier(e)
     return e, coups
+
+
+def tests_retardataire():
+    e = nouvelle(3)
+    assert C.sw_places(e) == 4, "27 regions : un quatrieme tient, pas un cinquieme"
+    for k, pieces in enumerate((9, 4, 12)):
+        e["j"][k]["pieces"] = pieces
+    e["partis"][1] = True
+    C.sw_ajouter_joueur(e, "Zoe")
+    assert e["j"][3]["pieces"] == 9, "les pieces du dernier des presents"
+    assert e["ordre"][-1] == 3 and e["manche"] == 1
+    # Il joue des ce tour de table, en dernier.
+    joues = []
+    while e["manche"] == 1:
+        joues.append(e["joueur"])
+        C.sw_expirer(e, e["echeance"] + 0.01)
+        verifier(e)
+    assert joues[-1] == 3 and len(joues) == 4 and e["j"][3]["actif"] is not None
+    print("retardataire : OK")
 
 
 def main():
@@ -572,6 +622,8 @@ def main():
     tests_couts()
     tests_pertes()
     tests_gorgees_plafond()
+    tests_depart()
+    tests_decouverte()
     tests_file()
     tests_declin()
     tests_de()
@@ -579,6 +631,7 @@ def main():
     tests_pouvoirs_speciaux()
     tests_minuteur_et_fin()
     tests_vengeance()
+    tests_retardataire()
     vitesses = list(CFG["vitesses"]) + [None]
     total_coups = 0
     victoires = {}

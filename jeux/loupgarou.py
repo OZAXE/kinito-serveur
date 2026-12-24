@@ -6,12 +6,12 @@ import asyncio
 import time
 
 from loupgarou import (
-    LG_JOUEURS_MAX, LG_JOUEURS_MIN, lg_action, lg_etat_public, lg_expirer, lg_initialiser,
-    lg_prochaine_echeance, lg_vue,
+    LG_JOUEURS_MAX, LG_JOUEURS_MIN, lg_action, lg_ajouter_joueur, lg_etat_public, lg_expirer,
+    lg_initialiser, lg_prochaine_echeance, lg_vue,
 )
 from jeux.table import (
-    bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler,
-    verrou,
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
+    salons, signaler, verrou,
 )
 
 
@@ -40,16 +40,24 @@ async def lg_demarrer(code_salon, message):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    salon["etat"] = lg_initialiser(
-        [j["nom"] for j in salon["joueurs"]], time.time(),
-        loups=message.get("loups"),
-        speciaux=message.get("speciaux"),
-        capitaine=message.get("capitaine") if isinstance(message.get("capitaine"), bool) else None,
-        nuit_calme=message.get("nuit_calme") if isinstance(message.get("nuit_calme"), bool) else None)
+    # Gardes pour redistribuer si un retardataire arrive a temps (lg_asseoir).
+    salon["lg_reglages"] = {
+        "loups": message.get("loups"),
+        "speciaux": message.get("speciaux"),
+        "capitaine": message.get("capitaine") if isinstance(message.get("capitaine"), bool) else None,
+        "nuit_calme": message.get("nuit_calme") if isinstance(message.get("nuit_calme"), bool) else None}
+    salon["etat"] = lg_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), **salon["lg_reglages"])
     salon["jeu"] = "loupgarou"
     await diffuser(code_salon, {"type": "lg_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
     await lg_publier(code_salon, [])
+
+
+def lg_asseoir(salon, _joueur=None):
+    """Un retardataire entre tant que la premiere nuit n est pas tombee (roles redistribues)."""
+    return salon["etat"]["phase"] == "role" and asseoir_spectateurs(
+        salon, LG_JOUEURS_MAX,
+        lambda etat, nom: lg_ajouter_joueur(etat, nom, time.time(), salon.get("lg_reglages")))
 
 
 async def lg_publier(code_salon, evenements):

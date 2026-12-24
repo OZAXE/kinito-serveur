@@ -192,7 +192,7 @@ async function attendreQue(test, delai, quoi) {
   verifier((await panneau(pages[B])).includes('🐺 ' + noms[L]), 'un fantôme voit le loup');
   // Changer d'avis : un vote enregistré, même identique au précédent, referme le mode « Changer ».
   for (const cible of [H, H, L]) {
-    const change = pages[C].getByRole('button', { name: /Changer/ });
+    const change = pages[C].locator('#panneau').getByRole('button', { name: /Changer/ });
     if (await change.count()) await change.click();
     await tuile(pages[C], cible);
     await cliquer(pages[C], /^Voter$/);

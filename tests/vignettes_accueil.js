@@ -30,6 +30,7 @@ const JEUX = {
   conquete: { page: 'conquete-3d-jeu.html', bots: 3, tours: 12, vue: [0.9, 1.1, 1.6, 0, 0, -0.1, 42] },
   justepinte: { page: 'justepinte-3d-jeu.html', bots: 4, tours: 1, attente: 14000, vue: [0, 1.7, 1.5, 0, 0, -0.15, 40] },
   quidenous: { page: 'quidenous-3d-jeu.html', bots: 4, tours: 1, vue: [-0.7, 1.1, 2.6, 0, 0.55, -0.5, 50] },
+  mime: { page: 'mime-3d-jeu.html', bots: 9, tours: 0, attente: 9000, vue: [-0.9, 1.5, 3.6, 0, 0.85, -0.6, 46] },
   tournee: { page: 'tournee-3d-jeu.html', bots: 3, tours: 3, reglage: '[data-plateau]', vue: [0, 3.2, 4.2, 0, 0.4, 0, 45] },
   loupgarou: { page: 'loupgarou-3d-jeu.html', bots: 6, tours: 2, vue: [0.5, 0.85, 1.9, 0, 0.3, -0.4, 48] },
   pichenette: { page: 'pichenette-3d-jeu.html', bots: 3, tours: 2, vue: [-0.9, 0.8, 1.7, 0, 0, 0, 45] },

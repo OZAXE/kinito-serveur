@@ -208,6 +208,16 @@ def sw_tours_conseilles(n, vitesse):
     return max(SW_CONFIG["tours_min"], min(SW_CONFIG["tours_max"], t))
 
 
+def sw_pieces_depart(n, rang):
+    """Pieces au lancement du joueur qui joue en position rang (0 = le premier)."""
+    return SW_CONFIG["pieces_depart"] + SW_CONFIG["avance_par_rang"].get(str(n), 0) * (n - 1 - rang)
+
+
+def _joueur_vide(pieces=0):
+    return {"pieces": pieces, "actif": None, "declins": [], "bu": 0, "distribue": 0,
+            "suite_pertes": 0, "interdits": [], "prises": 0, "pertes": 0}
+
+
 def sw_initialiser(noms, maintenant, options=None):
     options = options or {}
     n = len(noms)
@@ -223,6 +233,11 @@ def sw_initialiser(noms, maintenant, options=None):
     aleatoire = options.get("aleatoire") is True
     races = list(SW_RACES)
     pouvoirs = list(SW_POUVOIRS)
+    decouverte = options.get("decouverte") is True
+    if decouverte:
+        aleatoire = False
+        races = list(SW_CONFIG["decouverte"]["races"])
+        pouvoirs = list(SW_CONFIG["decouverte"]["pouvoirs"])
     if aleatoire:
         races = random.sample(races, min(len(races), SW_CONFIG["aleatoire"]["races"]))
         pouvoirs = random.sample(pouvoirs, min(len(pouvoirs), SW_CONFIG["aleatoire"]["pouvoirs"]))
@@ -239,6 +254,7 @@ def sw_initialiser(noms, maintenant, options=None):
         "minuteur": v["minuteur"],
         "mult": v["mult_gorgees"],
         "aleatoire": aleatoire,
+        "decouverte": decouverte,
         "vengeance": options.get("vengeance") is True,
         "races": races,
         "pouvoirs": pouvoirs,
@@ -255,9 +271,7 @@ def sw_initialiser(noms, maintenant, options=None):
         "etape": "choix",
         "echeance": None,
         "debut_tour": maintenant,
-        "j": [{"pieces": 0, "actif": None, "declins": [], "bu": 0, "distribue": 0,
-               "suite_pertes": 0, "interdits": [], "prises": 0, "pertes": 0}
-              for _ in range(n)],
+        "j": [_joueur_vide(sw_pieces_depart(n, (i - premier) % n)) for i in range(n)],
         "tour": {},
         "journal": [],
         "journal_n": 0,
@@ -268,9 +282,32 @@ def sw_initialiser(noms, maintenant, options=None):
     }
     _remplir_file(etat)
     _journal(etat, f"Partie lancée sur la carte à {carte['joueurs'][0]} joueurs ({len(carte['regions'])} régions), "
-                   f"{tours} tours chacun. {noms[premier]} commence.", genre="debut")
+                   f"{tours} tours chacun. {noms[premier]} commence. Pièces de départ : {sw_pieces_depart(n, 0)} pour le "
+                   f"premier, {SW_CONFIG['pieces_depart']} pour le dernier à jouer.", genre="debut")
     _debut_tour(etat, maintenant)
     return etat
+
+
+def sw_places(etat):
+    """Joueurs que la carte supporte : en dessous de 6 regions chacun, plus personne ne peut s etendre."""
+    return min(SW_JOUEURS_MAX, max(etat["carte"]["joueurs"][0], len(etat["regions"]) // SW_CONFIG["regions_par_joueur_min"]))
+
+
+def sw_ajouter_joueur(etat, nom):
+    """
+    Un retardataire joue en dernier des ce tour de table, avec les pieces du
+    dernier des presents : ni cadeau, ni partie deja perdue.
+    """
+    k = etat["nb_joueurs"]
+    presents = [j["pieces"] for i, j in enumerate(etat["j"]) if not etat["partis"][i]]
+    pieces = min(presents or [j["pieces"] for j in etat["j"]])
+    etat["nb_joueurs"] += 1
+    etat["joueurs"].append(nom)
+    etat["partis"].append(False)
+    etat["j"].append(_joueur_vide(pieces))
+    etat["ordre"].append(k)
+    etat["version"] += 1
+    _journal(etat, f"{nom} rejoint la partie avec {pieces} pièce{'s' if pieces > 1 else ''}.", k, "debut")
 
 
 # =============================================================
@@ -1031,7 +1068,7 @@ def sw_catalogue(etat):
         "reglage": {"vitesse": etat["vitesse"], "titre_vitesse": SW_CONFIG["vitesses"][etat["vitesse"]]["titre"],
                     "tours": etat["tours_max"], "minuteur": etat["minuteur"], "mult": etat["mult"],
                     "tours_conseilles": sw_tours_conseilles(etat["nb_joueurs"], etat["vitesse"]),
-                    "aleatoire": etat["aleatoire"], "vengeance": etat["vengeance"]},
+                    "aleatoire": etat["aleatoire"], "decouverte": etat["decouverte"], "vengeance": etat["vengeance"]},
     }
 
 

@@ -47,6 +47,18 @@ def verifier_positions(palets, balle):
             assert math.hypot(xa - xb, ya - yb) >= (ra + rb) * 0.97, f"chevauchement {a} {b}"
 
 
+def verifier_decolle():
+    """Une capsule arretee enfoncee dans sa voisine contre la bande est reposee a cote."""
+    x = C["terrain"]["largeur"] / 2 - RP
+    r = P.simuler([[x, 0.2], [x - 0.09, 0.22]], [0, 0], [])
+    assert r["palets"] != [[x, 0.2], [x - 0.09, 0.22]]
+    verifier_positions(r["palets"], r["balle"])
+    pos = [[x, 0.2], [x - 1.8 * RP, 0.2], [0.0, 0.0]]
+    assert P._decoller(pos, [RP, RP, RB], [1.0, 1.0, 1.0], [])
+    verifier_positions(pos[:2], pos[2])
+    assert not P._decoller(pos, [RP, RP, RB], [1.0, 1.0, 1.0], []), "rien a decoller : rien ne bouge"
+
+
 def verifier_formations():
     assert len(C["formations"]) == 6
     for f in C["formations"]:
@@ -346,8 +358,16 @@ def partie(rng, n):
     score_avant = [0, 0]
     gorgees_avant = list(etat["gorgees"])
     tours = 0
+    tard = rng.random() < 0.4
+    a_joue = set(joueurs)
     while etat["phase"] != "fin":
         tours += 1
+        if tard and etat["nb_joueurs"] < 11 and P.PF_JOUEURS_MAX > len(P._presents(etat)) and rng.random() < 0.1:
+            P.pf_ajouter_joueur(etat, f"T{etat['nb_joueurs']}")
+            gorgees_avant.append(0)
+        a_joue.update(etat["equipes"][0] + etat["equipes"][1])
+        assert len(etat["equipes"][0]) == len(etat["equipes"][1]) <= 4, "equipes desequilibrees"
+        assert sorted(etat["equipes"][0] + etat["equipes"][1] + etat["spectateurs"]) == list(range(etat["nb_joueurs"]))
         assert tours < 6000, "la partie ne finit pas"
         verifier_public(etat)
         score_avant, gorgees_avant = controler(etat, score_avant, gorgees_avant)
@@ -356,7 +376,7 @@ def partie(rng, n):
         ph = etat["phase"]
         # Departs et retours de temps en temps.
         if rng.random() < 0.03:
-            j = rng.randrange(n)
+            j = rng.randrange(etat["nb_joueurs"])
             if etat["partis"][j]:
                 P.pf_joueur_revenu(etat, j, t)
             else:
@@ -411,7 +431,7 @@ def partie(rng, n):
             break
         t = (etat["echeance"] or t) + 0.01
         P.pf_expirer(etat, t)
-    verifier_fin(etat)
+    verifier_fin(etat, a_joue)
     RAISONS[etat["final"]["raison"]] = RAISONS.get(etat["final"]["raison"], 0) + 1
     # Le match est borne : 8 min, 3 min de but en or, et le dernier tour.
     duree = t - (etat["fin_match"] - C["match"]["duree"])
@@ -455,6 +475,39 @@ def verifier_temps():
             P.pf_expirer(e, t + 20)
             jouer(e, {}, t=t + M["but_en_or"] + 1)
             assert e["phase"] == "fin" and e["final"]["raison"] == "terrain" and e["final"]["gagnante"] == 0
+
+
+def verifier_forfait():
+    """Une equipe partie 60 s perd ; un retour annule ; tout le monde parti, personne ne gagne."""
+    F = C["delais"]["forfait"]
+    e = P.pf_initialiser(["A", "B", "C", "D"], 0.0, rng=random.Random(2))
+    P.pf_expirer(e, 100.0)
+    a, b = e["equipes"][1]
+    P.pf_joueur_parti(e, a, 101.0)
+    assert P.pf_etat_public(e, 101.0)["forfait"] is None
+    P.pf_joueur_parti(e, b, 110.0)
+    assert P.pf_etat_public(e, 111.0)["forfait"] == {"equipe": 1, "reste": F - 1}
+    P.pf_joueur_revenu(e, a, 120.0)
+    assert P._forfait(e) is None
+    P.pf_joueur_parti(e, a, 130.0)
+    for j in e["equipes"][0]:
+        P.pf_joueur_parti(e, j, 131.0)
+    assert P._forfait(e) is None
+    P.pf_joueur_revenu(e, e["equipes"][0][0], 132.0)
+    t = 132.0
+    while e["phase"] != "fin":
+        t = P.pf_prochaine_echeance(e) + 0.01
+        P.pf_expirer(e, t)
+    assert e["final"]["raison"] == "forfait" and e["final"]["gagnante"] == 0 and t < 130 + F + 10, t
+
+
+def verifier_reprise():
+    """Les formations du match d avant reviennent, avec un chrono plus court."""
+    f = {"attaque": "ailes", "defense": "bunker"}
+    e = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(2), habitudes={0: f, 1: f})
+    assert all(x == {**f, "valide": False} for x in e["formations"]) and e["echeance"] == C["delais"]["formation_reprise"]
+    e = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(2), habitudes={0: f})
+    assert e["echeance"] == C["delais"]["formation"], "un nouveau garde le temps de choisir"
 
 
 def verifier_spectateur():
@@ -521,11 +574,14 @@ def verifier_tir(etat, tir, score_avant, gorgees_avant):
     assert [g - a for g, a in zip(etat["gorgees"], gorgees_avant)] == attendu, "gorgees du tir"
 
 
-def verifier_fin(etat):
+def verifier_fin(etat, a_joue=()):
     f = etat["final"]
     assert f and etat["echeance"] is None
     g = f["gagnante"]
     a, b = etat["score"][g], etat["score"][1 - g]
+    if f["raison"] == "forfait":
+        assert all(etat["partis"][j] for j in f["perdants"]) and not all(etat["partis"][j] for j in f["gagnants"])
+        return
     if f["raison"] == "buts":
         assert a == etat["buts_victoire"] and b < a
     elif f["raison"] == "terrain":
@@ -536,16 +592,41 @@ def verifier_fin(etat):
     assert f["gagnants"] == etat["equipes"][g] and f["perdants"] == etat["equipes"][1 - g]
     assert [d["joueur"] for d in f["derniers"]] == etat["equipes"][1 - g]
     for s in etat["spectateurs"]:
-        assert etat["gorgees"][s] == 0, "un spectateur ne boit pas"
+        # Un joueur parti dont la place a ete prise a pu boire avant de devenir spectateur.
+        assert etat["gorgees"][s] == 0 or s in a_joue, "un spectateur ne boit pas"
+
+
+def verifier_retardataires():
+    etat = P.pf_initialiser(["A", "B"], 0.0, rng=random.Random(1), mode="pur")
+    P.pf_expirer(etat, etat["echeance"] + 0.01)
+    P.pf_ajouter_joueur(etat, "C")
+    P.pf_expirer(etat, etat["echeance"] + 0.01)      # le tir
+    P.pf_expirer(etat, etat["echeance"] + 0.01)      # le tour suivant
+    assert etat["equipe_de"][2] is None and etat["spectateurs"] == [2], "seul, il attend au bord"
+    P.pf_ajouter_joueur(etat, "D")
+    P.pf_expirer(etat, etat["echeance"] + 0.01)
+    P.pf_expirer(etat, etat["echeance"] + 0.01)
+    assert {etat["equipe_de"][2], etat["equipe_de"][3]} == {0, 1}, "a deux, un par equipe"
+    # La place d un absent.
+    P.pf_joueur_parti(etat, 0, 0.0)
+    camp = etat["equipe_de"][0]
+    P.pf_ajouter_joueur(etat, "E")
+    P.pf_faire_entrer(etat)
+    assert etat["equipe_de"][4] == camp and etat["equipe_de"][0] is None and etat["spectateurs"] == [0]
+    print("  ok    retardataires")
 
 
 def main():
     parties = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     verifier_formations()
     verifier_physique()
+    verifier_decolle()
     verifier_objets()
+    verifier_retardataires()
     verifier_temps()
     verifier_spectateur()
+    verifier_forfait()
+    verifier_reprise()
     rng = random.Random(1234)
     total = 0
     for k in range(parties):

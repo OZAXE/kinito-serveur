@@ -380,6 +380,8 @@ class Robot:
             return
         if msg["phase"] == "composition" and msg["chargeur"] == i:
             self.plus_tard({"type": "bt_composer", "total": 5, "reel": 2})
+        elif msg["phase"] == "fin":
+            self.plus_tard(DEMARRER["buckshot"], 0.5, 1.5)
         elif msg["phase"] == "objets" and msg["courant"] == i:
             o = msg["objets"][i]
             if o and not o["utilise"] and self.banc.rng.random() < 0.3:

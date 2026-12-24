@@ -16,11 +16,11 @@ from jeux.table import bt_envoyer_prive, diffuser, envoyer_indices, salons, sign
 # PICOPOLY (Monopoly a boire)
 # Les regles sont dans picolopoly.py. Ici : le reseau, et le minuteur qui
 # joue le choix par defaut d un joueur qui ne repond pas (absent, ou parti)
-# et arrete la partie au bout de l heure. Sans lui, un seul joueur qui
+# et arrete la partie au bout du temps choisi. Sans lui, un seul joueur qui
 # s absente figerait toute la table.
 # =============================================================
 
-async def pp_demarrer(code_salon, difficulte=None):
+async def pp_demarrer(code_salon, difficulte=None, duree=None):
     salon = salons[code_salon]
     if salon.get("jeu") == "picolopoly" and salon.get("etat") and salon["etat"]["phase"] != "fin":
         return      # deja en cours : un double clic ne relance pas tout
@@ -36,7 +36,7 @@ async def pp_demarrer(code_salon, difficulte=None):
         return
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    salon["etat"] = pp_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), difficulte)
+    salon["etat"] = pp_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), difficulte, duree)
     salon["jeu"] = "picolopoly"
     await diffuser(code_salon, {
         "type": "pp_demarree",

@@ -12,7 +12,7 @@ sa vue privee (memes cles pour tous, jamais la grille d un autre).
 import time
 
 import bingo as moteur
-from couches import Couche, enregistrer
+from couches import Couche, alerte, enregistrer, quantite
 
 
 @enregistrer
@@ -64,12 +64,40 @@ class Bingo(Couche):
     def _ailleurs(self, ctx):
         return (lambda nom, t: ctx.gorgees_ailleurs(nom, t)) if ctx.gorgees_ailleurs else None
 
+    def resume_fin(self):
+        r = self.etat.get("resultat") or {}
+        if not r.get("vainqueur"):
+            return "Le bingo est terminé, sans vainqueur."
+        return (r["vainqueur"] + " gagne le bingo et distribue "
+                + quantite(r["distribue"], moteur.unite_effective(self.etat)) + " !")
+
+    async def _alerter(self, ctx, e):
+        """Ceux qui jouent a une table n ont pas la page du Bingo sous les yeux."""
+        m = e["msg"]
+        if m["type"] == "bng_lance":
+            await ctx.alerter(self.etat["joueurs"], alerte("bng", "Le bingo commence : regarde ta grille !"))
+        elif m["type"] == "bng_jury":
+            a = self.etat["audit"]
+            if a and a["id"] == m["id"]:
+                await ctx.alerter([e["a"]], alerte(
+                    "bng", "BINGO de " + self.etat["j"][a["joueur"]]["nom"] + " : tu es dans le jury.", "Voter",
+                    urgent=True, duree=max(1, round(a["echeance"] - ctx.maintenant()))))
+        elif m["type"] == "bng_resultat" and m["ok"]:
+            await ctx.alerter([e["a"]], alerte("bng", "BINGO validé : distribue " + quantite(m["distribue"], m["unite"]) + ".", "Voir"))
+        elif m["type"] == "bng_resultat":
+            await ctx.alerter([e["a"]], alerte(
+                "bng", "BINGO refusé par le jury" + (" : bois " + quantite(m["boit"], m["unite"]) if m["boit"] else "") + ".", "Voir"))
+
     async def _publier(self, ctx, evenements):
         for e in evenements:
             if e["a"] is None:
                 await ctx.diffuser(e["msg"])
             else:
                 await ctx.envoyer_nom(e["a"], e["msg"])
+            if ctx.alerter:
+                await self._alerter(ctx, e)
+        if self.etat["phase"] == "fin":
+            await self.signaler_fin(ctx, self.etat["joueurs"])
         maintenant = ctx.maintenant()
         await ctx.diffuser(moteur.vue_publique(self.etat, maintenant))
         for nom in ctx.abonnes():

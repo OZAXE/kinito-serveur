@@ -48,12 +48,12 @@ from conquete import (
 # Le Juste Pinte (estimation, une question chiffree par manche) : meme principe.
 from justepinte import (
     JP_JOUEURS_MIN, JP_JOUEURS_MAX, jp_etat_public, jp_reponse, jp_joueur_parti,
-    jp_joueur_revenu,
+    jp_joueur_revenu, jp_ajouter_joueur,
 )
 # Qui de nous ? (vote social) : meme principe.
 from quidenous import (
     QN_JOUEURS_MIN, QN_JOUEURS_MAX, qn_etat_public, qn_vote, qn_joueur_parti,
-    qn_joueur_revenu,
+    qn_joueur_revenu, qn_ajouter_joueur,
 )
 # La Tournee (party game plateau + mini-jeux) : meme principe.
 from tournee import (
@@ -64,6 +64,10 @@ from tournee import (
 from loupgarou import (
     LG_JOUEURS_MIN, LG_JOUEURS_MAX, lg_etat_public, lg_vue, lg_joueur_parti,
     lg_joueur_revenu,
+)
+from mime import (
+    MM_JOUEURS_MAX, MM_JOUEURS_MIN, mm_ajouter_joueur, mm_etat_public, mm_joueur_parti,
+    mm_joueur_revenu, mm_mot,
 )
 from pichenette import (
     PF_JOUEURS_MIN, PF_JOUEURS_MAX, pf_etat_public, pf_vue, pf_catalogue, pf_joueur_parti,
@@ -78,17 +82,18 @@ from casino import (
 # La partie en ligne de chaque jeu (actions, minuteurs, messages) : un fichier par
 # jeu dans jeux/. jeux/table.py : les salons et les envois, communs a tous.
 from jeux.table import (
-    DELAI_ENVOI, brancher_signal, diffuser, envoyer, envoyer_indices, meme_prenom,
+    DELAI_ENVOI, asseoir_spectateurs, brancher_signal, diffuser, envoyer, envoyer_indices, meme_prenom,
     personne_a_table, salons, verrou,
 )
 from jeux.kinito import (
+    KN_JOUEURS_MAX,
     SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito, joueur_suivant,
     kinito_abandonner, kinito_annoncer, kinito_joueur_parti, kinito_lancer,
-    kinito_nouvelle_manche, kinito_reaction, kinito_reprendre,
+    kinito_nouvelle_manche, kinito_parier, kinito_reaction, kinito_reprendre,
 )
 from jeux.beerbattle import (
-    BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_attaquer, bb_dame, bb_demarrer,
-    bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_placer, bb_poser_arme,
+    BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_asseoir, bb_attaquer, bb_dame, bb_demarrer,
+    bb_deplacer, bb_etat_public, bb_joueur_parti, bb_ne_rien_faire, bb_parier, bb_placer, bb_poser_arme,
     bb_programmer_seul, bb_ramasser, bb_revenu,
 )
 from jeux.buckshot import (
@@ -99,15 +104,17 @@ from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
+from vote import Votes, noter_joue
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
-from jeux.undercover import uc_demarrer, uc_programmer, uc_publier, uc_traiter
+from jeux.undercover import uc_asseoir, uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
 from jeux.quidenous import qn_demarrer, qn_ecrire_cartes, qn_programmer, qn_publier, qn_traiter
-from jeux.tournee import tr_demarrer, tr_programmer, tr_publier, tr_traiter
-from jeux.loupgarou import lg_demarrer, lg_programmer, lg_publier, lg_traiter
-from jeux.pichenette import pf_demarrer, pf_programmer, pf_publier, pf_traiter
-from jeux.telephone import _td_parti, _td_revenu, td_demarrer, td_programmer, td_traiter
-from jeux.conquete import sw_demarrer, sw_programmer, sw_publier, sw_traiter
+from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_traiter
+from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
+from jeux.mime import mm_demarrer, mm_programmer, mm_publier, mm_traiter
+from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
+from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
+from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
@@ -594,6 +601,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
     })
     await envoyer_indices(code_salon)
     await envoyer_instantane(code_salon, joueur, complet=True, nouveau=not retour)
+    await votes.montrer(salon, joueur)
     return joueur
 
 
@@ -648,8 +656,8 @@ def _kinito_arrivee(salon, joueur):
 
 
 def _buckshot_arrivee(salon, joueur):
-    # Buckshot n a pas de fin de partie : un arrivant laisse spectateur
-    # le resterait pour toujours. On lui fait donc une place, verre vide
+    # Un arrivant ne regarde pas les manches qui restent : on lui fait
+    # une place tout de suite, verre vide
     # (il sera le chargeur de la prochaine manche) et sans objet jusqu a
     # la prochaine distribution. Au-dela de 8 presents, il regarde.
     etat_courant = salon["etat"]
@@ -664,27 +672,6 @@ def _buckshot_arrivee(salon, joueur):
         bt_revenu(salon)      # la main etait peut-etre restee a un absent
 
 
-def asseoir_spectateurs(salon, places, ajouter):
-    """
-    Assoit ceux qui attendent debout, dans l ordre d arrivee, tant qu il reste
-    une place. Les spectateurs repartis entre-temps sont retires et les suivants
-    renumerotes : sinon un seul spectateur (meme parti) decalait les index, et
-    plus aucun arrivant ne pouvait s asseoir de la soiree.
-    Renvoie True si quelqu un s est assis.
-    """
-    etat = salon["etat"]
-    nb = etat["nb_joueurs"]
-    debout = [j for j in salon["joueurs"][nb:] if not j.get("parti")]
-    salon["joueurs"][nb:] = debout
-    for k, j in enumerate(debout):
-        j["index"] = nb + k
-    libres = places - sum(1 for j in salon["joueurs"][:nb] if not j.get("parti"))
-    assis = debout[:max(0, libres)]
-    for j in assis:
-        ajouter(etat, j["nom"])
-    return bool(assis)
-
-
 def _picolopoly_arrivee(salon, joueur):
     # Picolopoly : une partie dure une heure, on fait une place a
     # l arrivant (argent de depart, case Depart) tant qu on reste a 8.
@@ -696,6 +683,24 @@ def _casino_arrivee(salon, joueur):
     # Casino : on s assoit a tout moment avec ses jetons de depart, et on
     # joue des le coup suivant.
     asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
+
+
+def _mime_arrivee(salon, joueur):
+    # Le Mime du comptoir : un retardataire renforce l equipe la moins nombreuse.
+    if salon["etat"]["phase"] != "fin":
+        asseoir_spectateurs(salon, MM_JOUEURS_MAX, mm_ajouter_joueur)
+
+
+def _justepinte_arrivee(salon, joueur=None):
+    # Des questions separees : le retardataire repond des celle en cours.
+    return salon["etat"]["phase"] != "fin" and asseoir_spectateurs(
+        salon, JP_JOUEURS_MAX, lambda etat, nom: jp_ajouter_joueur(etat, nom, time.time()))
+
+
+def _quidenous_arrivee(salon, joueur=None):
+    # Des cartes separees : le retardataire vote des celle en cours.
+    return salon["etat"]["phase"] != "fin" and asseoir_spectateurs(
+        salon, QN_JOUEURS_MAX, lambda etat, nom: qn_ajouter_joueur(etat, nom, time.time()))
 
 
 def relancer_minuteur(code_salon, salon):
@@ -828,10 +833,12 @@ async def _beerbattle_instantane(code_salon, joueur, complet, nouveau):
     # reveiller : la partie etait figee pour de bon.
     if complet:
         await envoyer(joueur, {"type": "bb_demarree", "joueurs": noms})
-    await envoyer(joueur, bb_etat_public(salon))
-    # Sa main est secrete : elle part sur sa seule connexion. Un
-    # arrivant tardif n a pas de place dans l etat (les cartes sont
-    # distribuees au lancement) : il n a donc pas de main.
+    if nouveau:         # un arrivant agrandit la table : tout le monde doit le voir
+        await diffuser(code_salon, bb_etat_public(salon))
+    else:
+        await envoyer(joueur, bb_etat_public(salon))
+    # Sa main est secrete : elle part sur sa seule connexion. Un arrivant qui
+    # n a pas pu s asseoir (bb_asseoir) n a pas de main.
     if idx < etat["nb_joueurs"]:
         await envoyer(joueur, {"type": "bb_ta_main", "main": etat["mains"][idx], "mon_index": idx})
         # S il s etait coupe en plein ramassage, il lui faut aussi le
@@ -884,7 +891,7 @@ async def _menteur_instantane(code_salon, joueur, complet, nouveau):
     idx = joueur["index"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Sa main est secrete : elle ne part que vers lui. Un arrivant en
-    # pleine partie regarde (pas de main) jusqu a la partie suivante.
+    # pleine partie regarde (pas de main) jusqu a la donne suivante (mt_asseoir).
     if complet:
         await envoyer(joueur, {"type": "mt_demarree", "joueurs": noms})
     await envoyer(joueur, mt_etat_public(etat, time.time()))
@@ -897,10 +904,13 @@ async def _undercover_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     noms = [j["nom"] for j in salon["joueurs"]]
-    # Son mot est secret : il ne part que vers lui. Un arrivant en pleine
-    # partie regarde (pas de mot) jusqu a la partie suivante.
+    # Son mot est secret : il ne part que vers lui. Un arrivant s assoit
+    # au tour suivant (uc_asseoir) ; d ici la il regarde, sans mot.
     if complet:
         await envoyer(joueur, {"type": "uc_demarree", "joueurs": noms})
+    if nouveau:
+        await uc_publier(code_salon, [])     # la table a pu s agrandir
+        return
     await envoyer(joueur, uc_etat_public(etat, time.time()))
     mot = uc_mot(etat, joueur["index"])
     if mot is not None:
@@ -912,10 +922,13 @@ async def _telephone_instantane(code_salon, joueur, complet, nouveau):
     etat = salon["etat"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Sa tache (la seule contribution precedente) ne part que vers lui ; un
-    # arrivant en pleine partie regarde jusqu a la partie suivante.
+    # arrivant apres la premiere etape regarde, et vote a la revelation.
     if complet:
         await envoyer(joueur, {"type": "td_demarree", "joueurs": noms})
-    await envoyer(joueur, td_etat_public(etat, time.time()))
+    if nouveau:
+        await td_publier(code_salon, [])
+    else:
+        await envoyer(joueur, td_etat_public(etat, time.time()))
     tache = td_tache(etat, joueur["index"], time.time())
     if tache is not None:
         await envoyer(joueur, tache)
@@ -928,6 +941,10 @@ async def _conquete_instantane(code_salon, joueur, complet, nouveau):
     # Tout est public : la carte et le catalogue (sw_demarree), puis l etat.
     # La page ne reconstruit son plateau que si la carte ou les joueurs changent.
     etat = salons[code_salon]["etat"]
+    if nouveau:         # un arrivant agrandit la table : tout le monde doit le voir
+        await diffuser(code_salon, sw_catalogue(etat))
+        await sw_publier(code_salon, [])
+        return
     await envoyer(joueur, sw_catalogue(etat))
     await envoyer(joueur, sw_etat_public(etat, time.time()))
 
@@ -936,10 +953,14 @@ async def _justepinte_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Sa reponse reste secrete jusqu a la revelation : elle ne revient qu a
-    # lui (page rechargee). Un arrivant en pleine partie regarde.
+    # lui (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "jp_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, jp_etat_public(etat, time.time()))
+    # Un arrivant agrandit la table : tout le monde doit le voir.
+    if nouveau:
+        await jp_publier(code_salon, [])
+    else:
+        await envoyer(joueur, jp_etat_public(etat, time.time()))
     rep = jp_reponse(etat, joueur["index"])
     if rep is not None:
         await envoyer(joueur, rep)
@@ -949,22 +970,45 @@ async def _quidenous_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son vote reste secret jusqu a la revelation : il ne revient qu a lui
-    # (page rechargee). Un arrivant en pleine partie regarde.
+    # (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "qn_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
-    await envoyer(joueur, qn_etat_public(etat, time.time()))
+    # Un arrivant agrandit la table : tout le monde doit le voir.
+    if nouveau:
+        await qn_publier(code_salon, [])
+    else:
+        await envoyer(joueur, qn_etat_public(etat, time.time()))
     vote = qn_vote(etat, joueur["index"])
     if vote is not None:
         await envoyer(joueur, vote)
+
+
+async def _mime_instantane(code_salon, joueur, complet, nouveau):
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    # Le mot a faire deviner ne part que vers celui dont c est le tour. Un
+    # retardataire a deja rejoint une equipe (_mime_arrivee) : toute la table le voit.
+    if complet:
+        await envoyer(joueur, {"type": "mm_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    if nouveau:
+        await mm_publier(code_salon, [])
+    else:
+        await envoyer(joueur, mm_etat_public(etat, time.time()))
+    mot = mm_mot(etat, joueur["index"])
+    if mot is not None:
+        await envoyer(joueur, mot)
 
 
 async def _loupgarou_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son role (et sa meute, ses visions...) ne part que vers lui. Un arrivant
-    # en pleine partie regarde, sans role, jusqu a la partie suivante.
+    # apres la premiere nuit regarde en fantome jusqu a la partie suivante.
     if complet:
         await envoyer(joueur, {"type": "lg_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
+    if nouveau:
+        await lg_publier(code_salon, [])     # la table a pu s agrandir
+        return
     await envoyer(joueur, lg_etat_public(etat, time.time()))
     vue = lg_vue(etat, joueur["index"])
     if vue is not None:
@@ -975,10 +1019,13 @@ async def _pichenette_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Les visees et la formation de son equipe ne partent que vers lui et ses
-    # coequipiers. Un arrivant en pleine partie regarde.
+    # coequipiers. Un arrivant attend au bord du terrain (pf_asseoir).
     if complet:
         await envoyer(joueur, {"type": "pf_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer(joueur, pf_catalogue())
+    if nouveau:
+        await pf_publier(code_salon, [])
+        return
     await envoyer(joueur, pf_etat_public(etat, time.time()))
     vue = pf_vue(etat, joueur["index"])
     if vue is not None:
@@ -989,7 +1036,7 @@ async def _tournee_instantane(code_salon, joueur, complet, nouveau):
     salon = salons[code_salon]
     etat = salon["etat"]
     # Son score de mini-jeu reste secret jusqu aux resultats : il ne revient
-    # qu a lui (page rechargee). Un arrivant en pleine partie regarde.
+    # qu a lui (page rechargee).
     if complet:
         await envoyer(joueur, {"type": "tr_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     if complet:
@@ -1061,6 +1108,7 @@ async def depart(code_salon, joueur, ws):
         if jeu is not None and jeu.joueur_parti is not None:
             await jeu.joueur_parti(code_salon, index_parti)
         suivre_inactif(code_salon)
+    await votes.verifier(code_salon)
 
     # Plus personne de connecte : le salon sera libere s il le reste.
     if personne_a_table(salon):
@@ -1197,6 +1245,9 @@ async def traiter_message(code_salon, joueur, message):
     if type_msg.split("_", 1)[0] in TYPES_COUCHES:
         await couche_action(soiree_de(code_salon), joueur["nom"], message)
         return
+    if type_msg in ("vote_proposer", "vote_voter"):
+        await votes.traiter(code_salon, joueur, message)
+        return
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
             await lancer_jeu(code_salon, nom, message, joueur)
@@ -1246,7 +1297,7 @@ class Jeu:
         self.hors_partie = hors_partie or {}   # type -> async (code, joueur, message) : permis sans partie en cours
 
 
-ACTIONS_KINITO = ("lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche")
+ACTIONS_KINITO = ("lancer", "annoncer", "reaction", "abandonner", "nouvelle_manche", "pari")
 
 
 async def _kinito_traiter(code_salon, joueur, message):
@@ -1261,6 +1312,8 @@ async def _kinito_traiter(code_salon, joueur, message):
         await kinito_abandonner(code_salon, joueur)
     elif t == "nouvelle_manche":
         await kinito_nouvelle_manche(code_salon, joueur)
+    elif t == "pari":
+        await kinito_parier(code_salon, joueur, message.get("choix"))
 
 
 def _kinito_revenu(code_salon, salon, idx):
@@ -1286,6 +1339,8 @@ async def _bb_traiter(code_salon, joueur, m):
         await bb_dame(code_salon, salons, diffuser, joueur, m.get("cible"), m.get("index_carte"))
     elif t == "bb_ne_rien_faire":
         await bb_ne_rien_faire(code_salon, salons, diffuser, joueur)
+    elif t == "bb_parier":
+        await bb_parier(code_salon, salons, diffuser, joueur, m.get("cible"))
     elif t == "bb_ramasser":
         await bb_ramasser(code_salon, salons, diffuser, joueur, m.get("decision"), m.get("index_echange"))
 
@@ -1295,6 +1350,7 @@ def _bb_revenu(code_salon, salon, idx):
 
 
 def _bb_arrivee(salon, joueur):
+    bb_asseoir(salon)
     # Un spectateur s assoit devant une partie que tous ses joueurs ont
     # quittee : le delai qui l arrete se met en route.
     code = next((c for c, s in salons.items() if s is salon), None)
@@ -1363,6 +1419,9 @@ async def _jp_parti(code_salon, index):
     etat = salons[code_salon]["etat"]
     if index < etat["nb_joueurs"]:
         jp_joueur_parti(etat, index, time.time())
+        # Une place se libere : le premier spectateur s assoit.
+        if _justepinte_arrivee(salons[code_salon]):
+            await envoyer_indices(code_salon)
         await jp_publier(code_salon, [])
 
 
@@ -1377,7 +1436,24 @@ async def _qn_parti(code_salon, index):
     etat = salons[code_salon]["etat"]
     if index < etat["nb_joueurs"]:
         qn_joueur_parti(etat, index, time.time())
+        # Une place se libere : le premier spectateur s assoit.
+        if _quidenous_arrivee(salons[code_salon]):
+            await envoyer_indices(code_salon)
         await qn_publier(code_salon, [])
+
+
+def _mm_revenu(code_salon, salon, idx):
+    etat = salon["etat"]
+    if idx < etat["nb_joueurs"]:
+        mm_joueur_revenu(etat, idx, time.time())
+        mm_programmer(code_salon)
+
+
+async def _mm_parti(code_salon, index):
+    etat = salons[code_salon]["etat"]
+    if index < etat["nb_joueurs"]:
+        mm_joueur_parti(etat, index, time.time())
+        await mm_publier(code_salon, [])
 
 
 def _pf_revenu(code_salon, salon, idx):
@@ -1464,7 +1540,7 @@ JEUX = {
         demarrer_kinito, _kinito_traiter, _kinito_instantane,
         joueur_parti=kinito_joueur_parti, joueur_revenu=_kinito_revenu, arrivee=_kinito_arrivee,
         minuteurs=("inactif",),
-        min_joueurs=2, max_joueurs=99),
+        min_joueurs=2, max_joueurs=KN_JOUEURS_MAX),
     "beerbattle": Jeu(
         "beerbattle", "BeerBattle", "beerbattle-3d-jeu.html", "bb_demarrer", _prefixe("bb_"),
         lambda code, m: bb_demarrer(code, salons, diffuser), _bb_traiter, _beerbattle_instantane,
@@ -1475,11 +1551,11 @@ JEUX = {
         "buckshot", "Buckshot", "buckshot-3d-jeu.html", "bt_demarrer", _prefixe("bt_"),
         lambda code, m: bt_demarrer(code, salons, diffuser), _bt_traiter, _buckshot_instantane,
         joueur_parti=bt_joueur_parti, joueur_revenu=_bt_revenu, arrivee=_buckshot_arrivee,
-        minuteurs=("inactif",),
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("inactif",),
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
     "picolopoly": Jeu(
         "picolopoly", "Picopoly", "picolopoly-3d-jeu.html", "pp_demarrer", _prefixe("pp_"),
-        lambda code, m: pp_demarrer(code, m.get("difficulte")), pp_traiter, _picolopoly_instantane,
+        lambda code, m: pp_demarrer(code, m.get("difficulte"), m.get("duree")), pp_traiter, _picolopoly_instantane,
         joueur_parti=pp_joueur_parti, joueur_revenu=_pp_revenu, arrivee=_picolopoly_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pp_minuteur",),
         programmer=pp_programmer,
@@ -1502,59 +1578,66 @@ JEUX = {
     "undercover": Jeu(
         "undercover", "Undercover", "undercover-3d-jeu.html", "uc_demarrer", _prefixe("uc_"),
         uc_demarrer, uc_traiter, _undercover_instantane,
-        joueur_parti=_uc_parti, joueur_revenu=_uc_revenu,
+        joueur_parti=_uc_parti, joueur_revenu=_uc_revenu, arrivee=uc_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("uc_minuteur",),
         programmer=uc_programmer, etat_public=uc_etat_public,
         min_joueurs=UC_JOUEURS_MIN, max_joueurs=UC_JOUEURS_MAX),
     "telephone": Jeu(
         "telephone", "Gribouillophone", "telephone-jeu.html", "td_demarrer", _prefixe("td_"),
         td_demarrer, td_traiter, _telephone_instantane,
-        joueur_parti=_td_parti, joueur_revenu=_td_revenu,
+        joueur_parti=_td_parti, joueur_revenu=_td_revenu, arrivee=td_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("td_minuteur",),
         programmer=td_programmer, etat_public=td_etat_public,
         min_joueurs=TD_JOUEURS_MIN, max_joueurs=TD_JOUEURS_MAX),
     "conquete": Jeu(
         "conquete", "Royaumes", "conquete-3d-jeu.html", "sw_demarrer", _prefixe("sw_"),
         sw_demarrer, sw_traiter, _conquete_instantane,
-        joueur_parti=_sw_parti, joueur_revenu=_sw_revenu,
+        joueur_parti=_sw_parti, joueur_revenu=_sw_revenu, arrivee=sw_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("sw_minuteur",),
         programmer=sw_programmer, etat_public=sw_etat_public,
         min_joueurs=SW_JOUEURS_MIN, max_joueurs=SW_JOUEURS_MAX),
     "justepinte": Jeu(
         "justepinte", "Le Juste Pinte", "justepinte-3d-jeu.html", "jp_demarrer", _prefixe("jp_"),
         jp_demarrer, jp_traiter, _justepinte_instantane,
-        joueur_parti=_jp_parti, joueur_revenu=_jp_revenu,
+        joueur_parti=_jp_parti, joueur_revenu=_jp_revenu, arrivee=_justepinte_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("jp_minuteur",),
         programmer=jp_programmer, etat_public=jp_etat_public,
         min_joueurs=JP_JOUEURS_MIN, max_joueurs=JP_JOUEURS_MAX),
     "quidenous": Jeu(
         "quidenous", "Qui de nous ?", "quidenous-3d-jeu.html", "qn_demarrer", _prefixe("qn_"),
         qn_demarrer, qn_traiter, _quidenous_instantane,
-        joueur_parti=_qn_parti, joueur_revenu=_qn_revenu,
+        joueur_parti=_qn_parti, joueur_revenu=_qn_revenu, arrivee=_quidenous_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("qn_minuteur",),
         programmer=qn_programmer, etat_public=qn_etat_public,
         min_joueurs=QN_JOUEURS_MIN, max_joueurs=QN_JOUEURS_MAX, hors_partie={"qn_cartes": qn_ecrire_cartes}),
     "tournee": Jeu(
         "tournee", "La Tournée", "tournee-3d-jeu.html", "tr_demarrer", _prefixe("tr_"),
         tr_demarrer, tr_traiter, _tournee_instantane,
-        joueur_parti=_tr_parti, joueur_revenu=_tr_revenu,
+        joueur_parti=_tr_parti, joueur_revenu=_tr_revenu, arrivee=tr_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("tr_minuteur",),
         programmer=tr_programmer,
         min_joueurs=TR_JOUEURS_MIN, max_joueurs=TR_JOUEURS_MAX),
     "loupgarou": Jeu(
         "loupgarou", "Loup-Garou", "loupgarou-3d-jeu.html", "lg_demarrer", _prefixe("lg_"),
         lg_demarrer, lg_traiter, _loupgarou_instantane,
-        joueur_parti=_lg_parti, joueur_revenu=_lg_revenu,
+        joueur_parti=_lg_parti, joueur_revenu=_lg_revenu, arrivee=lg_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("lg_minuteur",),
         programmer=lg_programmer, etat_public=lg_etat_public,
         min_joueurs=LG_JOUEURS_MIN, max_joueurs=LG_JOUEURS_MAX),
     "pichenette": Jeu(
         "pichenette", "Pichenette FC", "pichenette-3d-jeu.html", "pf_demarrer", _prefixe("pf_"),
         pf_demarrer, pf_traiter, _pichenette_instantane,
-        joueur_parti=_pf_parti, joueur_revenu=_pf_revenu,
+        joueur_parti=_pf_parti, joueur_revenu=_pf_revenu, arrivee=pf_asseoir,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pf_minuteur",),
         programmer=pf_programmer, etat_public=pf_etat_public,
         min_joueurs=PF_JOUEURS_MIN, max_joueurs=PF_JOUEURS_MAX),
+    "mime": Jeu(
+        "mime", "Le Mime du comptoir", "mime-3d-jeu.html", "mm_demarrer", _prefixe("mm_"),
+        mm_demarrer, mm_traiter, _mime_instantane,
+        joueur_parti=_mm_parti, joueur_revenu=_mm_revenu, arrivee=_mime_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
+        programmer=mm_programmer, etat_public=mm_etat_public,
+        min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
 }
 
 
@@ -1584,6 +1667,9 @@ async def terminer_jeu(code_salon, raison):
     salon["choix"] = None
     salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
     await envoyer_indices(code_salon)      # renumerote : on est en salle d attente
+
+
+votes = Votes(JEUX, terminer_jeu)      # le vote pour le jeu suivant (vote.py)
 
 
 async def lancer_jeu(code_salon, nom, message, joueur=None):
@@ -1639,6 +1725,8 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
     await jeu.demarrer(code_salon, message)
     if salon.get("etat") is not None and salon.get("etat") is not avant and salon.get("jeu") == nom:
         salon["debut_jeu"] = time.time()
+        noter_joue(salon, nom)
+        await votes.annuler(code_salon)
         suivre_inactif(code_salon)
         # Les pages des AUTRES jeux ne comprennent pas le message de debut de
         # ce jeu : celui-ci leur dit lequel tourne et ou le rejoindre.
@@ -1757,6 +1845,18 @@ async def envoyer_nom(soiree, nom, message):
         await envoyer(a, message)
 
 
+async def alerter_tables(soiree, noms, alerte):
+    """
+    Une couche previent des joueurs a leur place a TABLE, par-dessus leur jeu :
+    leur page de l Enquete ou du Bingo n est souvent pas ouverte (« soiree_alerte »).
+    """
+    cles = {cle_prenom(n) for n in noms}
+    for code in tables_de(soiree):
+        for j in list(salons[code]["joueurs"]) if code in salons else []:
+            if cle_prenom(j["nom"]) in cles and not j.get("bot"):
+                await envoyer(j, alerte)
+
+
 def _contexte(soiree, couche):
     return Contexte(
         soiree,
@@ -1770,6 +1870,7 @@ def _contexte(soiree, couche):
         couche=lambda prefixe: couches.get(soiree, {}).get(prefixe),
         gorgees_ailleurs=lambda nom, t: _gorgees_ailleurs(soiree, couche, nom, t),
         presents=lambda: [p["nom"] for p in presents_soiree(soiree, _tables(soiree))],
+        alerter=lambda noms, alerte: alerter_tables(soiree, noms, alerte),
     )
 
 
@@ -1925,6 +2026,7 @@ async def annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, det
     """
     presents = [j["nom"] for j in salon["joueurs"] if not j.get("parti")]
     gorgees = {}
+    notes = {}
     perdus = list(perdants)
     if not perdus and type_evt == "victoire" and gagnants:
         g = {cle_prenom(n) for n in gagnants}
@@ -1936,17 +2038,24 @@ async def annoncer_resultat(table, salon, jeu, type_evt, gagnants, perdants, det
             perdus = [n for n, v in par.items() if v == pire]
             gorgees = par
     if jeu == "kinito" and perdus:
+        paris = details.get("paris") or []
         gorgees = {perdus[0]: details.get("gorgees")}      # None : cul sec
+        gorgees.update({p["nom"]: 1 for p in paris if not p["gagne"]})
+        notes = {p["nom"]: "donne 1 gorgée" for p in paris if p["gagne"]}
     elif jeu != "buckshot" and isinstance(details.get("gorgees"), dict):
         # Gorgees a boire maintenant, par prenom (Undercover : les perdants).
         gorgees = {n: v for n, v in details["gorgees"].items() if v is None or (isinstance(v, int) and v > 0)}
     if not perdus:
         return
+    # Le temps que la page joue sa revelation (les des du Kinito), en ms.
+    plus = {"delai": details["delai"]} if details.get("delai") else {}
+    if notes:
+        plus["notes"] = notes      # a cote du prenom de ceux qui ne boivent pas
     try:
         # « joueurs » : toute la table, pour que l ecran de resultat (le meme
         # chez tous) liste aussi ceux qui ne boivent pas.
         await diffuser(table, {"type": "table_resultat", "jeu": jeu, "evt": type_evt, "gagnants": list(gagnants),
-                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents})
+                               "perdants": perdus, "gorgees": gorgees, "joueurs": presents, **plus})
     except Exception:
         journal.exception("Annonce du resultat a la table %s", table)
 
@@ -2423,6 +2532,16 @@ def _couches_en_cours(soiree):
     return out
 
 
+def _couches_finies(soiree):
+    """Les couches finies depuis peu : prefixe -> {"id", "texte"} (leur onglet reste dans les jeux, avec le resultat)."""
+    out = {}
+    for prefixe, couche in list(couches.get(soiree, {}).items()):
+        fin = couche.fin_recente(time.time())
+        if fin:
+            out[prefixe] = fin
+    return out
+
+
 @app.get("/soiree/{code}")
 async def info_soiree(code: str, nom: str = "", table: str = "", request: Request = None):
     """La soiree : ses tables (jeu, joueurs presents), ses couches et qui est la."""
@@ -2443,7 +2562,9 @@ async def info_soiree(code: str, nom: str = "", table: str = "", request: Reques
         tables.append(t)
     return {"existe": True, "code": code, "tables": tables, "couches": sorted(couches.get(code, {})),
             "couches_en_cours": _couches_en_cours(code),
+            "couches_finies": _couches_finies(code),
             "presents": presents_soiree(code, tables),
+            "jeux": {nom_jeu: [j.min_joueurs, j.max_joueurs] for nom_jeu, j in JEUX.items()},
             "badges": _badges_soiree(code)}
 
 

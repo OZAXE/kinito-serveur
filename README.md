@@ -18,7 +18,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   commun à ces deux jeux), `tournee.py` (La Tournée : chiffres dans
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
-  (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`).
+  (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -54,12 +55,59 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `{"type": "salon_jeu", "jeu", "titre", "page"}`.
 - Remplacer un autre jeu **pas fini** exige `"remplacer": true` (envoyé par le site seulement après confirmation) ; sinon seul
   le demandeur reçoit un refus et la partie continue (`lancer_jeu`).
-- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents et `couches_en_cours`.
+- `GET /salon/{code}` donne aussi `depuis` (secondes) et `fini` ; `GET /soiree/{code}` donne les présents, `couches_en_cours`,
+  `couches_finies` (préfixe → `{id, texte}` pendant 15 min : le résultat à montrer dans les jeux) et `jeux` (jeu → `[min, max]` joueurs).
+- **Vote pour le jeu suivant** (`vote.py`) : `vote_proposer` ouvre un vote de 25 s à la table (`vote_ouvert` : 3 jeux au hasard pour le
+  nombre de présents, les derniers joués en dernier recours, et « on continue » si la partie n'est pas finie). `vote_voter {id, choix}`,
+  modifiable ; `vote_etat` ne donne que le nombre de votants. `vote_fin` : le gagnant passe en salle d'attente chez tous et la partie
+  s'arrête. Partie en cours : il faut plus de la moitié de la table, et l'égalité garde la partie. 20 s entre deux votes ; bots exclus.
 - `{"type": "retour_salon"}` ramène tout le monde en salle d'attente (`salon_retour`).
 - `GET /salon/{code}` : joueurs, jeu en cours, page à ouvrir, couches actives, bots (voir plus bas).
+- Picopoly : `pp_demarrer` prend `difficulte` et `duree` (30, 45 ou 60 minutes ; toute autre valeur donne 60). `pp_etat`
+  renvoie les deux.
+- Picopoly, gorgées et vitesse : les cibles par heure supposent 60 s par tour. Loyers, taxes, miroir, double et
+  crémaillère suivent la durée moyenne mesurée dans la partie (`PP_RYTHME_*`), car un tour dure de 25 s à 90 s selon les
+  échanges et la roulette. Mesuré avec les bots en normal, à 30 s par tour : 103 gorgées par heure avant, 53 après.
+- Picopoly, échanges : `pp_proposer_echange` (`cible`, `donne`, `recoit`, `argent_donne`, `argent_recu`) part à tout
+  moment, même pendant le tour d'un autre, et ne bloque personne. `pp_etat.offres` donne celles en cours (`id`, `reste` en
+  secondes) ; la cible envoie `pp_repondre_echange` (`id`, `valeur`), l'auteur peut `pp_annuler_echange`. Une seule offre à
+  la fois par joueur, 3 par tour, 60 s de vie. Événements : `pp_offre`, puis `pp_echange` (`accepte`, et `raison` :
+  `refus`, `annule`, `expire`, `caduc`). Un échange ne rend pas de temps au joueur attendu, mais il peut régler sa dette.
 - Au Casino et à Picopoly, on s'assoit en pleine partie tant qu'il y a moins de 8 présents assis. Au-delà on regarde,
   dans l'ordre d'arrivée : la place qui se libère va au premier qui attend (tout de suite au Casino, à la prochaine
-  arrivée à Picopoly). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
+  arrivée à Picopoly). Même règle au Juste Pinte et à Qui de nous ? : l'arrivant joue dès la manche en cours, avec
+  les points du dernier des présents (`jp_ajouter_joueur`, `qn_ajouter_joueur`). Le retour d'un joueur renvoie l'état à toute la table (Casino, La Tournée).
+
+### Retardataires
+
+Règle commune : l'arrivant part au niveau du dernier des présents, et entre au premier moment qui ne fausse rien.
+`asseoir_spectateurs` (`jeux/table.py`) assoit ceux qui attendent, dans l'ordre d'arrivée ; `X_asseoir` (`jeux/<jeu>.py`)
+choisit le moment. Kinito et Buckshot ajoutent la place directement (`serveur.py`).
+
+| Jeu | Quand il entre | Avec quoi |
+|---|---|---|
+| Kinito, Buckshot, Casino, Picopoly | tout de suite | voir ci-dessus |
+| Juste Pinte, Qui de nous ? | tout de suite | points du dernier, au moins 20 s pour répondre (`delais.arrivee`) |
+| Royaumes | tout de suite, en dernier du tour de table | pièces du dernier ; il faut 6 régions par joueur (`regions_par_joueur_min`) et deux tours restants |
+| BeerBattle | tout de suite, tant que personne n'est éliminé | verre moyen, main neuve, case libre au hasard ; 6 au plus sur le petit plateau |
+| La Tournée | au prochain lancer de dés | pièces et capsules du dernier, sans objet |
+| Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
+| Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
+| Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
+| Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
+| Loup-Garou | avant la première nuit : tous les rôles sont redistribués | ensuite il suit avec les fantômes : un rôle ajouté se devinerait, ou fausserait le compte des loups |
+| Enquête | jusqu'à la fin, en choisissant un portrait (`renfort`) | jamais tueur, ni accusable ; copies de plis déjà distribués, autant que le joueur qui en a le moins |
+
+### Fin de partie au Buckshot, révélation au Kinito
+
+- Buckshot : 5 manches (`BT_MANCHES`), gorgées doublées à la dernière, puis phase `fin` et `perdants` (index de ceux qui ont
+  le plus bu, parmi les présents). `bt_etat` donne `manche`, `manches`, `double`. Une cartouche sur trois au moins est réelle
+  (`BT_PART_REELLES`) : le serveur corrige un chargement plus bas. Rejouer : `bt_demarrer` en phase `fin`.
+- Kinito : `fin_manche` donne `index_annonceur` et `index_accusateur`. Après un « Menteur ! » (`score_reel` connu), la page montre
+  les dés, et `table_resultat` porte `delai` (ms) pour ne pas les couvrir.
+- Kinito, pari : pendant la réaction, ceux qui n'annoncent ni ne répondent envoient `{"type": "pari", "choix": "ment" | "vrai"}`,
+  une fois par annonce. Seul le parieur reçoit `pari_pose`. Jugé seulement après un « Menteur ! » (`paris` dans `fin_manche`) :
+  bon, il donne une gorgée ; mauvais, il la boit. Si l'annonce est acceptée, les paris sont annulés.
 
 ### Joueur inactif (Kinito, Buckshot, BeerBattle)
 
@@ -84,6 +132,10 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **BeerBattle, `bb_coup`** (à tous, juste avant l'état qui l'applique) : `auteur` (null pour la tournée), `cible`, `gorgees`,
   `nature` (`cc_mains_nues`, `cc_gorgee`, `arme`, `as`, `joker`, `tournee`), `gros` (8 gorgées et plus, `BB_GROS_COUP`), `ko`.
   La page affiche en grand les coups `gros` ou `ko`.
+- **Pari des éliminés** (`paris.py`, les deux jeux) : un joueur sorti mise sur le prochain à sortir (`bb_parier` / `mt_parier`,
+  `cible`), une seule fois jusqu'à la prochaine sortie. Juste : il donne une gorgée, à l'oral ; faux : il la boit. À tous :
+  `bb_paris` / `mt_paris` (`paris` : parieur vers cible, aussi dans l'état), puis `bb_paris_resultat` ou `revelation.paris`
+  (`gagnants`, `perdants`). Au BeerBattle, cette gorgée ne compte pas dans les verres.
 - **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
   cours de partie ; la page lit `chambres` dans `mt_etat`.
 
@@ -113,6 +165,8 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Undercover : un bot ne parle pas, il touche « J'ai parlé » puis vote au hasard ; Mr White tente un mot.
   - Gribouillophone : phrases de la banque, gribouillis au hasard, votes au hasard ; Admin01 (l'hôte) mène
     la révélation.
+  - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
+    avant de lancer les équipes, pour laisser les humains choisir la leur.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -135,6 +189,11 @@ de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) e
 `recipients_couche.py`, moteur `recipients.py`), sans onglet dans les jeux. Leurs pages ouvrent
 `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
 (`Couche.gorgees_heure`).
+
+**Alertes dans les jeux** : `soiree_alerte {couche, texte, bouton, urgent, duree, fin?}` part à la place à table des joueurs
+concernés (`alerter_tables`, jamais aux bots). Bingo : lancement, jury, résultat, fin. Enquête : ouverture, nouveau pli, gorgées,
+événements, fin. `urgent` = on attend ce joueur pendant `duree` secondes. `fin` = identifiant du résultat final (affiché une fois).
+Une alerte ne dit jamais un secret : elle peut s'afficher sur un téléphone posé sur la table.
 
 ## Profils, points, classements et amis
 
@@ -178,6 +237,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   ≤ 14 000 car., `""` pour l'effacer), `rcp_renommer {nom, qui?}` (changer son prénom, ou celui de `qui` pour l'organisateur : même place, même receveur, refusé si déjà pris, `/` remplacé par `-` ; `rcp_renomme` à l'ancien prénom, et `renomme_en` dans `rcp_moi` d'un téléphone qui revient avec l'ancien), `rcp_quitter` (avant le tirage), `rcp_vu` (« j'ai découvert mon tirage »), `rcp_etat`.
 - Organisateur seulement : `rcp_exclure {nom}` (avant le tirage), `rcp_hote {nom}` (passer la main),
   `rcp_tirer` (3 à 20 inscrits), `rcp_annuler` (retour aux inscriptions, tirage perdu),
+  `rcp_desister {nom}` (après le tirage, avant la révélation : la chaîne se raccorde, seul celui qui lui donnait change de
+  receveur, `receveur_change` dans son `rcp_moi`), `rcp_revenir {nom}` (il reprend sa place ; `absents` dans `rcp_moi` de l'organisateur),
   `rcp_reveler` (paire suivante), `rcp_tout_reveler`, `rcp_cacher` (révélation remise à zéro, tirage gardé), `rcp_fermer`.
 - Tirage : une seule boucle au hasard (`secrets`) A → B → C → … → A : jamais soi-même, jamais d'échange
   A ↔ B. La révélation suit la chaîne. Inscriptions fermées après le tirage (l'organisateur annule pour ajouter quelqu'un).
@@ -236,8 +297,10 @@ Le métier du badge est purement visuel, sans effet en jeu.
   Ils gagnent `bot_pe_heure` PE par heure et jouent avec `jouer_bot`, qui ne voit que ce qu'un vrai joueur
   verrait (ses plis, les découvertes, le retour de ses accusations, déduit façon Mastermind). Le même
   moteur sert au simulateur `tests/simulation.py`.
-- Équilibre (simulation, 6 joueurs, 4 PE/h) : l'entraide pèse plus que tout. À 50 % d'entraide, le tueur
-  gagne environ 60 % en Flash, 35 % en Express, 50 % en Soirée, 35 % en Marathon ; à 25 %, 70 à 85 %.
+- Stock d'indices vide : ceux déjà donnés aux autres circulent (`_circulants`), sinon plus rien n'arrivait dès la moitié de la partie.
+  « Dossier épuisé » seulement quand plus personne ne peut rien apprendre.
+- Équilibre (simulation, 4 PE/h) : l'entraide pèse plus que tout, sans elle le tueur gagne toujours. En Soirée, il gagne à
+  50 % d'entraide 54 % (4 joueurs), 49 % (6), 32 % (8), 30 % (12) ; à 25 %, 53 % (6) et 67 % (8). Marathon à 12 : 7 %.
 - Non-fuite : l'état public n'a jamais la solution ni le tueur avant la fin ; la vue privée a les
   mêmes clés pour tous ; solution et console factices, de même forme, pour les enquêteurs
   (`tests/enquete_essai.py`, `tests/non_fuite_essai.py`).
@@ -310,7 +373,7 @@ Le métier du badge est purement visuel, sans effet en jeu.
   - `speedrun` : comme Normal avec des minuteurs très courts (dessin 8 / 12 / 15 s) et 4 étapes par défaut ;
     à chaque étape, l'album de chacun est tiré au hasard (jamais un album déjà touché, tous jouent).
 - `td_demarrer` : `vitesse` (`flash`, `normal`, `long`), `source` des phrases de départ (`libre`, `banque` :
-  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
+  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque, `potes` : comme `banque`, avec les prénoms de la table), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
   un album finit toujours sur une phrase ; 1 à N en Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
   présent le remplace.
 - Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Avec N
@@ -321,20 +384,21 @@ Le métier du badge est purement visuel, sans effet en jeu.
   page envoie seule à zéro, coûte 1 gorgée seulement si la page est vide ; `etape` : facultatif, l'étape visée, un envoi arrivé
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
-  `td_suivant`, `td_auto` (`actif`) réservés à l'hôte, `td_voter` (`cible` = indice dans l'album ; au vote
-  final `album` + `cible`), `td_reaction` (`emoji` parmi la liste de la config, diffusé en `td_reaction`).
+  (hôte), `td_suivant`, `td_auto` (`actif`) réservés au meneur (`revelation.meneur` : le joueur dont c'est l'album,
+  l'hôte s'il est parti) et à l'hôte, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
+  liste de la config, `album` et `cible` = contribution visée, la dernière dévoilée par défaut ; diffusé en `td_reaction`).
 - Dessin : liste de traits `{"c": couleur 0..7 (8 = gomme), "e": épaisseur 0..2, "p": points}`. Les points
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
   2500 points : le dessin tient dans un message de 16 Ko. Aucune image n'est acceptée.
-- Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `vote_album`
-  (meilleur moment, anonyme, pas pour soi), `resultat_album`, `vote_final` (dessin le plus mal compris, parmi
+- Phases (`td_etat.phase`) : `etape`, `pret` (l'hôte lance la révélation), `revelation`, `resultat_album`
+  (la contribution qui a fait réagir le plus de monde, pas soi-même ; seuls les nombres sont publics), `vote_final` (dessin le plus mal compris, parmi
   un seul par album : `candidats`, celui dont la description suivante ressemble le moins à la phrase d'avant),
   `fin` (`resultats`, `final`).
 - Secret : `td_etat` ne contient que l'album en cours de révélation, jusqu'à la contribution dévoilée ;
   chacun reçoit par `td_tache` la SEULE contribution précédente de son album. En Knock-Off, `td_tache` a `copie` et `vision` (secondes de
   visionnage restantes) ; passé ce délai, le serveur ne renvoie plus le modèle (une page rechargée non plus). Tous les albums (`td_galerie`)
   ne partent qu'au vote final.
-- Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : la plus votée d'un album distribue 2, la plus votée de la
+- Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : celle qui fait le plus réagir d'un album distribue 2, celle de la
   partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
   (`td_gorgees` à chaque fois).
 
@@ -356,11 +420,15 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   terrains différents si possible, marques jamais voisines, au moins 30 % des régions au bord.
 - **Combinaisons** : race (16) + pouvoir (20) tirés au hasard, pions = race + pouvoir, au moins 7.
   File de 6 : la première gratuite, 1 pièce par combinaison sautée (posée dessus, ramassée par qui la
-  prend). `bannis` et `bonus_depart` dans la config ; mode `aleatoire` : 12 races et 15 pouvoirs par partie.
+  prend). `bannis` et `bonus_depart` dans la config ; mode `aleatoire` : 12 races et 15 pouvoirs par partie ;
+  mode `decouverte` (prioritaire) : 11 races et 9 pouvoirs qui marchent tout seuls, pour une première partie.
 - **Tour** : choisir une combinaison si on n'a pas de peuple actif ; puis étendre (conquêtes puis
   redéploiement) ou passer en déclin (fin du tour). Score de fin de tour : 1 pièce par région (actif et
   déclin) + bonus de race et de pouvoir. Partie en N tours par joueur (vitesse) ; égalité : le plus de
   régions, puis le sort. Premier joueur tiré au sort.
+- **Pièces de départ** : 5 pour le dernier à jouer (`pieces_depart`), et `avance_par_rang` pièces de plus par joueur
+  qui joue après soi (2 à 2 joueurs, 3 à 3, 2 à 4-5, 1 au-delà), parce que jouer tard rapporte plus. Mesuré avec les
+  bots : à 4 joueurs, le premier gagnait 15 % des parties et le dernier 37 % ; avec l'avance, 26 % et 27 à 32 %.
 - **Conquête** : coût = 2 + pions adverses + 1 en montagne + fortin + Titans − effets, jamais sous 1.
   Premier pas d'un peuple sur une région de bord, ensuite une voisine (Aérien, Marins, Souterrain, dragon :
   exceptions). Défenseur actif : perd 1 pion, récupère les autres en main ; peuple en déclin : perd tout.
@@ -382,7 +450,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - **Gorgées** (sans plafond) : région perdue, l'ancien occupant boit 1 (au plus 3 par tour d'attaquant) ;
   déclin, 2 à distribuer ; fin, le dernier boit 3 et le vainqueur distribue 5 ; option vengeance (3 tours
   adverses d'affilée à perdre des régions : 1 à distribuer).
-- **Messages** : `sw_demarrer` (`vitesse`, `tours`, `aleatoire`, `vengeance`, et `remplacer`). Actions du
+- **Messages** : `sw_demarrer` (`vitesse`, `tours`, `aleatoire`, `decouverte`, `vengeance`, et `remplacer`). Actions du
   joueur dont c'est le tour : `sw_choisir` (`rang`), `sw_declin`, `sw_abandonner` (`region`, avant toute
   conquête), `sw_conquerir` (`region`), `sw_tenter` (`region`, dé de renfort), `sw_dragon` (`region`),
   `sw_fin_conquete`, `sw_redeployer` (`pions` : {région: nombre}, et selon le pouvoir `fortin`, `camp`,
@@ -445,6 +513,22 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   1 gorgée. Fin : meilleur devin = plus de points ; le dernier au classement boit 2 (seules ces gorgées de fin
   partent dans `signaler`).
 
+## Le Mime du comptoir (deux équipes, préfixe `mm_`)
+
+- 4 à 20 joueurs, page `mime-3d-jeu.html`, identifiant `mime`. Trois manches avec les MÊMES mots : décrire, un seul
+  mot, mimer. Toutes les valeurs sont dans `mime_config.json`, les mots dans `mime_mots.py`.
+- `mm_demarrer` : `mots` (20, 30 ou 40 ; défaut 30, 40 à partir de 13 joueurs). Les mots déjà joués ce soir dans le
+  salon ne reviennent pas tant qu'il en reste.
+- Phases (`mm_etat.phase`) : `equipes` (90 s, au moins 2 joueurs par équipe), `pret` (40 s pour lancer son tour, 15 s
+  si le téléphone est déconnecté), `tour` (40 s), `manche` (bilan, 25 s), `fin` (`final`).
+- Actions : `mm_camp` (changer d'équipe), `mm_melanger`, `mm_lancer`, `mm_commencer`, `mm_trouve`, `mm_passer`,
+  `mm_faute` (ces trois avec le `numero` du mot affiché, pour qu'un double appui ne compte qu'une fois), `mm_retirer`
+  (enlever un mot compté par erreur), `mm_suivant`.
+- Le mot ne part qu'au joueur sur scène (`mm_mot`, privé). L'état public ne donne que les mots trouvés, déjà dits à
+  voix haute, et le nombre de mots passés ou ratés.
+- Gorgées : à chaque manche, chaque joueur de l'équipe derrière boit l'écart, 3 au plus ; une faute coûte 1 gorgée.
+- Un retardataire rejoint l'équipe la moins nombreuse.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -483,7 +567,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Début de chaque tour (sauf le premier) : à la Cave, le videur avance de 2 à 5 cases ; tous les `tous_les` tours,
   un événement de plateau (`evenement_plateau`, événement `tr_evenement_plateau`) : happy hour (pièces doublées),
   promo sur la capsule, tournée du patron, capsule qui bouge, partage des pièces, soldes en boutique...
-- Un tour, quatre phases (`tr_etat.phase`), plus la boutique :
+- Un tour, quatre phases (`tr_etat.phase`), plus les duels, la boutique et les gorgées à distribuer :
   1. `des` (20 s) : d'abord, si on veut, un objet : `tr_objet` (`objet`, `cible` = indice d'un autre joueur pour
      les objets qui visent quelqu'un, `valeur` de 1 à 10 pour le dé pipé), un seul par tour, avant son dé
      (événement `tr_objet_utilise`). Puis `tr_lancer` (`des` = 1 ou 2, au choix à chaque tour ; absent : 1),
@@ -493,16 +577,28 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      `arrivee`, `libelle`, `type_arrivee`, `peage`) et il choisit par `tr_chemin` (`choix` = indice) ; un
      embranchement plus loin repose la question. Un péage trop cher n'est pas proposé. À l'échéance, dé et
      chemins au hasard.
-  2. `deplacement` (2,5 s + 1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet, sans action) : on avance dans l'ordre des dés, du plus haut au plus bas.
-     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule : achetée si on a de quoi (elle part
+  2. `deplacement` (2,5 s + `rythme` × (1 s par joueur + 0,18 s par case parcourue + 0,6 s par effet), sans action ;
+     `deplacements.rythme` vaut 1 jusqu'à 4 pions, puis 4 / nombre de pions, 0,5 au moins : environ 15 s à 8 au lieu de 27) : on avance dans l'ordre des dés, du plus haut au plus bas.
+     Passer par le départ : +5 pièces. Passer ou s'arrêter sur la capsule (20 pièces, 15 dans une partie en 5 tours :
+     `capsule.prix_par_tours`) : achetée si on a de quoi (elle part
      sur un de ses emplacements, à 7 à 18 cases du joueur le plus proche si possible). Passer un `peage` :
      `peage` pièces. Passer devant le videur : fouille (−2 pièces) ; s'arrêter sur lui : retour au départ et
      gorgées. Puis un verre renversé posé par un autre (10 pièces pour lui), et la case d'arrivée : `pieces`,
-     `piege` (pièces perdues et gorgées), `tournee` (gorgées à distribuer), `evenement`, `chance`, `duel` (contre
-     un joueur au hasard : 5 pièces, ou une capsule à la Cave ; le perdant boit), `trappe` (on ressort par
+     `piege` (pièces perdues et gorgées), `tournee` (gorgées à distribuer ; à deux, l'autre boit tout
+     de suite : `cible`), `evenement`, `chance`, `duel` (contre un joueur au hasard, `adversaire` : il se joue après les
+     déplacements), `trappe` (on ressort par
      l'autre), `transport` (on part au `vers`), `objet` (un objet gratuit). `deplacements.lignes` : dé, départ,
      chemin, arrivée, effets ; `deplacements.positions` : les positions finales. Événement `tr_deplacements`.
-  2 bis. `boutique` (15 s, seulement si quelqu'un est passé devant une boutique, a de quoi payer et de la place
+  2 bis. `duel`, un par un (consignes 4 s + durée du jeu + 4 s de marge) : `duel` = `{joueurs, jeu, faits, resultat}`. Les
+     deux duellistes jouent le même jeu très court (`duel.jeux` de `tournee_config.json` : des mini-jeux en version
+     `court`, même graine) et envoient `tr_duel` (`score`, une fois) ; les autres voient `faits`, jamais les scores. Puis
+     `duel_fin` (4,5 s) : `resultat` = `{scores, gagnant, perdant, pieces ou capsules, boit}`. Le gagnant prend 5 pièces, ou
+     une capsule à la Cave ; le perdant boit. Sans score, on perd ; égalité : rien ne se passe. Un duelliste coupé est
+     attendu jusqu'à la fin prévue ; parti avant le début, le duel est annulé. Événement `tr_duel_fin`.
+  2 ter. `boutique` et gorgées à distribuer, en même temps (la phase s'appelle `distribution`, 12 s, s'il n'y a pas de
+     client). `a_distribuer[joueur]` = nombre de gorgées ; `tr_distribuer` (`cibles` = un indice de joueur par gorgée,
+     jamais soi), une fois, compté dans `gorgees` ; sans choix à l'échéance, le hasard. Événement `tr_distribution`, puis
+     2,5 s pour le lire avant le mini-jeu. `boutique` (15 s, seulement si quelqu'un est passé devant une boutique, a de quoi payer et de la place
      dans ses poches) : `boutiques[joueur]` = `{case, nom, stock: [{id, prix}]}` ; `tr_acheter` (`objet`, ou
      `null` pour ne rien prendre), une fois. Événements `tr_boutique` et `tr_achat`.
   3. `minijeu` (consignes 7 s + durée du mini-jeu + 6 s de marge) : `minijeu` = `{id, nom, regle, duree, sens,
@@ -533,9 +629,10 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     (`equilibre`) ; les deux qui font tomber le plateau ou la pinte = 1 gorgée ;
   - mémoire et observation : Mémo-Cocktail (`memo_cocktail`), Paires de Sous-Bocks (`paires`, temps),
     Bonneteau (`bonneteau`), Le Bon Compte (`bon_compte`, écart, 3 ou plus = 1 gorgée), Le Bon Verre
-    (`bon_verre`, temps) ;
+    (`bon_verre`, temps). Dans ces deux jeux au temps (`paires`, `bon_verre`),
+    ne rien faire y est toujours pire que chercher (commande pas servie : +8 s, paire oubliée : +10 s) ;
   - tête et rythme : L'Addition (`addition`, 3 erreurs = 1 gorgée), La Bonne Couleur (`bon_cocktail`), Le Bon
-    Tempo (`tempo`), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
+    Tempo (`tempo`, une tape à côté retire 3 points), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
 
   Ajouter un mini-jeu = une entrée dans
   `tournee_minijeux.json` (`equipes: false` s'il ne se joue jamais en équipes, `gorgees_max` s'il fait boire) et un
@@ -632,7 +729,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   formations) sont dans `pichenette_config.json`.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
-  table regarde (`spectateurs`), puis chacun son tour : qui vient de regarder joue forcément le match suivant.
+  table regarde (`spectateurs`) et entre dès qu'un autre joueur arrive ; puis chacun son tour : qui vient de
+  regarder joue forcément le match suivant.
 - `pf_demarrer` : `buts` (3, 4 ou 5 ; défaut 3), `mode` (`"pur"` par défaut, ou `"objets"`).
 - Phases (`pf_etat.phase`) :
   - `formation` (45 s) : `pf_formation` (`attaque`, `defense` : identifiants parmi les 6 formations, `valider` :
@@ -658,6 +756,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Durée : 8 min de jeu après le premier coup d'envoi (`match` dans la config ; `pf_etat.match` : `reste` en secondes,
   `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
   but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
+- Forfait : une équipe entière partie depuis 60 s perd (`raison` `forfait`, `pf_etat.forfait` : `equipe`, `reste`).
+- Match suivant : chaque équipe reprend les dernières formations d'un de ses joueurs, chrono de 15 s au lieu de 45.
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
   son tireur boit 2 de plus (contre son camp). Replacement : formation d'attaque pour l'équipe qui a marqué,
@@ -714,6 +814,7 @@ python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigé
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
+python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/tournee_essai.py 300        # La Tournée : plateaux, chemins, retournements, équipes, mini-jeux, non-fuite des scores
@@ -726,25 +827,33 @@ python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://.
 python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
+python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
 node tests/enquete_navigateur.js            # 4 joueurs : salle d attente, rôles, onglet par-dessus un jeu
 node tests/solo_navigateur.js               # un seul joueur et des joueurs fictifs
 node tests/mode_test_navigateur.js          # mode test du site (pseudo Admin01) : panneau 🧪, bots et dessin 3D dans chaque jeu
+node tests/a_toi_navigateur.js               # Picopoly et Royaumes : signal « À toi ! », durée choisie, pièces de départ
+node tests/echanges_navigateur.js            # Picopoly : proposer un échange pendant le tour d un autre
 node tests/presents_navigateur.js           # accueil : qui est dans la soirée, annonce des arrivées
+node tests/alertes_navigateur.js [captures [jeu ...]]  # par-dessus les jeux : alertes du Bingo, « Changer de jeu », vote ; tirage : « Ne vient plus »
 node tests/profils_navigateur.js [captures]  # onglet Profil à 3 téléphones : compte, amis, classements, rejoindre un ami
-node tests/salon_navigateur.js              # les 13 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
+node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'attente, coupures, place reprise, lancement (ou : ... kinito casino)
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
+node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
 node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
+node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
+node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
+node tests/tournee_duel_navigateur.js [captures]    # La Tournée : les 5 jeux de duel sur deux téléphones, puis « Distribue »
 node tests/casino_navigateur.js [captures]     # Casino : tournoi à 3 navigateurs, blackjack ensemble, vote pour le hall, blinds, Rejouer
 node tests/tournee_navigateur.js [captures]    # La Tournée : 5 tours à 3 navigateurs, dés, plateau, mini-jeux au doigt, classement, Rejouer
 # Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés>, pour tous les tests navigateur

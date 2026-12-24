@@ -12,7 +12,8 @@
   "sources": [
     "libre",
     "banque",
-    "mixte"
+    "mixte",
+    "potes"
   ],
   "source_defaut": "libre",
   "vitesse_defaut": "normal",
@@ -50,6 +51,7 @@
   },
   "delai_grace": 2.5,
   "delai_absent": 3,
+  "delai_arrivee": 20,
   "texte_max": 80,
   "texte_vide": "...",
   "dessin": {
@@ -65,10 +67,9 @@
     "points_max": 2500
   },
   "revelation": {
-    "auto_texte": 4,
+    "auto_texte": 5,
     "auto_dessin": 7,
     "auto_resultat": 6,
-    "vote_album": 30,
     "vote_final": 45,
     "retour_vote": 15
   },

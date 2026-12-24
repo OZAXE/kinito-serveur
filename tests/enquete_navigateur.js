@@ -390,12 +390,14 @@ async function sansDefilement(page) {
   verifier(recap.includes(enqueteur) && recap.includes('2/3') && recap.includes('3/3'), '  récapitulatif : les deux accusations');
 
   // Onglet par-dessus un jeu : seulement pendant l'enquête (couches_en_cours).
-  // Elle vient de finir : le jeu n'affiche plus la loupe, et Léa garde sa place.
+  // Elle vient de finir : la loupe reste un moment pour lire le résultat (site avec
+  // « Changer de jeu » ; l'ancien site l'enlève aussitôt), et Léa garde sa place.
   const lea = pages.Lea;
   await lea.goto(SITE + 'kinito-3d-jeu.html?salon=' + code);
   await attendreQue(async () => (await (await fetch(API + '/test/etat/' + code)).json()).joueurs.some(j => j.nom === 'Lea' && !j.parti), 15000);
   await attendre(3000);
-  verifier(await lea.evaluate(() => !document.getElementById('onglet-enquete')), "enquête finie : plus d'onglet 🔍 dans les jeux");
+  const loupe = await lea.evaluate(() => ({ nouveau: !!document.getElementById('btn-changer'), la: !!document.getElementById('onglet-enquete') }));
+  verifier(loupe.la === loupe.nouveau, loupe.nouveau ? "enquête finie : l'onglet 🔍 reste, pour lire le résultat" : "enquête finie : plus d'onglet 🔍 dans les jeux");
   const etatTable = await (await fetch(API + '/test/etat/' + code)).json();
   verifier(etatTable.joueurs.some(j => j.nom === 'Lea' && !j.parti), '  Léa est bien à sa table');
 

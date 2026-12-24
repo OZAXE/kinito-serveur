@@ -324,7 +324,13 @@ async def essai_couche():
     info = await serveur.info_soiree(code)
     verifier(info["couches"] == ["bng"] and info["couches_en_cours"] == [],
              "bingo en salle d'attente : il existe, mais pas « en cours » (pas d'onglet 🎯 dans les jeux)")
+    # Max et Zoe jouent a une table, sans la page du Bingo sous les yeux.
+    table = {}
+    for i, nom in enumerate(NOMS[1:3]):
+        table[nom] = FauxWS()
+        serveur.salons[code]["joueurs"].append({"nom": nom, "ws": table[nom], "index": i, "parti": False})
     await serveur.couche_action(code, "Lea", {"type": "bng_lancer"})
+    verifier(all(len(w.de_type("soiree_alerte")) == 1 for w in table.values()), "lancé : prévenus à leur table de jeu")
     verifier((await serveur.info_soiree(code))["couches_en_cours"] == ["bng"], "  lancé : « en cours »")
     moi = {n: w.de_type("bng_moi")[-1] for n, w in ws.items()}
     verifier(all(len(x["grille"]) == 16 for x in moi.values()), "lancé : chacun reçoit sa grille 4x4")
@@ -332,6 +338,28 @@ async def essai_couche():
     verifier(enq.de_type("bng_moi")[-1]["grille"] == moi["Lea"]["grille"], "  sa vue va à toutes ses pages, pas à celles des autres")
     await serveur.couche_action(code, "Max", {"type": "bng_cocher", "index": 2})
     verifier(ws["Max"].de_type("bng_moi")[-1]["coches"][0]["index"] == 2, "cocher passe par le serveur")
+    etat = serveur.couches[code]["bng"].etat
+    for i in range(4):
+        etat["j"]["lea"]["coches"][str(i)] = {"t": 0, "fige": False, "valide": False}
+    await serveur.couche_action(code, "Lea", {"type": "bng_bingo"})
+    a = table["Max"].de_type("soiree_alerte")[-1]
+    verifier(a["urgent"] and a["bouton"] == "Voter" and "Lea" in a["texte"] and 0 < a["duree"] <= 20, "BINGO de Léa : le juré est prévenu par-dessus son jeu")
+    verifier(not any(x["type"] == "soiree_alerte" for w in ws.values() for x in w.recus), "  rien en double sur la page du Bingo")
+    copie = json.loads(json.dumps(etat))
+    await serveur.couche_action(code, "Lea", {"type": "bng_terminer"})
+    info = await serveur.info_soiree(code)
+    verifier("gagne le bingo" in table["Zoe"].de_type("soiree_alerte")[-1]["texte"] and "fin" in table["Zoe"].de_type("soiree_alerte")[-1],
+             "fini : le résultat s'affiche dans les jeux")
+    verifier(info["couches_en_cours"] == [] and info["couches_finies"]["bng"]["id"] == table["Zoe"].de_type("soiree_alerte")[-1]["fin"],
+             "  et reste disponible pour celui qui avait son téléphone éteint")
+    etat["finie_a"] -= 3600
+    verifier((await serveur.info_soiree(code))["couches_finies"] == {}, "  plus après un moment")
+    etat.clear()
+    etat.update(copie)
+    serveur.salons[code]["joueurs"].clear()
+    serveur.couches[code]["bng"].etat["file"], etat["audit"] = [], None
+    await serveur.couche_action(code, "Max", {"type": "bng_cocher", "index": 5})
+    serveur._sauvegarder_couche(code, serveur.couches[code]["bng"])
     await serveur.sauvegarde.vider()
     sauvee = await memoire.lire(f"couche:{code}:bng")
     verifier(sauvee and "2" in sauvee["donnees"]["j"]["max"]["coches"], "la partie est sauvegardée")

@@ -8,7 +8,7 @@
 // La scène 3D est ensuite dessinée pour de vrai (les autres tests s'en passent, voir outils_navigateur.js).
 // On vérifie aussi qu'un prénom ordinaire n'a pas l'onglet.
 const { chromium } = require('playwright');
-const { equiper, dessinerPourDeVrai } = require('./outils_navigateur');
+const { equiper, dessinerPourDeVrai, pagePubliee } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const PAGES = {
@@ -16,13 +16,13 @@ const PAGES = {
   picolopoly: 'picolopoly-3d-jeu.html', menteur: 'menteur-3d-jeu.html', casino: 'casino-3d-jeu.html',
   undercover: 'undercover-3d-jeu.html', telephone: 'telephone-jeu.html', conquete: 'conquete-3d-jeu.html',
   justepinte: 'justepinte-3d-jeu.html', quidenous: 'quidenous-3d-jeu.html', tournee: 'tournee-3d-jeu.html',
-  loupgarou: 'loupgarou-3d-jeu.html', pichenette: 'pichenette-3d-jeu.html',
+  loupgarou: 'loupgarou-3d-jeu.html', pichenette: 'pichenette-3d-jeu.html', mime: 'mime-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)
 const CERVEAUX = Object.keys(PAGES).filter(j => j !== 'casino');
-// Bots ajoutés (le Loup-Garou se joue à 4 au moins).
-const NB_BOTS = { loupgarou: 3 };
+// Bots ajoutés (le Loup-Garou et le Mime se jouent à 4 au moins).
+const NB_BOTS = { loupgarou: 3, mime: 3 };
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PAGES);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;
@@ -127,6 +127,7 @@ async function tester(nav, jeu) {
     await ctx.close();
   }
   for (const jeu of JEUX) {
+    if (!await pagePubliee(SITE + PAGES[jeu])) { console.log('== ' + jeu + '\n   page pas encore publiée : passé'); continue; }
     try { await tester(nav, jeu); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
   await nav.close();

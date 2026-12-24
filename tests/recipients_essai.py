@@ -85,6 +85,60 @@ def essai_tirage():
     verifier(e["phase"] == "inscription" and ev[0]["msg"]["type"] == "rcp_erreur", "il faut au moins 3 participants")
 
 
+def essai_desistement():
+    print("Quelqu'un ne vient plus après le tirage")
+    for n, graine in [(n, g) for n in (4, 5, 8) for g in range(40)]:
+        e = inscrits(n)
+        r.action(e, "Enzo", {"type": "rcp_tirer"}, 1001.0, rng=random.Random(graine))
+        e.pop("desistes")                       # tirage fait avant cette fonction (celui du 31)
+        for k in e["p"]:
+            e["p"][k].pop("receveur_change")
+            e["p"][k]["vu"] = True
+        depart = list(e["chaine"])
+
+        def tour(ch):
+            return {a: ch[(i + 1) % len(ch)] for i, a in enumerate(ch)}
+        k = random.Random(graine).choice([x for x in depart if x != "enzo"])
+        i = depart.index(k)
+        donneur, suivant = depart[i - 1], depart[(i + 1) % n]
+        ev = r.action(e, "Enzo", {"type": "rcp_desister", "nom": e["p"][k]["nom"]}, 1002.0)
+        attendu = {a: b for a, b in tour(depart).items() if a != k}
+        attendu[donneur] = suivant
+        if tour(e["chaine"]) != attendu or [x for x in e["p"] if not e["p"][x]["vu"]] != [donneur]:
+            verifier(False, f"seul celui qui donnait à l'absent change ({n}, {graine})")
+            return
+        texte = ev[0]["msg"]["message"].lower()
+        if len(ev) != 1 or ev[0]["msg"]["type"] != "rcp_info" or donneur in texte.split():
+            verifier(False, "l'organisateur n'apprend pas qui change")
+            return
+        r.action(e, "Enzo", {"type": "rcp_revenir", "nom": k}, 1003.0)
+        if tour(e["chaine"]) != tour(depart) or e["desistes"] or set(e["p"]) != set(depart):
+            verifier(False, f"remis dans le tirage, tout redevient comme avant ({n}, {graine})")
+            return
+    verifier(True, "120 tirages : seul celui qui donnait à l'absent change de receveur")
+    verifier(True, "  remis dans le tirage : exactement les paires du départ")
+    e = inscrits(5)
+    r.action(e, "Enzo", {"type": "rcp_tirer"}, 1001.0, rng=random.Random(3))
+    ev = r.action(e, "Lea", {"type": "rcp_desister", "nom": "Max"}, 1002.0)
+    verifier("max" in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "seul l'organisateur retire un absent")
+    ev = r.action(e, "Enzo", {"type": "rcp_desister", "nom": "Enzo"}, 1002.0)
+    verifier("enzo" in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "  l'organisateur doit d'abord passer la main")
+    ordre = [x for x in e["chaine"] if x != "enzo"]
+    r.action(e, "Enzo", {"type": "rcp_desister", "nom": ordre[0]}, 1002.0)
+    r.action(e, "Enzo", {"type": "rcp_desister", "nom": ordre[1]}, 1002.0)
+    ev = r.action(e, "Enzo", {"type": "rcp_desister", "nom": ordre[2]}, 1002.0)
+    verifier(len(e["chaine"]) == 3 and ev[0]["msg"]["type"] == "rcp_erreur", "  jamais moins de 3")
+    r.action(e, "Enzo", {"type": "rcp_revenir", "nom": ordre[0]}, 1003.0)
+    r.action(e, "Enzo", {"type": "rcp_revenir", "nom": ordre[1]}, 1003.0)
+    verifier(sorted(e["chaine"]) == sorted(e["p"]) and len(e["chaine"]) == 5, "  deux absents remis dans n'importe quel ordre")
+    r.action(e, "Enzo", {"type": "rcp_reveler"}, 1004.0)
+    ev = r.action(e, "Enzo", {"type": "rcp_desister", "nom": ordre[0]}, 1005.0)
+    verifier(ordre[0] in e["p"] and ev[0]["msg"]["type"] == "rcp_erreur", "  plus possible une fois la révélation commencée")
+    vues = [r.vue_privee(e, x) for x in ("Enzo", "Lea", "Personne")]
+    verifier(len({tuple(sorted(v)) for v in vues}) == 1 and vues[1]["absents"] is None,
+             "  vue privée : mêmes clés pour tous, absents pour l'organisateur seul")
+
+
 def essai_inscriptions():
     print("Inscriptions et badges")
     e = inscrits(4)
@@ -283,6 +337,7 @@ async def essai_couche():
 
 
 essai_tirage()
+essai_desistement()
 essai_inscriptions()
 essai_non_fuite()
 essai_renommer()

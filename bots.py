@@ -116,6 +116,10 @@ def cerveau_kinito(etat, i, mem):
         if not plus or random.random() < 0.2:
             return lent({"type": "abandonner"}, 1.5, 3.0)
         return lent({"type": "annoncer", "score": random.choice(plus[:2])}, 1.5, 3.5)
+    if (phase == "reaction" and i not in (etat["joueur_courant"], _ki_suivant(etat, etat["joueur_courant"]))
+            and i < etat["nb_joueurs"] and i not in etat["paris"]):
+        doute = 1 - KI_PROBA.get(etat.get("score_annonce"), 1)
+        return lent({"type": "pari", "choix": "ment" if random.random() < doute else "vrai"}, 1.0, 3.0)
     if phase == "reaction" and _ki_suivant(etat, etat["joueur_courant"]) == i:
         annonce = etat.get("score_annonce")
         if not premiere and _ki_rang(annonce) < _ki_rang(prec):
@@ -130,10 +134,19 @@ def cerveau_kinito(etat, i, mem):
 # =============================================================
 # CAL 12 (menteur aux cartes + roulette)
 # =============================================================
+def _pari(etat, i, vivants, type_message):
+    """Un bot elimine mise au hasard sur le prochain a sortir (paris.py), une fois par sortie."""
+    if str(i) in etat["paris"]:
+        return None
+    return lent({"type": type_message, "cible": random.choice([j for j, v in enumerate(vivants) if v])}, 3.0, 8.0)
+
+
 @jeu("menteur")
 def cerveau_menteur(etat, i, mem):
-    if i >= etat["nb_joueurs"] or not etat["vivants"][i]:
+    if i >= etat["nb_joueurs"]:
         return None
+    if not etat["vivants"][i]:
+        return _pari(etat, i, etat["vivants"], "mt_parier") if etat["phase"] in ("jeu", "cible") else None
     phase = etat["phase"]
     if phase == "cible":
         choix = (etat.get("cibles") or {}).get("choix", {})
@@ -304,6 +317,29 @@ def cerveau_quidenous(etat, i, mem):
 
 
 # =============================================================
+# LE MIME DU COMPTOIR (deux equipes)
+# Le bot ne lit que le numero du mot affiche, jamais le mot. Il laisse aux
+# humains le temps de choisir leur equipe avant de lancer.
+# =============================================================
+@jeu("mime")
+def cerveau_mime(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase = etat["phase"]
+    if phase == "equipes" and min(etat["equipes"].count(0), etat["equipes"].count(1)) >= 2:
+        return lent({"type": "mm_lancer"}, 25.0, 40.0)
+    if phase == "pret" and etat["joueur"] == i:
+        return lent({"type": "mm_commencer"}, 2.0, 4.0)
+    if phase == "tour" and etat["joueur"] == i:
+        r = random.random()
+        quoi = "mm_trouve" if r < 0.8 else "mm_passer" if r < 0.96 else "mm_faute"
+        return lent({"type": quoi, "numero": etat["numero"]}, 3.0, 8.0)
+    if phase == "manche" and not etat["suivants"][i]:
+        return lent({"type": "mm_suivant"}, 4.0, 8.0)
+    return None
+
+
+# =============================================================
 # LOUP-GAROU (roles caches)
 # Le bot ne lit que sa vue secrete (lg_vue, la meme que sa page) et l etat
 # public. Villageois : il vote contre les loups qu il connait (visions de la
@@ -467,6 +503,11 @@ def cerveau_picolopoly(etat, i, mem):
         return None
     argent = etat["argent"][i]
     props = etat["proprietes"]
+    for o in etat["offres"]:
+        if o["cible"] == i:
+            gagne = sum(PP_CASES[c]["prix"] for c in o["donne"]) + o["argent_donne"]
+            perd = sum(PP_CASES[c]["prix"] for c in o["recoit"]) + o["argent_recu"]
+            return lent({"type": "pp_repondre_echange", "id": o["id"], "valeur": gagne >= perd * 1.2}, 1.5, 3.5)
     a = etat["attente"]
     if a is not None:
         if a["joueur"] != i:
@@ -474,11 +515,6 @@ def cerveau_picolopoly(etat, i, mem):
         t = a["type"]
         if t == "achat":
             v = argent - a["prix"] >= 150 or (argent >= a["prix"] and random.random() < 0.3)
-        elif t == "echange":
-            p = a["proposition"]
-            gagne = sum(PP_CASES[c]["prix"] for c in p["donne"]) + p["argent_donne"]
-            perd = sum(PP_CASES[c]["prix"] for c in p["recoit"]) + p["argent_recu"]
-            v = gagne >= perd * 1.2
         elif t in ("prison_carte", "parc"):
             v = True
         elif t == "cible":
@@ -772,6 +808,17 @@ def cerveau_tournee(etat, i, mem):
             sans = [k for k, o in enumerate(options) if not o.get("peage")]
             return lent({"type": "tr_chemin", "choix": random.choice(sans or list(range(len(options))))}, 1.5, 4.0)
         return None
+    if phase == "duel":
+        jeu = etat["duel"]["jeu"]
+        if i in etat["duel"]["joueurs"] and str(i) not in etat["scores_duel"]:
+            return lent({"type": "tr_duel", "score": _tr_score(jeu)},
+                        jeu["consignes"] + jeu["duree"] * 0.5, jeu["consignes"] + jeu["duree"] * 0.9)
+        return None
+    if phase in ("boutique", "distribution") and str(i) in etat["a_distribuer"] and str(i) not in etat["distributions"]:
+        autres = [j for j in range(etat["nb_joueurs"]) if j != i and not etat["partis"][j]]
+        if autres:
+            return lent({"type": "tr_distribuer", "cibles": [random.choice(autres) for _ in range(etat["a_distribuer"][str(i)])]},
+                        2.0, 5.0)
     if phase == "boutique":
         cle = str(i)
         if cle in etat["boutiques"] and cle not in etat["achats"]:
@@ -876,8 +923,10 @@ def _bb_pas_vers(depuis, vers, portee):
 @jeu("beerbattle", observer=_bb_observer)
 def cerveau_beerbattle(etat, i, mem):
     n = etat["nb_joueurs"]
-    if i >= n or etat["elimine"][i]:
+    if i >= n:
         return None
+    if etat["elimine"][i]:
+        return _pari(etat, i, [not x for x in etat["elimine"]], "bb_parier") if etat["phase"] == "jeu" else None
     taille = len(etat["plateau"])
     pos = etat["positions"]
     if etat["phase"] == "placement":
@@ -1042,7 +1091,7 @@ def td_gribouillis():
 
 @jeu("telephone")
 def cerveau_telephone(etat, i, mem):
-    from telephone import _nature, _candidats_album, _candidats_final
+    from telephone import _nature, _candidats_final, TD_CONFIG
     from telephone_phrases import PHRASES
     if i >= etat["nb_joueurs"]:
         return None
@@ -1055,12 +1104,15 @@ def cerveau_telephone(etat, i, mem):
             return lent({"type": "td_contribuer", "contenu": td_gribouillis()}, 8.0, 20.0)
         texte = etat["suggestions"][i] if nature == "phrase" and etat["suggestions"][i] else random.choice(PHRASES)
         return lent({"type": "td_contribuer", "contenu": texte}, 6.0, 15.0)
-    if phase == "vote_album":
-        if str(i) in etat["votes"]:
-            return None
-        cands = _candidats_album(etat, i)
-        if cands:
-            return lent({"type": "td_voter", "cible": random.choice(cands)}, 3.0, 8.0)
+    if phase == "revelation":
+        # Une reaction de temps en temps : c est elle qui designe le meilleur moment.
+        r = etat["revelation"]
+        vu = [r["album"], r["montre"]]
+        if mem.get("td_vu") != vu:
+            mem["td_vu"] = vu
+            if random.random() < 0.5:
+                return lent({"type": "td_reaction", "emoji": random.choice(TD_CONFIG["reactions"]),
+                             "album": r["album"], "cible": r["montre"] - 1}, 1.0, 3.0)
         return None
     if phase == "vote_final":
         if str(i) in etat["votes_final"]:

@@ -4,7 +4,7 @@
 // Prérequis : serveur d'essai (tests/serveur_essai.py) et site sur le port 8765.
 // Usage : node tests/salon_navigateur.js [jeu ...]   (tous par défaut)
 const { chromium } = require('playwright');
-const { equiper } = require('./outils_navigateur');
+const { equiper, pagePubliee } = require('./outils_navigateur');
 const SITE = 'http://localhost:8765/';
 
 // Joueurs nécessaires pour lancer, et libellé du bouton de lancement s'il est particulier.
@@ -12,7 +12,7 @@ const JEUX = {
   kinito: { min: 2 }, beerbattle: { min: 3 }, buckshot: { min: 2 }, picolopoly: { min: 2 }, menteur: { min: 2 },
   casino: { min: 1, lancer: 'Ouvrir le casino' }, undercover: { min: 3 }, conquete: { min: 2 },
   justepinte: { min: 2, lancer: 'Démarrer le quiz' }, quidenous: { min: 3 }, tournee: { min: 2 },
-  loupgarou: { min: 4 }, pichenette: { min: 2, lancer: 'Coup d’envoi' },
+  mime: { min: 4 }, loupgarou: { min: 4 }, pichenette: { min: 2, lancer: 'Coup d’envoi' },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps
@@ -164,7 +164,11 @@ async function tester(nav, jeu) {
   const file = [...CHOIX];
   let echecs = 0;
   await Promise.all(Array.from({ length: ENSEMBLE }, async () => {
-    while (file.length) echecs += await tester(nav, file.shift());
+    while (file.length) {
+      const jeu = file.shift();
+      if (await pagePubliee(SITE + jeu + '-3d-jeu.html')) echecs += await tester(nav, jeu);
+      else console.log('== ' + jeu + '\n   page pas encore publiée : passé');
+    }
   }));
   await nav.close();
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');

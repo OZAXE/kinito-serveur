@@ -1,0 +1,10 @@
+{
+  "_note": "Le Mime du comptoir : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": { "min": 4, "max": 20 },
+  "_mots": "Taille de la pile. A partir de `grande_table` joueurs, le choix par defaut passe a `defaut_grande` pour que chacun passe.",
+  "mots": { "choix": [20, 30, 40], "defaut": 30, "grande_table": 13, "defaut_grande": 40 },
+  "_delais": "equipes : choix des equipes ; pret : le joueur attendu doit lancer son tour ; absent : le meme delai si son telephone est deconnecte ; tour : temps pour faire deviner ; manche : bilan d une manche.",
+  "delais": { "equipes": 90, "pret": 40, "absent": 15, "tour": 40, "manche": 25 },
+  "_gorgees": "Fin de manche : l equipe derriere boit l ecart, au plus `manche_max`. faute : dire le mot interdit (ou parler pendant le mime).",
+  "gorgees": { "manche_max": 3, "faute": 1 }
+}
