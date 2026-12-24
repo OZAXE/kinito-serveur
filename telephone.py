@@ -24,7 +24,9 @@ Deroule (mode Normal) :
     envoye : son brouillon, sinon une page vide ou "...".
   - Revelation (lancee par l hote) : album par album, contribution par
     contribution ; chacun fait defiler le sien (l hote peut le faire a sa
-    place, ou activer l automatique). Les reactions servent de vote : la
+    place, ou activer l automatique). Si personne ne le fait avancer
+    (telephone pose, ecran allume), tout le monde peut prendre le relais au
+    bout d un moment. Les reactions servent de vote : la
     contribution qui a fait reagir le plus de monde gagne l album.
   - Vote final : « le dessin le plus mal compris ». Puis fin de partie.
 
@@ -297,6 +299,8 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
         "suggestions": [None] * n,
         "retards": [0] * n,
         "deja": list(deja or []),
+        "relais": False,         # revelation a l arret : n importe qui peut la faire avancer
+        "graces": [],            # revenus a cette etape : le temps en plus n est donne qu une fois
         "revelation": None,      # {"album", "montre", "auto", "reactions": [[contribution, joueur]]}
         "resultats": [],         # un par album : {"album", "votes", "gagnants"}
         "votes_final": {},
@@ -366,6 +370,7 @@ def _ouvrir_etape(etat, k, maintenant, rng=random):
     etat["envoyes"] = [False] * n
     etat["brouillons"] = [None] * n
     etat["suggestions"] = [None] * n
+    etat["graces"] = []
     if k == 0:
         etat["suggestions"] = _tirer_phrases(etat, n, rng)
     if etat["mode"] == "speedrun":
@@ -434,6 +439,7 @@ def td_etat_public(etat, maintenant):
         "joueurs": etat["noms"],
         "partis": etat["partis"],
         "hote": etat["hote"],
+        "relais": etat["relais"],
         "phase": phase,
         "etape": etat["etape"],
         "nb_etapes": etat["nb_etapes"],
@@ -582,7 +588,7 @@ def _clore_etape(etat, ev, maintenant):
     if k >= etat["nb_etapes"]:
         etat["phase"] = "pret"
         etat["fin_etape"] = None
-        etat["echeance"] = None
+        _armer_relais(etat, maintenant)
         etat["brouillons"] = [None] * etat["nb_joueurs"]
         ev.append(_tous({"type": "td_albums_prets"}))
     else:
@@ -597,17 +603,26 @@ def _hote_seul(etat, i):
 
 
 def _meneur(etat):
-    """Chacun fait defiler son album ; absent, c est l hote."""
+    """Chacun fait defiler l album qu il a commence ; absent, c est l hote."""
     a = etat["revelation"]["album"]
-    return etat["hote"] if etat["partis"][a] else a
+    auteur = etat["albums"][a][0]["auteur"]      # en Speedrun, pas toujours le joueur a
+    j = a if auteur is None else auteur
+    return etat["hote"] if etat["partis"][j] else j
 
 
 def _peut_defiler(etat, i):
-    return i == _meneur(etat) or _hote_seul(etat, i)
+    return etat["relais"] or i == _meneur(etat) or _hote_seul(etat, i)
+
+
+def _armer_relais(etat, maintenant):
+    """La revelation attend quelqu un : s il ne vient pas, tout le monde aura la main."""
+    etat["relais"] = False
+    etat["echeance"] = maintenant + TD_CONFIG["revelation"]["relais"]
 
 
 def _armer_auto(etat, maintenant):
     r = etat["revelation"]
+    etat["relais"] = False
     if etat["phase"] == "revelation" and r["auto"]:
         album = etat["albums"][r["album"]]
         dernier = album[r["montre"] - 1] if r["montre"] else None
@@ -616,13 +631,13 @@ def _armer_auto(etat, maintenant):
     elif etat["phase"] == "resultat_album" and r["auto"]:
         etat["echeance"] = maintenant + TD_CONFIG["revelation"]["auto_resultat"]
     elif etat["phase"] in ("revelation", "resultat_album"):
-        etat["echeance"] = None
+        _armer_relais(etat, maintenant)
 
 
 def _reveler(etat, ev, i, message, maintenant):
     if etat["phase"] != "pret":
         return []
-    if not _hote_seul(etat, i):
+    if not _hote_seul(etat, i) and not etat["relais"]:
         return _erreur(i, "C'est l'hôte qui lance la révélation.")
     _ouvrir_album(etat, 0, maintenant, auto=message.get("auto") is True)
     return ev
@@ -674,7 +689,9 @@ def _avancer(etat, ev, maintenant):
         else:
             etat["phase"] = "vote_final"
             etat["votes_final"] = {}
-            etat["echeance"] = maintenant + TD_CONFIG["revelation"]["vote_final"]
+            etat["fin_etape"] = etat["echeance"] = maintenant + TD_CONFIG["revelation"]["vote_final"]
+            etat["relais"] = False
+            etat["graces"] = []
             _accelerer_si_complet(etat, maintenant)
 
 
@@ -861,6 +878,9 @@ def td_expirer(etat, maintenant):
         _clore_etape(etat, ev, maintenant)
     elif phase == "vote_final":
         _depouiller(etat, ev, maintenant)
+    elif phase == "pret" or (phase in ("revelation", "resultat_album") and not etat["revelation"]["auto"]):
+        etat["relais"] = True
+        etat["echeance"] = None
     elif phase in ("revelation", "resultat_album"):
         _avancer(etat, ev, maintenant)
     else:
@@ -893,9 +913,14 @@ def td_joueur_revenu(etat, index, maintenant):
         etat["hote"] = index
     etat["version"] += 1
     phase = etat["phase"]
-    # Un revenant qui a encore quelque chose a faire a un minimum de temps.
-    if phase == "etape" and not etat["envoyes"][index]:
+    a_faire = (phase == "etape" and not etat["envoyes"][index]) or \
+              (phase == "vote_final" and index in _votants_attendus(etat))
+    if not a_faire:
+        return
+    # Un revenant qui a encore quelque chose a faire a un minimum de temps, mais
+    # une seule fois par etape : un telephone qui se reconnecte en boucle (wifi
+    # faible) repoussait la fin a chaque retour, et la partie n avancait plus.
+    if index not in etat["graces"]:
+        etat["graces"].append(index)
         etat["fin_etape"] = max(etat["fin_etape"] or 0, maintenant + TD_CONFIG["revelation"]["retour_vote"])
-        etat["echeance"] = etat["fin_etape"] + TD_CONFIG["delai_grace"]
-    elif phase == "vote_final" and index in _votants_attendus(etat):
-        etat["echeance"] = max(etat["echeance"] or 0, maintenant + TD_CONFIG["revelation"]["retour_vote"])
+    etat["echeance"] = etat["fin_etape"] + (TD_CONFIG["delai_grace"] if phase == "etape" else 0)

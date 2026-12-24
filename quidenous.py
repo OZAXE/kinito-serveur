@@ -38,6 +38,7 @@ import random
 
 from distribution import dire_distribution, lire_distribution
 from quidenous_cartes import QN_PAQUETS, cartes, cle, est_aveu
+from scrutin import rallonge
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "quidenous_config.json"), encoding="utf-8") as _f:
@@ -461,5 +462,5 @@ def qn_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "vote" and str(index) not in etat["votes"]:
+    if etat["phase"] == "vote" and str(index) not in etat["votes"] and rallonge(etat, index, etat["manche"]):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])

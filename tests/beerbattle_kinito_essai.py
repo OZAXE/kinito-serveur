@@ -522,6 +522,140 @@ async def essai_retardataires():
     serveur.salons.clear()
 
 
+async def essai_arrivees_et_departs():
+    print("Arrivees et departs au pire moment (chasse aux blocages du 24/12)")
+    # Kinito : la place inseree apres l annonceur ne doit pas voler la reponse.
+    code = "KIAR"
+    salon, ws, j = await asseoir(code, ["Lea", "Tom", "Zoe"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "demarrer"})
+    e = salon["etat"]
+
+    async def annonce(nom, reel, dit):
+        e.update(phase="annonce", score_reel=reel, joueur_courant=j[nom]["index"], sens=1)
+        await serveur.traiter_message(code, j[nom], {"type": "annoncer", "score": dit})
+
+    await annonce("Zoe", 44, 66)
+    ws["Ana"] = FauxWS()
+    j["Ana"] = await serveur.arrivee(code, salon, ws["Ana"], "Ana")
+    verifier(not ws["Ana"].de_type("a_toi_de_reagir"), "Kinito : une arrivee pendant la reponse ne prend pas la main")
+    await serveur.traiter_message(code, j["Lea"], {"type": "reaction", "choix": "menteur"})
+    fin = (ws["Lea"].de_type("fin_manche") or [{}])[-1]
+    verifier(e["phase"] == "resultat" and fin.get("index_accusateur") == 0, "  celle a qui on a annonce repond toujours")
+
+    # Pareil quand un absent, assis entre les deux, revient.
+    await serveur.traiter_message(code, j["Lea"], {"type": "nouvelle_manche"})
+    await partir(code, salon, j["Tom"])
+    await annonce("Lea", 44, 66)
+    ws["Tom"], j["Tom"] = await revenir(code, salon, "Tom")
+    verifier(not ws["Tom"].de_type("a_toi_de_reagir"), "Kinito : un retour pendant la reponse ne prend pas la main")
+    await serveur.traiter_message(code, j["Zoe"], {"type": "reaction", "choix": "prends"})
+    verifier(e["phase"] == "lancer" and e["joueur_courant"] == 2, "  Zoe repond, et c est a elle de lancer")
+
+    # Le prochain a lancer part pendant l ecran de resultat : le resultat reste.
+    await annonce("Zoe", 44, 66)
+    await serveur.traiter_message(code, j["Ana"], {"type": "reaction", "choix": "menteur"})
+    suivant = salon["joueurs"][e["joueur_courant"]]["nom"]
+    await partir(code, salon, j[suivant])
+    verifier(e["phase"] == "resultat" and not e["partis"][e["joueur_courant"]],
+             "Kinito : le prochain lanceur part, le resultat reste affiche et un present lancera")
+    serveur.arreter_minuteurs(salon)
+
+    # Des spectateurs partis ne comptent pas comme des places vides.
+    huit = ["Al", "Bo", "Cy", "Di", "Eve", "Fa", "Gus", "Hal"]
+    trois = ["Ida", "Jo", "Kim"]
+    for jeu, prefixe in (("Buckshot", "bt"), ("BeerBattle", "bb")):
+        code = "SP" + prefixe.upper()
+        salon, ws, j = await asseoir(code, huit)
+        await serveur.traiter_message(code, j["Al"], {"type": prefixe + "_demarrer"})
+        e = salon["etat"]
+        if prefixe == "bb":
+            bb_preparer(salon)
+        else:
+            await serveur.traiter_message(code, salon["joueurs"][e["chargeur"]], {"type": "bt_composer", "total": 8, "reel": 4})
+            e["courant"] = 0
+        for nom in trois:
+            j[nom] = await serveur.arrivee(code, salon, FauxWS(), nom)
+        for nom in trois + huit[3:]:
+            await partir(code, salon, j[nom])
+        await partir(code, salon, j["Al"])
+        verifier(e["joueur_courant" if prefixe == "bb" else "courant"] in (1, 2),
+                 f"{jeu} : trois spectateurs et six joueurs partis, la main passe a un present")
+        serveur.arreter_minuteurs(salon)
+
+    # Buckshot : une place se libere, celui qui attendait debout s assoit.
+    code = "BTAS"
+    salon, ws, j = await asseoir(code, huit)
+    await serveur.traiter_message(code, j["Al"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    ws["Ida"] = FauxWS()
+    j["Ida"] = await serveur.arrivee(code, salon, ws["Ida"], "Ida")
+    verifier(e["nb_joueurs"] == 8, "Buckshot : table pleine, Ida regarde")
+    await partir(code, salon, j["Hal"])
+    await serveur.traiter_message(code, salon["joueurs"][e["chargeur"]], {"type": "bt_composer", "total": 8, "reel": 8})
+    while e["phase"] == "objets":
+        await serveur.traiter_message(code, salon["joueurs"][e["courant"]], {"type": "bt_tirer", "cible": 0})
+    verifier(e["nb_joueurs"] == 9 and len(e["gorgees"]) == 9, "  Hal est parti : Ida s assoit a la manche suivante")
+    verifier(ws["Ida"].de_type("bt_etat")[-1]["chargeur"] == e["chargeur"], "  et recoit l etat")
+    for nom in huit[:7]:
+        await partir(code, salon, j[nom])
+    verifier(e["chargeur"] == 8, "  tous les autres partis : c est a elle de charger")
+    serveur.arreter_minuteurs(salon)
+
+    # Il ne reste que des spectateurs : ils prennent la partie au lieu de la regarder figee.
+    code = "BTSP"
+    salon, ws, j = await asseoir(code, huit)
+    await serveur.traiter_message(code, j["Al"], {"type": "bt_demarrer"})
+    e = salon["etat"]
+    j["Ida"] = await serveur.arrivee(code, salon, FauxWS(), "Ida")
+    for nom in huit:
+        await partir(code, salon, j[nom])
+    verifier(e["nb_joueurs"] == 9 and e["chargeur"] == 8, "Buckshot : seule une spectatrice reste, elle s assoit et charge")
+    serveur.arreter_minuteurs(salon)
+
+    # Rejouer refuse (trop peu de monde) : la partie finie reste entiere.
+    noms = ["Lea", "Tom", "Zoe"]
+    for jeu, prefixe, fin in (("Buckshot", "bt", "fin"), ("BeerBattle", "bb", "fini"), ("Cal 12", "mt", "fin")):
+        code = "RE" + prefixe.upper()
+        salon, ws, j = await asseoir(code, noms)
+        await serveur.traiter_message(code, j["Lea"], {"type": prefixe + "_demarrer"})
+        salon["etat"]["phase"] = fin
+        await partir(code, salon, j["Lea"])
+        await partir(code, salon, j["Tom"])
+        await serveur.traiter_message(code, j["Zoe"], {"type": prefixe + "_demarrer"})
+        verifier([x["nom"] for x in salon["joueurs"]] == noms and [x["index"] for x in salon["joueurs"]] == [0, 1, 2],
+                 f"{jeu} : Rejouer refuse a une seule, personne ne change de place")
+        verifier(bool(ws["Zoe"].de_type("erreur")), "  elle lit pourquoi")
+        serveur.arreter_minuteurs(salon)
+
+    # BeerBattle : une elimination laisse un seul present face a des absents, ou personne.
+    for victime, gagnant, quoi in ((1, "Lea", "le dernier present gagne"), (0, "Personne", "plus personne en lice a table, la partie s arrete")):
+        code = "SEU" + str(victime)
+        salon, ws, j = await asseoir(code, noms + ["Max"])
+        await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+        e = bb_preparer(salon)
+        await partir(code, salon, j["Zoe"])
+        await partir(code, salon, j["Max"])
+        e["verres"][victime] = 19
+        if victime == 0:
+            e["elimine"][1] = True
+            e["verres"][1] = 20
+        await serveur.traiter_message(code, j["Lea"], {"type": "bb_attaquer", "cible": victime, "type_attaque": "cc_mains_nues"})
+        await asyncio.sleep(beerbattle.BB_DELAI_SEUL + 0.2)
+        verifier(e["phase"] == "fini" and e["gagnant_nom"] == gagnant, "BeerBattle : elimination face a des absents, " + quoi)
+        serveur.arreter_minuteurs(salon)
+
+    # Un elimine ne peut plus etre frappe : ca faussait les paris.
+    code = "BBEL"
+    salon, ws, j = await asseoir(code, noms + ["Max"])
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_demarrer"})
+    e = bb_preparer(salon)
+    e["elimine"][1], e["verres"][1], e["paris"] = True, 20, {"1": 2}
+    await serveur.traiter_message(code, j["Lea"], {"type": "bb_attaquer", "cible": 1, "type_attaque": "cc_mains_nues"})
+    verifier(e["paris"] == {"1": 2} and not e["action_faite"], "BeerBattle : frapper un elimine est refuse, les paris tiennent")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
+
+
 async def principal():
     await serveur.demarrage(__import__("stockage").StockageMemoire())
     await essai_kinito()
@@ -535,6 +669,7 @@ async def principal():
     await essai_tous_partis()
     await essai_inactif()
     await essai_retardataires()
+    await essai_arrivees_et_departs()
 
 
 if __name__ == "__main__":

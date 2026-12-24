@@ -35,6 +35,7 @@ import random
 
 from distribution import dire_distribution, lire_distribution
 from justepinte_questions import JP_CATEGORIES, questions, cle, famille
+from scrutin import rallonge
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "justepinte_config.json"), encoding="utf-8") as _f:
@@ -460,7 +461,7 @@ def jp_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "question" and str(index) not in etat["reponses"]:
+    if etat["phase"] == "question" and str(index) not in etat["reponses"] and rallonge(etat, index, etat["manche"]):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])
 
 

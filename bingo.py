@@ -193,7 +193,7 @@ def action(etat, nom, message, maintenant, rng=random, config=None, connectes=No
 
 def _configurer(etat, nom, message, config):
     if "vitesse" in message:
-        if message["vitesse"] not in config["vitesses"]:
+        if message["vitesse"] not in list(config["vitesses"]):
             return _erreur(nom, "Vitesse inconnue.")
         if message["vitesse"] != etat["vitesse"]:
             etat["vitesse"] = message["vitesse"]
@@ -203,7 +203,7 @@ def _configurer(etat, nom, message, config):
             return _erreur(nom, "Durée inconnue.")
         etat["duree"] = message["duree"]
     if "plafond" in message:
-        if message["plafond"] not in config["gorgees"]["plafonds"]:
+        if message["plafond"] not in list(config["gorgees"]["plafonds"]):
             return _erreur(nom, "Plafond inconnu.")
         etat["plafond"] = message["plafond"]
     if "unite" in message:

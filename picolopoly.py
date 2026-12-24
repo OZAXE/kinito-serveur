@@ -169,6 +169,7 @@ PP_DUREE_DEFAUT = 60
 PP_DELAI_CHOIX = 30           # pour repondre a un choix (achat, cible...)
 PP_DELAI_TOUR = 90            # pour lancer, finir son tour, regler une dette
 PP_DELAI_ABSENT = 3           # quand on attend un joueur parti
+PP_RETOURS_MAX = 2            # fois ou l on rend son delai a un joueur attendu qui revient
 PP_DELAI_OFFRE = 60           # vie d une proposition d echange ; la partie continue pendant ce temps
 PP_ECHANGES_PAR_TOUR = 3      # propositions par joueur, remises a zero a chaque changement de tour
 # De rapide : 1, 2, 3, Bus, et le symbole Monopoly en double.
@@ -518,6 +519,7 @@ def pp_initialiser(noms, maintenant=None, difficulte=None, duree=None):
         "debut": maintenant,
         "fin_prevue": maintenant + duree * 60,
         "echeance": None,
+        "graces": 0,           # retours du joueur attendu deja recompenses, voir pp_rearmer
         "version": 0,
         "message": "La partie commence : à " + noms[0] + " de lancer les dés.",
         "classement": None,
@@ -1676,9 +1678,10 @@ def pp_attendu(etat):
 
 
 def pp_armer(etat, maintenant=None):
-    """Recalcule l echeance. A appeler aussi quand un joueur part ou revient."""
+    """Recalcule l echeance apres un coup joue. Pour un depart ou un retour : pp_rearmer."""
     if maintenant is None:
         maintenant = time.time()
+    etat["graces"] = 0
     att = pp_attendu(etat)
     if att is None:
         etat["echeance"] = None
@@ -1687,6 +1690,25 @@ def pp_armer(etat, maintenant=None):
     if etat["partis"][joueur]:
         delai = PP_DELAI_ABSENT
     etat["echeance"] = maintenant + delai
+
+
+def pp_rearmer(etat, index, maintenant=None):
+    """
+    Le joueur index vient de partir ou de revenir. Si c est lui que la table
+    attend : delai court s il part, normal s il revient. Un wifi qui saute en
+    boucle ne doit pas figer la table : un depart ne repousse jamais
+    l echeance, et un retour ne la repousse que PP_RETOURS_MAX fois.
+    """
+    if maintenant is None:
+        maintenant = time.time()
+    att = pp_attendu(etat)
+    if att is None or att[0] != index:
+        return
+    if etat["partis"][index]:
+        etat["echeance"] = min(etat["echeance"], maintenant + PP_DELAI_ABSENT)
+    elif etat["graces"] < PP_RETOURS_MAX:
+        etat["graces"] += 1
+        etat["echeance"] = maintenant + att[1]
 
 
 def pp_prochaine_echeance(etat):

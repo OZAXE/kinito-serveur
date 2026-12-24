@@ -381,11 +381,11 @@ def _configurer(etat, nom, message, maintenant, rng, config):
     if "gorgees_publiques" in message:
         etat["gorgees_publiques"] = bool(message["gorgees_publiques"])
     if "dosage" in message:
-        if message["dosage"] not in config["gorgees"]["dosages"]:
+        if message["dosage"] not in list(config["gorgees"]["dosages"]):
             return _erreur(nom, "Dosage inconnu.")
         etat["dosage"] = message["dosage"]
     if "plafond" in message:
-        if message["plafond"] not in config["gorgees"]["plafonds"]:
+        if message["plafond"] not in list(config["gorgees"]["plafonds"]):
             return _erreur(nom, "Plafond inconnu.")
         etat["plafond"] = message["plafond"]
     if "unite" in message:

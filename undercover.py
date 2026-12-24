@@ -181,7 +181,7 @@ def mot_trouve(proposition, mot_civil, mot_undercover):
 def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=None,
                    points=None, deja=None):
     n = len(noms)
-    if famille not in UC_FAMILLES:
+    if not isinstance(famille, str) or famille not in UC_FAMILLES:
         famille = UC_FAMILLE_DEFAUT
     nb_u, nb_w = _entier(nb_undercover), _entier(nb_white)
     message = "Découvrez votre mot en secret."
@@ -700,7 +700,11 @@ def uc_joueur_revenu(etat, index, maintenant):
 def _rearmer(etat, index, maintenant):
     phase = etat["phase"]
     if phase == "indices" and _orateur(etat) == index:
+        avant = etat["echeance"]
         uc_armer(etat, maintenant)
+        # Departs et retours comptent tous les deux : chacun relancait le chrono.
+        if not scrutin.rallonge(etat, index, [etat["tour"], etat["departage"], etat["parole"]], 2 * scrutin.RALLONGES):
+            etat["echeance"] = min(avant, etat["echeance"])
     elif phase == "lecture":
         uc_armer(etat, maintenant)
     elif phase == "vote":

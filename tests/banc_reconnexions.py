@@ -44,7 +44,6 @@ import casino
 import menteur
 import picolopoly
 import jeux.kinito
-import jeux.picolopoly
 import serveur
 import telephone
 import undercover
@@ -101,7 +100,6 @@ def _armer_trace(etat, maintenant=None):
 
 
 picolopoly.pp_armer = _armer_trace
-jeux.picolopoly.pp_armer = _armer_trace
 
 PORT = int(os.environ.get("BANC_PORT", "18765"))
 BLOCAGE = 12          # secondes sans aucun progres = blocage
