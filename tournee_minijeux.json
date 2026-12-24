@@ -19,7 +19,7 @@
     {"id": "tranche_citron", "nom": "Tranche-Citron", "regle": "Tranche les fruits qui sautent d'un coup de doigt. Pastèque : +2. Une bouteille tranchée : -5 et 1 gorgée.", "duree": 22, "sens": "grand", "max": 300, "gorgees_max": 2},
     {"id": "chasse_mouches", "nom": "Chasse-Mouches", "regle": "Écrase les mouches avant qu'elles s'envolent. Pas les guêpes : -3.", "duree": 22, "sens": "grand", "max": 200},
     {"id": "addition", "nom": "L'Addition", "regle": "Trouve le bon total de la note, le plus de fois possible. Une erreur : -1 (3 erreurs : 1 gorgée).", "duree": 30, "sens": "grand", "max": 100, "gorgees_max": 1},
-    {"id": "tire_bouchon", "nom": "Tire-Bouchon", "regle": "Tourne le doigt en rond autour de la bouteille pour la déboucher. 3 bouteilles, le plus vite possible.", "duree": 30, "sens": "petit", "max": 60000},
+    {"id": "tire_bouchon", "nom": "Tire-Bouchon", "regle": "Tourne le doigt en rond autour de la bouteille, toujours dans le même sens, pour la déboucher. 3 bouteilles, le plus vite possible.", "duree": 30, "sens": "petit", "max": 60000},
     {"id": "bonneteau", "nom": "Bonneteau", "regle": "Suis la capsule sous les gobelets qui se mélangent, puis touche le bon. 5 manches.", "duree": 45, "sens": "grand", "max": 50},
     {"id": "saute_tabouret", "nom": "Saute-Tabouret", "regle": "Touche pour sauter par-dessus les tabourets. 3 chocs et c'est fini.", "duree": 25, "sens": "grand", "max": 100},
     {"id": "bon_cocktail", "nom": "La Bonne Couleur", "regle": "Touche la couleur de l'ENCRE, pas le mot écrit. Bonne réponse +1, mauvaise -1.", "duree": 25, "sens": "grand", "max": 100},
