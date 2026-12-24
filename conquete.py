@@ -224,7 +224,7 @@ def sw_initialiser(noms, maintenant, options=None):
     options = options or {}
     n = len(noms)
     vitesse = options.get("vitesse")
-    if vitesse not in SW_CONFIG["vitesses"]:
+    if not isinstance(vitesse, str) or vitesse not in SW_CONFIG["vitesses"]:
         vitesse = sw_vitesse_conseillee(n)
     v = SW_CONFIG["vitesses"][vitesse]
     # Choix de l hote s il est valable, sinon le nombre conseille pour ce nombre de joueurs

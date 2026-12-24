@@ -22,6 +22,7 @@ jobs:
       matrix:
         test: [presents_navigateur, profils_navigateur, salon_navigateur, retardataires_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
                tournee_duel_navigateur,
+               tournee_ensemble_navigateur,
                suivre_navigateur,
                blocages_navigateur, blocages_tables_navigateur,
                direct_navigateur,

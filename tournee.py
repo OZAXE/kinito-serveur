@@ -720,6 +720,27 @@ def _tirer_equipes(etat, m, rng):
     return [sorted(melange[:k]), sorted(melange[k:])]
 
 
+def _former_groupes(etat, m, rng):
+    """
+    Les mini-jeux faits pour jouer ensemble (champ « format » du catalogue).
+    Rend (equipes, ensemble) : « un_contre_tous » met l isole dans la premiere equipe ;
+    « equipes » coupe la table en deux ; « duos » fait des duos (un trio si le nombre est
+    impair). A 2 ou 3, un seul groupe : on joue ensemble contre un objectif.
+    """
+    melange = _presents(etat)
+    rng.shuffle(melange)
+    n = len(melange)
+    if m["format"] == "un_contre_tous":
+        return [melange[:1], sorted(melange[1:])], None
+    if m["format"] == "equipes":
+        return [sorted(melange[:n // 2]), sorted(melange[n // 2:])], None
+    if n < 4:
+        return None, melange
+    duos = [melange[k:k + 2] for k in range(0, n - n % 2, 2)]
+    duos[-1] += melange[n - n % 2:]
+    return duos, None
+
+
 def _lancer_minijeu(etat, ev, maintenant, rng=random):
     # Pas de redite tant que possible : on evite les mini-jeux joues recemment
     # (la moitie du catalogue), et toujours le dernier.
@@ -727,20 +748,78 @@ def _lancer_minijeu(etat, ev, maintenant, rng=random):
     garde = max(1, len(TR_MINIJEUX) // 2)
     exclus = set(recents[-garde:]) | {etat.get("dernier_minijeu")}
     choix = [m for m in TR_MINIJEUX if m["id"] not in exclus] or [m for m in TR_MINIJEUX if m["id"] != etat.get("dernier_minijeu")] or TR_MINIJEUX
+    # Ceux qui se jouent ensemble sont peu nombreux : on les fait sortir un peu plus souvent.
+    ensemble = [m for m in choix if m.get("format")]
+    if len(_presents(etat)) < 2:
+        choix = [m for m in choix if not m.get("format")] or choix
+    elif ensemble and rng.random() < _M["proba_ensemble"]:
+        choix = ensemble
     m = rng.choice(choix)
     recents.append(m["id"])
     del recents[:-len(TR_MINIJEUX)]
     etat["minijeu"] = {"id": m["id"], "nom": m["nom"], "regle": m["regle"], "duree": m["duree"],
                        "sens": m["sens"], "consignes": _M["consignes"], "graine": rng.randrange(1, 2 ** 31),
-                       "equipes": _tirer_equipes(etat, m, rng), "gorgees_max": m.get("gorgees_max", 0)}
+                       "equipes": None, "gorgees_max": m.get("gorgees_max", 0)}
+    if m.get("format"):
+        equipes, groupe = _former_groupes(etat, m, rng)
+        etat["minijeu"].update(equipes=equipes, ensemble=groupe, format=m["format"], objectif=m.get("objectif"))
+    else:
+        etat["minijeu"]["equipes"] = _tirer_equipes(etat, m, rng)
     etat["dernier_minijeu"] = m["id"]
     etat["scores"] = {}
     etat["gorgees_jeu"] = {}
     etat["phase"] = "minijeu"
     eq = etat["minijeu"]["equipes"]
-    etat["message"] = "Mini-jeu : " + m["nom"] + (" en équipes, " + str(len(eq[0])) + " contre " + str(len(eq[1])) if eq else "") + " !"
+    etat["message"] = "Mini-jeu : " + m["nom"] + _libelle_equipes(etat["minijeu"]) + " !"
     ev.append(_tous({"type": "tr_minijeu", "minijeu": etat["minijeu"]}))
     _armer(etat, maintenant)
+
+
+def _libelle_equipes(mj):
+    eq = mj["equipes"]
+    if mj.get("ensemble"):
+        return " tous ensemble"
+    if not eq:
+        return ""
+    if mj.get("format") == "duos":
+        return " en duos"
+    return " en équipes, " + str(len(eq[0])) + " contre " + str(len(eq[1]))
+
+
+def _moyenne(etat, eq):
+    notes = [etat["scores"][str(j)] for j in eq if str(j) in etat["scores"]]
+    return round(sum(notes) / len(notes), 2) if notes else None
+
+
+def _lignes_ensemble(etat, m, joueurs, groupe):
+    """A 2 ou 3, contre l objectif : reussi, chacun gagne des pieces ; rate, chacun boit."""
+    moyenne = _moyenne(etat, groupe)
+    reussi = moyenne is not None and moyenne >= m["objectif"]
+    lignes = [{"joueur": j, "score": etat["scores"].get(str(j)), "rang": 1 if reussi else 2,
+               "pieces": _M["ensemble_pieces"] if reussi else 0,
+               "boit": 0 if reussi else _boire(etat, "minijeu_dernier")} for j in groupe if j in joueurs]
+    return lignes, {"moyenne": moyenne, "objectif": m["objectif"], "reussi": reussi}
+
+
+def _lignes_duos(etat, joueurs, equipes):
+    """Les meilleurs se partagent la cagnotte, les derniers boivent, ceux du milieu gagnent quelques pieces."""
+    moyennes = [_moyenne(etat, eq) for eq in equipes]
+    notes = [-1 if v is None else v for v in moyennes]
+    haut, bas = max(notes), min(notes)
+    lignes = []
+    for k, eq in enumerate(equipes):
+        for j in eq:
+            if j not in joueurs:
+                continue
+            gain, boit = _M["egalite_equipes"], 0
+            if haut != bas and notes[k] == haut:
+                gain = _M["cagnotte_equipe"] // len(eq)
+            elif haut != bas and notes[k] == bas:
+                gain, boit = 0, _boire(etat, "minijeu_dernier")
+            lignes.append({"joueur": j, "score": etat["scores"].get(str(j)), "rang": 1 + sum(v > notes[k] for v in notes),
+                           "pieces": gain, "boit": boit, "equipe": k})
+    gagnantes = [k for k, v in enumerate(notes) if v == haut] if haut != bas else []
+    return lignes, {"moyennes": moyennes, "gagnante": gagnantes[0] if gagnantes else None, "gagnantes": gagnantes}
 
 
 def _lignes_chacun(etat, m, joueurs):
@@ -776,6 +855,9 @@ def _lignes_equipes(etat, m, joueurs, equipes):
     a, b = moyennes
     if a is None and b is None:
         gagnante = None
+    elif m.get("format") == "un_contre_tous":
+        # Le premier groupe est seul : c est le butin moyen des autres qui decide. Absent, il perd.
+        gagnante = 1 if a is None or (b is not None and b >= m["objectif"]) else 0
     elif a is None or b is None:
         gagnante = 1 if a is None else 0
     elif a == b:
@@ -802,7 +884,14 @@ def _classer_minijeu(etat, ev, maintenant):
     m = _minijeu(etat["minijeu"]["id"])
     joueurs = [j for j in range(etat["nb_joueurs"]) if str(j) in etat["scores"] or not etat["partis"][j]]
     equipes = etat["minijeu"].get("equipes")
-    if equipes:
+    groupe = etat["minijeu"].get("ensemble")
+    bilan_ensemble = None
+    if groupe:
+        lignes, bilan_ensemble = _lignes_ensemble(etat, m, joueurs, groupe)
+        bilan = None
+    elif equipes and m.get("format") == "duos":
+        lignes, bilan = _lignes_duos(etat, joueurs, equipes)
+    elif equipes:
         lignes, bilan = _lignes_equipes(etat, m, joueurs, equipes)
     else:
         lignes, bilan = _lignes_chacun(etat, m, joueurs)
@@ -811,16 +900,20 @@ def _classer_minijeu(etat, ev, maintenant):
         _gagner(etat, l["joueur"], l["pieces"])
         etat["gorgees"][l["joueur"]] += l["boit"] + l["boit_jeu"]
     if equipes:
-        gagnants = equipes[bilan["gagnante"]] if bilan["gagnante"] is not None else []
+        gagnantes = bilan.get("gagnantes", [] if bilan["gagnante"] is None else [bilan["gagnante"]])
+        gagnants = [j for k in gagnantes for j in equipes[k]]
     else:
         gagnants = [l["joueur"] for l in lignes if l["rang"] == 1 and l["score"] is not None]
     etat["resultat_minijeu"] = {"tour": etat["tour"], "minijeu": etat["minijeu"]["id"], "nom": etat["minijeu"]["nom"],
-                                "sens": m["sens"], "lignes": lignes, "equipes": equipes, "bilan_equipes": bilan}
+                                "sens": m["sens"], "lignes": lignes, "equipes": equipes, "bilan_equipes": bilan,
+                                "format": m.get("format"), "objectif": m.get("objectif"), "ensemble": bilan_ensemble}
     etat["historique"].append({"tour": etat["tour"], "minijeu": etat["minijeu"]["id"], "gagnants": gagnants})
     etat["phase"] = "resultats"
     etat["suivants"] = [False] * etat["nb_joueurs"]
     noms = etat["noms"]
-    if equipes and bilan["gagnante"] is None:
+    if groupe:
+        etat["message"] = "Objectif atteint, bien joué !" if bilan_ensemble["reussi"] else "Objectif raté : on trinque ensemble."
+    elif equipes and bilan["gagnante"] is None:
         etat["message"] = "Égalité entre les équipes !"
     elif gagnants:
         etat["message"] = (", ".join(noms[j] for j in gagnants) + " gagne" + ("nt" if len(gagnants) > 1 else "")

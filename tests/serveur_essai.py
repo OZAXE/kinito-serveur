@@ -117,7 +117,8 @@ async def etat(code: str):
                "scores": e.get("scores"), "minijeu": e.get("minijeu"), "des": e.get("des"),
                "plateau": e.get("plateau"), "choix": e.get("choix"), "phase": e.get("phase"),
                "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case"),
-               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions")}
+               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions"),
+               "resultat_minijeu": e.get("resultat_minijeu")}
               if salon.get("jeu") == "tournee" else None,
         # Loup-Garou : les roles et la nuit en cours, pour jouer chaque role depuis les pages.
         "lg": {"roles": e.get("roles"), "vivants": e.get("vivants"), "nuit": e.get("nuit"), "jour": e.get("jour"),
@@ -260,8 +261,9 @@ async def tr_duel(code: str, jeu: str):
 
 
 @serveur.app.get("/test/tr_minijeu/{code}/{jeu}")
-async def tr_minijeu(code: str, jeu: str, equipes: int = 0):
-    """La Tournee : tout de suite ce mini-jeu, chacun pour soi ou (equipes=1) en deux equipes."""
+async def tr_minijeu(code: str, jeu: str, equipes: int = 0, duree: int = 0):
+    """La Tournee : tout de suite ce mini-jeu, chacun pour soi ou (equipes=1) en deux equipes.
+    duree : en secondes, plus court que le vrai."""
     import time as _t
     import tournee
     salon = serveur.salons.get(code)
@@ -270,7 +272,7 @@ async def tr_minijeu(code: str, jeu: str, equipes: int = 0):
         return {"ok": False}
     async with serveur.verrou(salon):
         tous, proba = tournee.TR_MINIJEUX, tournee._M["proba_equipes"]
-        tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = [m for m in tous if m["id"] == jeu], equipes
+        tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = [dict(m, duree=duree or m["duree"]) for m in tous if m["id"] == jeu], equipes
         ev = []
         try:
             tournee._lancer_minijeu(e, ev, _t.time())

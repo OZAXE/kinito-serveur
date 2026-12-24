@@ -774,6 +774,8 @@ def cerveau_pichenette(etat, i, mem):
 # du mini-jeu.
 # =============================================================
 def _tr_score(m):
+    if m.get("bot"):
+        return round(random.uniform(*m["bot"]))
     if m.get("sens") == "petit":
         # Temps (ms), erreurs... : plus petit = mieux.
         return round(m["max"] * random.uniform(0.04, 0.35))
