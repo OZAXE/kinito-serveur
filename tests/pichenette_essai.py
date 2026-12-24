@@ -47,6 +47,18 @@ def verifier_positions(palets, balle):
             assert math.hypot(xa - xb, ya - yb) >= (ra + rb) * 0.97, f"chevauchement {a} {b}"
 
 
+def verifier_decolle():
+    """Une capsule arretee enfoncee dans sa voisine contre la bande est reposee a cote."""
+    x = C["terrain"]["largeur"] / 2 - RP
+    r = P.simuler([[x, 0.2], [x - 0.09, 0.22]], [0, 0], [])
+    assert r["palets"] != [[x, 0.2], [x - 0.09, 0.22]]
+    verifier_positions(r["palets"], r["balle"])
+    pos = [[x, 0.2], [x - 1.8 * RP, 0.2], [0.0, 0.0]]
+    assert P._decoller(pos, [RP, RP, RB], [1.0, 1.0, 1.0], [])
+    verifier_positions(pos[:2], pos[2])
+    assert not P._decoller(pos, [RP, RP, RB], [1.0, 1.0, 1.0], []), "rien a decoller : rien ne bouge"
+
+
 def verifier_formations():
     assert len(C["formations"]) == 6
     for f in C["formations"]:
@@ -608,6 +620,7 @@ def main():
     parties = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     verifier_formations()
     verifier_physique()
+    verifier_decolle()
     verifier_objets()
     verifier_retardataires()
     verifier_temps()

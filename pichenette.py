@@ -214,6 +214,19 @@ def _place_libre(pos, ray, i, murs):
     return None
 
 
+def _decoller(pos, ray, inv, murs):
+    """A l arret, plus aucun chevauchement visible (plus de 1 %)."""
+    bouge = False
+    for i in range(len(pos)):
+        if inv[i] and any(j != i and math.hypot(p[0] - pos[i][0], p[1] - pos[i][1]) < 0.99 * (ray[i] + ray[j])
+                          for j, p in enumerate(pos)):
+            xy = _place_libre(pos, ray, i, murs)
+            if xy is not None:
+                pos[i] = xy
+                bouge = True
+    return bouge
+
+
 def _separer(pos, ray, inv, murs, tours=4):
     """Avant le tir : on decolle ce qui se chevauche (gardien XXL qui grossit...)."""
     m = len(pos)
@@ -522,6 +535,10 @@ def simuler(palets, balle, tirs, opts=None):
                 bouge = True
         if bouge:
             images.append(image())
+    # Capsule coincee contre la bande (par un gardien XXL surtout) et arretee un
+    # peu enfoncee dans sa voisine : on la pose a la place libre la plus proche.
+    if but is None and _decoller(pos, ray, inv, murs):
+        images.append(image())
     # Capsule arretee dans une cage : on la ressort juste devant la ligne,
     # pour qu elle ne bouche pas le but (image en plus pour le replay).
     if but is None and _sortir_des_cages(pos, n, ray):
