@@ -72,7 +72,7 @@ def pf_asseoir(salon, _joueur=None):
     absents = sum(etat["partis"])
     assis = asseoir_spectateurs(salon, PF_JOUEURS_MAX - absents, pf_ajouter_joueur)
     if assis and etat["phase"] == "formation":
-        pf_faire_entrer(etat)
+        pf_faire_entrer(etat, time.time())
     return assis
 
 
