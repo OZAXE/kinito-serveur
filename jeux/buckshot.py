@@ -3,7 +3,9 @@ Buckshot en ligne : actions recues, minuteurs et messages. Les regles sont ici a
 """
 import random
 
-from jeux.table import bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler
+from jeux.table import (
+    asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler,
+)
 
 
 # =============================================================
@@ -76,8 +78,27 @@ def bt_initialiser(nb_joueurs):
 
 
 def bt_absents(salon):
-    """Index des places laissees vides en cours de partie (joueur parti)."""
-    return {j["index"] for j in salon["joueurs"] if j.get("parti")}
+    """
+    Index des places laissees vides en cours de partie (joueur parti). Sans les
+    spectateurs partis : comptes, ils faisaient croire la table deserte, et la
+    main restait a un absent.
+    """
+    nb = salon["etat"]["nb_joueurs"]
+    return {j["index"] for j in salon["joueurs"] if j.get("parti") and j["index"] < nb}
+
+
+def bt_ajouter_joueur(etat, nom):
+    etat["nb_joueurs"] += 1
+    etat["gorgees"].append(0)
+    etat["objets"].append(None)
+    etat["menottes"].append(False)
+    etat["dernier_reel"].append(0)
+    etat["message"] = nom + " rejoint la partie."
+
+
+def bt_asseoir(salon):
+    """Ceux qui regardent s assoient s il reste des places. A l appelant d envoyer les index."""
+    return asseoir_spectateurs(salon, BT_JOUEURS_MAX, bt_ajouter_joueur)
 
 
 def bt_le_plus_vide(etat, absents=()):
@@ -134,19 +155,20 @@ async def bt_envoyer_index(code_salon, salons):
 async def bt_demarrer(code_salon, salons, diffuser):
     """Demarre une partie Buckshot (le createur du salon lance)."""
     salon = salons[code_salon]
-    # Rejouer : les places vides de la partie finie ne sont pas redistribuees.
-    if any(j.get("parti") for j in salon["joueurs"]):
-        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
-        for i, j in enumerate(salon["joueurs"]):
-            j["index"] = i
-        await envoyer_indices(code_salon)
-    nb = len(salon["joueurs"])
+    # Compter avant de toucher aux places : un lancement refuse laisse la partie finie intacte.
+    nb = sum(1 for j in salon["joueurs"] if not j.get("parti"))
     if nb < 2:
         await diffuser(code_salon, {"type": "erreur", "message": "Buckshot demande au moins 2 joueurs."})
         return
     if nb > BT_JOUEURS_MAX:
         await diffuser(code_salon, {"type": "erreur", "message": "Buckshot se joue à 8 joueurs maximum."})
         return
+    # Rejouer : les places vides de la partie finie ne sont pas redistribuees.
+    if len(salon["joueurs"]) > nb:
+        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
+        for i, j in enumerate(salon["joueurs"]):
+            j["index"] = i
+        await envoyer_indices(code_salon)
     salon["etat"] = bt_initialiser(nb)
     salon["jeu"] = "buckshot"
     salon["etat"]["chargeur"] = bt_le_plus_vide(salon["etat"])
@@ -377,6 +399,10 @@ async def bt_manche_fin(code_salon, salons, diffuser):
             manche[j["nom"]] = etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
     etat["gorgees_signalees"] = list(etat["gorgees"])
     await signaler(code_salon, "buckshot", "manche", details={"gorgees": manche})
+    # Une place s est liberee pendant la manche : celui qui regardait s assoit.
+    if not finie and bt_asseoir(salon):
+        await envoyer_indices(code_salon)
+        await diffuser(code_salon, bt_etat_public(salon))
 
 
 async def bt_joueur_parti(code_salon, index):
@@ -392,9 +418,11 @@ async def bt_joueur_parti(code_salon, index):
     etat = salon["etat"]
     if index >= etat["nb_joueurs"]:
         return      # un spectateur ne tenait aucune place
-    absents = bt_absents(salon)
-    if len(absents) >= etat["nb_joueurs"]:
-        return      # plus personne : le salon va etre libere
+    if len(bt_absents(salon)) >= etat["nb_joueurs"]:
+        # Il ne reste au plus que des spectateurs : ils reprennent la partie.
+        if etat["phase"] == "fin" or not bt_asseoir(salon):
+            return      # plus personne : le salon va etre libere
+        await envoyer_indices(code_salon)
 
     message = bt_debloquer(salon)
     if message is None:

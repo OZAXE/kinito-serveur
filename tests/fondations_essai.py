@@ -524,6 +524,22 @@ async def essai_places_et_retours():
             await entrer(code, "Onze")
         verifier(salon["etat"]["noms"][8:] == ["Dix"] and dix["index"] == 8, "  une place se libere : le premier qui attend s assoit")
         serveur.salons.clear()
+    # Picopoly : les huit assis partent, seul un spectateur reste. Il prend la suite.
+    await serveur.demarrage(StockageMemoire())
+    code = (await serveur.creer_salon())["code"]
+    assis = [await entrer(code, "P%d" % k) for k in range(8)]
+    await envoyer(code, assis[0][0], {"type": "pp_demarrer"})
+    salon = serveur.salons[code]
+    await entrer(code, "Neuf")
+    async with serveur.verrou(salon):
+        for j, w in assis[:7]:
+            await serveur.depart(code, j, w)
+        verifier(salon["etat"]["nb_joueurs"] == 8, "picolopoly : tant qu un assis reste, le spectateur attend")
+        await serveur.depart(code, *assis[7])
+    verifier(salon["etat"]["noms"][8:] == ["Neuf"] and not salon["pp_minuteur"].done(),
+             "  toute la table partie : il s assoit et la partie continue")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
     # Un retour (page rechargee) se voit chez les autres, sinon « Rejouer » et le poker restaient bloques a deux.
     for jeu, debut, etat in (("casino", "cs_demarrer", "cs_etat"), ("tournee", "tr_demarrer", "tr_etat")):
         await serveur.demarrage(StockageMemoire())
@@ -538,6 +554,32 @@ async def essai_places_et_retours():
         await entrer(code, "Max")
         vus = [m["partis"] for m in wl.recus if m.get("type") == etat]
         verifier(not vus[-1][1], "  Max revient : Lea le revoit a table")
+        serveur.salons.clear()
+
+
+async def essai_rejouer_a_trop_peu():
+    print("« Rejouer » refusé faute de joueurs : la table garde ses numéros")
+    # Avant, le refus arrivait après le retrait des absents : au retour, deux joueurs avaient le même numéro.
+    for jeu, debut in (("undercover", "uc_demarrer"), ("justepinte", "jp_demarrer")):
+        await serveur.demarrage(StockageMemoire())
+        code = (await serveur.creer_salon())["code"]
+        nb = 3
+        assis = [await entrer(code, "P%d" % k) for k in range(nb)]
+        await envoyer(code, assis[0][0], {"type": debut})
+        salon = serveur.salons[code]
+        verifier(salon["jeu"] == jeu, f"  {jeu} démarre à {nb}")
+        serveur.arreter_minuteurs(salon)
+        salon["etat"].update(phase="fin", termine=True, partie_terminee=True)
+        verifier(serveur.JEUX[jeu].peut_relancer(salon["etat"]), "    la partie est finie, « Rejouer » est permis")
+        async with serveur.verrou(salon):
+            for j, ws in assis[:-1]:
+                await serveur.depart(code, j, ws)
+        await envoyer(code, assis[-1][0], {"type": debut, "remplacer": True})
+        for k in range(nb - 1):
+            await entrer(code, "P%d" % k)
+        index = [j["index"] for j in salon["joueurs"]]
+        verifier(sorted(index) == list(range(nb)), f"    tout le monde revient : numéros {index}")
+        serveur.arreter_minuteurs(salon)
         serveur.salons.clear()
 
 
@@ -683,6 +725,7 @@ async def principal():
     await essai_tables()
     await essai_changer_de_jeu_apres_abandon()
     await essai_places_et_retours()
+    await essai_rejouer_a_trop_peu()
     await essai_retardataires()
     await essai_retardataires_au_tour_suivant()
     await essai_retours_en_partie()

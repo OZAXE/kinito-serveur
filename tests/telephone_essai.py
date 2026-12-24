@@ -65,7 +65,9 @@ def verifier_secret(etat, maintenant):
     # Le detail des albums deja passes n est pas renvoye non plus (seul l album courant).
     if phase in ("revelation", "resultat_album"):
         r = etat["revelation"]
-        assert T._meneur(etat) == (etat["hote"] if etat["partis"][r["album"]] else r["album"])
+        auteur = etat["albums"][r["album"]][0]["auteur"]
+        auteur = r["album"] if auteur is None else auteur
+        assert T._meneur(etat) == (etat["hote"] if etat["partis"][auteur] else auteur)
         for a in range(r["album"]):
             for c in etat["albums"][a]:
                 s = json.dumps(c["contenu"], ensure_ascii=False)
@@ -98,11 +100,10 @@ def verifier_secret(etat, maintenant):
 def verifier(etat):
     n = etat["nb_joueurs"]
     phase = etat["phase"]
-    if phase != "fin" and phase != "pret":
-        if phase in ("revelation", "resultat_album") and not etat["revelation"]["auto"]:
-            assert etat["echeance"] is None
-        else:
-            assert etat["echeance"] is not None, "la table attend toujours quelque chose (" + phase + ")"
+    if phase != "fin":
+        # Une revelation a l arret attend quelqu un, puis donne la main a tout le monde.
+        assert (etat["echeance"] is None) == etat["relais"], "la table attend toujours quelque chose (" + phase + ")"
+        assert not etat["relais"] or phase in ("pret", "revelation", "resultat_album")
     if phase == "etape":
         k = etat["etape"]
         for a, album in enumerate(etat["albums"]):
@@ -361,6 +362,29 @@ def scenario_envoi_en_retard():
     print("  Envoi en retard : ok")
 
 
+def scenario_coupures():
+    """L hote pose son telephone, un autre se reconnecte en boucle : la partie avance quand meme."""
+    e = T.td_initialiser(["A", "B", "C"], 0.0, hote=0, source="banque")
+    t = 0.0
+    while e["phase"] == "etape":
+        T.td_joueur_parti(e, 1, t)
+        T.td_joueur_revenu(e, 1, t + 1)
+        t += 5
+        T.td_expirer(e, t)
+        assert t < 400, "les reconnexions en boucle repoussent la fin de l etape"
+    relais = TD_CONFIG["revelation"]["relais"]
+    for typ in ("td_reveler", "td_suivant"):
+        # A (l hote, et le meneur du premier album) ne touche plus a rien.
+        assert T.td_action(e, 2, {"type": typ}, t)[0]["msg"]["type"] == "erreur"
+        t += relais + 1
+        T.td_expirer(e, t)
+        assert T.td_etat_public(e, t)["relais"] and T.td_prochaine_echeance(e) is None
+        T.td_action(e, 2, {"type": typ}, t)
+        assert not e["relais"], "un appui, et la main revient au meneur"
+    assert e["phase"] == "revelation" and e["revelation"]["montre"] == 2
+    print("  coupures et hote endormi : ok")
+
+
 def scenario_retardataire():
     etat = T.td_initialiser(["A", "B", "C"], 0.0, source="libre", rng=random.Random(4))
     etat["fin_etape"], etat["echeance"] = 5.0, 7.5
@@ -436,6 +460,7 @@ def main():
     scenario_knockoff()
     scenario_speedrun()
     scenario_envoi_en_retard()
+    scenario_coupures()
     scenario_retardataire()
     scenario_pages_vides()
     scenario_vote_final()

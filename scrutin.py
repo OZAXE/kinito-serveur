@@ -19,11 +19,27 @@ DELAI_CLOTURE = 5
 DELAI_ABSENT = 20
 PROLONGATION = 60
 PROLONGATIONS = 2
+RALLONGES = 2           # retours d un meme telephone qui rendent du temps, par attente
+
+
+def rallonge(etat, index, attente, fois=RALLONGES):
+    """
+    Un absent revient : lui rend-on du temps ? Oui, mais pas sans fin. Un
+    telephone qui part et revient toutes les 10 secondes (reseau faible, joueur
+    qui passe d une appli a l autre) repoussait l echeance a chaque retour, et
+    toute la table attendait pour toujours. attente : ce qu on attend
+    (phase, manche...) ; une nouvelle attente remet le compte a zero.
+    """
+    r = etat.get("rallonges")
+    if r is None or r["attente"] != attente:
+        r = etat["rallonges"] = {"attente": attente, "fois": {}}
+    r["fois"][str(index)] = r["fois"].get(str(index), 0) + 1
+    return r["fois"][str(index)] <= fois
 
 
 def ouvrir(etat, maintenant, duree):
     etat["scrutin"] = {"limite": maintenant + duree, "absent_depuis": None, "cloture": None,
-                       "pause": False, "prolongations": PROLONGATIONS}
+                       "pause": False, "prolongations": PROLONGATIONS, "retours": {}}
     etat["echeance"] = maintenant + duree
 
 
@@ -71,8 +87,11 @@ def prolonger(etat, maintenant):
 
 
 def revenir(etat, index, maintenant):
-    """Un absent revient sans avoir vote : il a le temps de le faire."""
+    """Un absent revient sans avoir vote : il a le temps de le faire (RALLONGES fois par vote)."""
     s = etat["scrutin"]
+    s["retours"][str(index)] = s["retours"].get(str(index), 0) + 1
+    if s["retours"][str(index)] > RALLONGES:
+        return
     s["limite"] = max(s["limite"], maintenant + DELAI_ABSENT)
 
 

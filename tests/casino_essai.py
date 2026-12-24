@@ -199,6 +199,58 @@ def essai_tournoi():
     assert etat["phase"] == "fin" and etat["tournoi"]["gagnants"] == []
 
 
+def essai_coupures():
+    """Reconnexions en boucle et table entierement coupee : la partie avance, et personne n y gagne."""
+    for jeu in ("poker", "blackjack"):
+        etat = ouvrir(2, jeu)
+        if jeu == "blackjack":
+            C._paquet, vrai = lambda: ["5D", "6C", "7H", "4S"] * 13, C._paquet
+            for j in (0, 1):
+                C.cs_action(etat, j, {"type": "cs_bj_miser", "montant": 10}, 0)
+                C.cs_action(etat, j, {"type": "cs_pret"}, 0)
+            C._paquet = vrai
+            C.cs_action(etat, 1, {"type": "cs_bj_rester"}, 0)
+        i, t = C.cs_attendus(etat)[0], 0
+        while i in C.cs_attendus(etat):
+            C.cs_joueur_parti(etat, i, t)
+            C.cs_joueur_revenu(etat, i, t + 1)
+            t += 2
+            C.cs_expirer(etat, t)
+            assert t < 40, jeu + " : un telephone qui se reconnecte en boucle bloque la table"
+    # Tournoi : toute la table se coupe 20 min. Le premier revenu ne gagne pas tout seul.
+    etat = ouvrir(3, "roulette", "tournoi")
+    for j in range(3):
+        C.cs_joueur_parti(etat, j, 600.0)
+    C.cs_joueur_revenu(etat, 1, 1800.0)
+    C.cs_expirer(etat, 1801.0)
+    assert etat["phase"] == "mises" and etat["tournoi"]["fin"] == C.CS_TOURNOI_DUREE + 1200
+    assert C.cs_etat_public(etat, 1800.0)["tournoi"]["reste"] == C.CS_TOURNOI_DUREE - 600
+
+
+def essai_regles_tournoi():
+    """Choix d Enzo (24/12) : la mise minimum suit les blinds, et un joueur coupe a la fin peut gagner."""
+    etat = ouvrir(2, "poker", "tournoi")
+    C.cs_action(etat, etat["t"]["courant"], {"type": "cs_pk_coucher"}, 0)
+    etat["jetons"] = [5000, 5000]
+    C.cs_expirer(etat, 1000.0)                  # donne suivante, blinds 100/200
+    t = etat["t"]
+    while t["tour"] == "preflop":
+        C.cs_action(etat, t["courant"], {"type": "cs_pk_suivre"}, 1001.0)
+    i = t["courant"]
+    assert t["tour"] == "flop" and t["relance_min"] == 200
+    assert C.cs_action(etat, i, {"type": "cs_pk_relancer", "montant": 199}, 1002.0)[0]["msg"]["type"] == "erreur"
+    C.cs_action(etat, i, {"type": "cs_pk_relancer", "montant": 200}, 1002.0)
+    assert t["mise_max"] == 200
+    # Le meneur est deconnecte au dernier coup ; un autre absent a trop peu joue.
+    etat = ouvrir(3, "roulette", "tournoi")
+    etat["jetons"] = [1500, 1200, 3000]
+    etat["tournoi"].update(coups=10, joues=[6, 10, 4])
+    C.cs_joueur_parti(etat, 0, 1190.0)
+    C.cs_joueur_parti(etat, 2, 1190.0)
+    C.cs_expirer(etat, C.CS_TOURNOI_DUREE + 0.1)
+    assert etat["phase"] == "fin" and etat["tournoi"]["gagnants"] == [0], etat["tournoi"]
+
+
 def essai_split():
     """Une paire de 8 separee : deux mains, deux mises, jouees l une apres l autre."""
     etat = C.cs_initialiser(["A"], 0)
@@ -408,7 +460,7 @@ def soiree(n, graine):
         avant = etat["bilan"]["num"] if etat["bilan"] else 0
         r = random.random()
         if r < 0.02 and etat["nb_joueurs"] < C.CS_JOUEURS_MAX:
-            C.cs_ajouter_joueur(etat, "N%d" % etat["nb_joueurs"])
+            C.cs_ajouter_joueur(etat, "N%d" % etat["nb_joueurs"], t)
             banque["total"] += C.CS_JETONS_DEPART
         elif r < 0.05:
             j = random.randrange(etat["nb_joueurs"])
@@ -439,6 +491,8 @@ def soiree(n, graine):
 def main():
     essais_mains()
     essai_tous_passent()
+    essai_coupures()
+    essai_regles_tournoi()
     totaux = {"roulette": 0, "blackjack": 0, "poker": 0}
     nb = 0
     for n in range(1, 9):

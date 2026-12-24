@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Le moteur de Picolopoly vit dans son propre fichier : c est un Monopoly
 # complet, et il est pur (ni reseau ni asyncio), donc testable hors ligne.
 from picolopoly import (
-    PP_CASES, PP_JOUEURS_MIN, PP_JOUEURS_MAX, pp_ajouter_joueur, pp_etat_public,
+    PP_CASES, PP_JOUEURS_MIN, PP_JOUEURS_MAX, pp_ajouter_joueur, pp_etat_public, pp_rearmer,
 )
 # Menteur (bluff aux cartes + roulette) : meme principe, moteur pur a part.
 from menteur import (
@@ -87,9 +87,9 @@ from jeux.table import (
 )
 from jeux.kinito import (
     KN_JOUEURS_MAX,
-    SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito, joueur_suivant,
+    SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito,
     kinito_abandonner, kinito_annoncer, kinito_joueur_parti, kinito_lancer,
-    kinito_nouvelle_manche, kinito_parier, kinito_reaction, kinito_reprendre,
+    kinito_nouvelle_manche, kinito_parier, kinito_reacteur, kinito_reaction, kinito_reprendre,
 )
 from jeux.beerbattle import (
     BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_asseoir, bb_attaquer, bb_dame, bb_demarrer,
@@ -97,11 +97,11 @@ from jeux.beerbattle import (
     bb_programmer_seul, bb_ramasser, bb_revenu,
 )
 from jeux.buckshot import (
-    BT_JOUEURS_MAX, bt_composer, bt_demarrer, bt_etat_public, bt_jouer_objet, bt_joueur_parti,
+    BT_JOUEURS_MAX, bt_asseoir, bt_composer, bt_demarrer, bt_etat_public, bt_jouer_objet, bt_joueur_parti,
     bt_revenu, bt_tirer,
 )
 from jeux.picolopoly import (
-    pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
+    pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
 from vote import Votes, noter_joue
@@ -163,6 +163,7 @@ ouvertures_ip = Fenetre(OUVERTURES_PAR_IP)
 requetes_ip = Fenetre(REQUETES_PAR_IP)
 creations_ip = Fenetre(CREATIONS_PAR_IP)
 rates_ip = Fenetre(RATES_PAR_IP)
+rates_codes = Fenetre(1)        # (adresse, code) : le meme code inexistant ne compte qu une fois par minute
 
 
 def _ip_requete(request):
@@ -182,10 +183,14 @@ def deviner_bloque(ip, code):
     de RATES_PAR_IP par minute, cette adresse ne recoit plus que « n existe pas »
     (y compris pour un code qui existe) : parcourir les 456 976 codes a 4 lettres
     prendrait des semaines au lieu de quelques heures.
+    Redemander le MEME code ne devine rien et ne compte qu une fois : apres un
+    redemarrage du serveur, vingt telephones sur le meme wifi relisaient leur
+    soiree oubliee, et toute la maison etait bloquee pendant une minute.
     """
     if rates_ip.plein(ip):
         return True
-    if not soiree_existe(soiree_de(code)):
+    soiree = soiree_de(code)
+    if ip is not None and not soiree_existe(soiree) and rates_codes.autoriser((ip, soiree)):
         rates_ip.autoriser(ip)
     return False
 
@@ -660,15 +665,7 @@ def _buckshot_arrivee(salon, joueur):
     # une place tout de suite, verre vide
     # (il sera le chargeur de la prochaine manche) et sans objet jusqu a
     # la prochaine distribution. Au-dela de 8 presents, il regarde.
-    etat_courant = salon["etat"]
-    presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-    if presents <= BT_JOUEURS_MAX and joueur["index"] == etat_courant["nb_joueurs"]:
-        etat_courant["nb_joueurs"] += 1
-        etat_courant["gorgees"].append(0)
-        etat_courant["objets"].append(None)
-        etat_courant["menottes"].append(False)
-        etat_courant["dernier_reel"].append(0)
-        etat_courant["message"] = joueur["nom"] + " rejoint la partie."
+    if bt_asseoir(salon):
         bt_revenu(salon)      # la main etait peut-etre restee a un absent
 
 
@@ -682,7 +679,7 @@ def _picolopoly_arrivee(salon, joueur):
 def _casino_arrivee(salon, joueur):
     # Casino : on s assoit a tout moment avec ses jetons de depart, et on
     # joue des le coup suivant.
-    asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
+    asseoir_spectateurs(salon, CS_JOUEURS_MAX, lambda etat, nom: cs_ajouter_joueur(etat, nom, time.time()))
 
 
 def _mime_arrivee(salon, joueur):
@@ -802,7 +799,7 @@ async def _kinito_instantane(code_salon, joueur, complet, nouveau):
             "scores_possibles": SCORES_ANNONCABLES,
             "premiere_annonce": etat["premiere_annonce"],
         })
-    elif phase == "reaction" and joueur_suivant(etat, etat["joueur_courant"]) == idx:
+    elif phase == "reaction" and kinito_reacteur(etat) == idx:
         nom_annonceur = noms[etat["joueur_courant"]]
         await envoyer(joueur, {
             "type": "annonce",
@@ -874,12 +871,11 @@ async def _picolopoly_instantane(code_salon, joueur, complet, nouveau):
     idx = joueur["index"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Retour ou arrivee : le plateau a lui seul, l etat a tous (la table a
-    # pu s agrandir). Le revenant n est plus absent : on lui rend un
-    # delai normal au lieu de celui, tres court, qui joue a sa place.
+    # pu s agrandir). Son delai lui a deja ete rendu par _pp_revenu ; le
+    # refaire ici laissait gagner du temps en rechargeant la page.
     if complet:
         await envoyer(joueur, {"type": "pp_demarree", "joueurs": noms, "plateau": PP_CASES})
     if complet or nouveau:
-        pp_rearmer_si_attendu(etat, idx)
         await pp_publier(code_salon, [])
     else:
         await envoyer(joueur, pp_etat_public(etat, time.time()))
@@ -1209,7 +1205,7 @@ def nettoyer(maintenant=None):
     for soiree, v in list(_verrous_soirees.items()):
         if not v.locked() and not soiree_existe(soiree) and not abonnes_soirees.get(soiree):
             del _verrous_soirees[soiree]
-    for limite in (ouvertures_ip, requetes_ip, creations_ip, rates_ip):
+    for limite in (ouvertures_ip, requetes_ip, creations_ip, rates_ip, rates_codes):
         limite.purger()
     profils.verifier_tables(_table_active)
 
@@ -1378,7 +1374,7 @@ def _pp_revenu(code_salon, salon, idx):
     if idx < len(etat.get("partis", [])):
         etat["partis"][idx] = False
         etat["version"] += 1
-        pp_rearmer_si_attendu(etat, idx)
+        pp_rearmer(etat, idx)
 
 
 def _mt_revenu(code_salon, salon, idx):
@@ -1511,7 +1507,7 @@ async def _cs_parti(code_salon, index):
     if index < etat["nb_joueurs"]:
         evenements = cs_joueur_parti(etat, index, time.time())
         # Une place se libere : le premier spectateur s assoit.
-        if asseoir_spectateurs(salons[code_salon], CS_JOUEURS_MAX, cs_ajouter_joueur):
+        if asseoir_spectateurs(salons[code_salon], CS_JOUEURS_MAX, lambda etat, nom: cs_ajouter_joueur(etat, nom, time.time())):
             await envoyer_indices(code_salon)
         await cs_publier(code_salon, evenements)
 
@@ -1711,13 +1707,16 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
                 else:
                     await diffuser(code_salon, refus)
                 return
-            presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-            if not (jeu.min_joueurs <= presents <= jeu.max_joueurs):
-                borne = (f"de {jeu.min_joueurs} à {jeu.max_joueurs} joueurs"
-                         if jeu.max_joueurs < 99 else f"a partir de {jeu.min_joueurs} joueurs")
-                await diffuser(code_salon, {"type": "erreur",
-                                            "message": f"{jeu.titre} se joue {borne} ({presents} présents)."})
-                return
+        # Aussi pour « Rejouer » : refuse apres avoir retire les absents, le jeu laissait
+        # a l ecran de fin deux joueurs sous le meme numero des qu un absent revenait.
+        presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
+        if not (jeu.min_joueurs <= presents <= jeu.max_joueurs):
+            borne = (f"de {jeu.min_joueurs} à {jeu.max_joueurs} joueurs"
+                     if jeu.max_joueurs < 99 else f"a partir de {jeu.min_joueurs} joueurs")
+            await diffuser(code_salon, {"type": "erreur",
+                                        "message": f"{jeu.titre} se joue {borne} ({presents} présents)."})
+            return
+        if salon.get("jeu") != nom:
             await terminer_jeu(code_salon, "remplace")
     avant = salon.get("etat")
     if joueur is not None:

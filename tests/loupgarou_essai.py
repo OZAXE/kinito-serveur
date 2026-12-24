@@ -230,8 +230,11 @@ def jouer(rnd, n):
     elif v == "ange":
         assert gagnants == {roles0.index("ange")} and not etat["vivants"][roles0.index("ange")]
     else:
-        assert v == "personne" and not vivants and not gagnants
-    assert {p["joueur"] for p in f["perdants"]} == set(range(n)) - gagnants
+        assert v == "personne" and not gagnants
+        # Des vivants, mais plus aucun de connecte depuis 5 minutes : partie arretee, personne ne boit.
+        assert not vivants or etat["deserte_depuis"] is not None and all(etat["partis"][k] for k in vivants)
+    perdants = set() if v == "personne" and vivants else set(range(n)) - gagnants
+    assert {p["joueur"] for p in f["perdants"]} == perdants
     return v, vus
 
 
@@ -859,6 +862,32 @@ def scenario_chasseur_revient():
     assert etat["echeance"] >= 1001.0 + L.LG_CONFIG["delais"]["retour"], etat["echeance"]
 
 
+def scenario_plus_de_vivant_connecte():
+    """Il ne reste qu un fantome devant l ecran : la partie tournait a vide, sans fin."""
+    etat = partie(["loup"] + ["villageois"] * 6)
+    tous_prets(etat)
+    faire_nuit(etat, {0: 6})
+    for i in range(6):
+        L.lg_joueur_parti(etat, i, 0)
+    while etat["nuit"] < 3:
+        t = etat["echeance"]
+        L.lg_expirer(etat, t)
+    # Un vivant repasse en cours de route : le compte repart de zero.
+    L.lg_joueur_revenu(etat, 1, t)
+    while etat["nuit"] < 4:
+        t = etat["echeance"]
+        L.lg_expirer(etat, t)
+    assert etat["deserte_depuis"] is None
+    L.lg_joueur_parti(etat, 1, t)
+    avant, debut = list(etat["gorgees"]), t
+    while etat["phase"] != "fin":
+        t = etat["echeance"]
+        L.lg_expirer(etat, t)
+        assert t < debut + 500, "la partie tourne a vide"
+    assert etat["final"]["vainqueur"] == "personne" and t >= debut + L.DESERTE_MAX
+    assert etat["gorgees"] == avant and etat["final"]["perdants"] == [], "personne ne boit"
+
+
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     verifier_composition()
@@ -884,6 +913,7 @@ def main():
     scenario_ange_nuit_2()
     scenario_assassin_mordu()
     scenario_chasseur_revient()
+    scenario_plus_de_vivant_connecte()
     rnd = random.Random(2026)
     bilan = {}
     phases = set()

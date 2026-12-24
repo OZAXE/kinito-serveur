@@ -19,6 +19,9 @@ Regles :
   - Phase « tour » : lui seul voit le mot. Trouve : 1 point pour l equipe.
     Passe : le mot va au bout de la pile. Faute (mot interdit dit, ou son
     pendant le mime) : le mot va au bout de la pile et il boit 1.
+  - Abandon : quand il reste 3 mots au plus, celui qui joue peut en retirer un
+    que personne ne trouve (« Passer » le redonnait sans fin). Il quitte la
+    partie, sans point ni gorgee.
   - Pile vide : phase « manche ». L equipe derriere sur CETTE manche boit
     l ecart, 3 au plus, chacun. Puis la pile repart entiere.
   - Fin : l equipe qui a le plus de mots sur les trois manches gagne.
@@ -32,6 +35,7 @@ import os
 import random
 
 from mime_mots import MM_MOTS
+from scrutin import rallonge
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "mime_config.json"), encoding="utf-8") as _f:
@@ -114,7 +118,8 @@ def mm_initialiser(noms, maintenant, mots=None, deja=None):
         "equipes": [0] * n,
         "phase": "equipes",
         "manche": 0,
-        "mots": pile,               # SECRET : tous les mots de la partie
+        "nb_mots": len(pile),       # le reglage choisi ; un mot abandonne ne le change pas
+        "mots": pile,               # SECRET : tous les mots de la partie, sans les abandonnes
         "pile": [],                 # SECRET : ce qu il reste a trouver ; pile[0] est le mot montre
         "numero": 0,                # change a chaque mot montre : un double appui ne compte pas deux fois
         "deja": deja,
@@ -165,6 +170,10 @@ def _totaux(etat):
     return [sum(s[e] for s in etat["scores"]) for e in (0, 1)]
 
 
+def _abandon_permis(etat):
+    return etat["phase"] == "tour" and len(etat["pile"]) <= MM_CONFIG["abandon"]["restants_max"]
+
+
 def mm_etat_public(etat, maintenant):
     delai = None
     if etat["echeance"] is not None:
@@ -184,8 +193,9 @@ def mm_etat_public(etat, maintenant):
         "equipes": etat["equipes"],
         "phase": phase,
         "manche": min(etat["manche"] + 1, NB_MANCHES),
-        "nb_mots": len(etat["mots"]),
+        "nb_mots": etat["nb_mots"],
         "restants": len(etat["pile"]),
+        "abandon": _abandon_permis(etat),
         "equipe": etat["equipe"],
         "joueur": etat["joueur"],
         "ensuite": _prochain(etat, 1 - etat["equipe"]) if phase in ("pret", "tour") else None,
@@ -242,7 +252,7 @@ def _commencer_manche(etat, equipe, maintenant):
 
 
 def _tour_vide(etat):
-    """Personne ne joue plus pour de vrai (telephones poses) : on arrete la partie."""
+    """Un present n a pas lance son tour. Plusieurs de suite (telephones poses) : on arrete la partie."""
     etat["tours_vides"] += 1
     if etat["tours_vides"] < max(4, len(_presents(etat))):
         return False
@@ -255,11 +265,6 @@ def _finir_tour(etat, maintenant):
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
     random.shuffle(etat["pile"])          # le mot reste en plan ne sort pas a coup sur en premier
-    if not (t["trouves"] or t["passes"] or t["fautes"]):
-        if _tour_vide(etat):
-            return
-    else:
-        etat["tours_vides"] = 0
     _preparer_tour(etat, 1 - t["equipe"], maintenant)
 
 
@@ -345,6 +350,7 @@ def _commencer(etat, ev, i, message, maintenant):
     if etat["phase"] != "pret" or i != etat["joueur"]:
         return []
     etat["phase"] = "tour"
+    etat["tours_vides"] = 0               # quelqu un joue, meme si aucun mot n est trouve
     etat["tour"] = {"joueur": i, "equipe": etat["equipe"], "manche": etat["manche"] + 1,
                     "trouves": [], "passes": 0, "fautes": 0}
     etat["numero"] += 1
@@ -395,6 +401,15 @@ def _faute(etat, ev, i, message, maintenant):
     return _mot_suivant(etat, ev, i, maintenant)
 
 
+def _abandonner(etat, ev, i, message, maintenant):
+    """Un des derniers mots reste introuvable : il quitte la partie, sinon la manche ne finit jamais."""
+    if not _mon_mot(etat, i, message) or not _abandon_permis(etat):
+        return []
+    etat["mots"].remove(etat["pile"].pop(0))
+    etat["message"] = f"{etat['noms'][i]} abandonne un mot : il sort de la partie."
+    return _mot_suivant(etat, ev, i, maintenant)
+
+
 def _retirer(etat, ev, i, message, maintenant):
     """Un mot compte par erreur pendant le tour qui vient de finir : il repart dans la pile."""
     t = etat["tour"]
@@ -426,6 +441,7 @@ MM_ACTIONS = {
     "mm_trouve": _trouve,
     "mm_passer": _passer,
     "mm_faute": _faute,
+    "mm_abandonner": _abandonner,
     "mm_retirer": _retirer,
     "mm_suivant": _suivant,
 }
@@ -462,7 +478,8 @@ def mm_expirer(etat, maintenant):
         i = etat["joueur"]
         etat["passages"][i] += 1
         etat["manques"][i] = True         # ne sert que s il est deconnecte (voir _prochain)
-        if not _tour_vide(etat):
+        # Un absent ne compte pas : sinon une equipe entiere en veille arretait la partie de l autre.
+        if etat["partis"][i] or not _tour_vide(etat):
             _preparer_tour(etat, etat["equipe"], maintenant)      # un coequipier prend la main
     elif phase == "tour":
         _finir_tour(etat, maintenant)
@@ -493,5 +510,6 @@ def mm_joueur_revenu(etat, index, maintenant):
     etat["partis"][index] = False
     etat["manques"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "pret" and index == etat["joueur"]:
+    if etat["phase"] == "pret" and index == etat["joueur"] \
+            and rallonge(etat, index, [etat["manche"], etat["passages"][index]]):
         etat["echeance"] = maintenant + _D["pret"]

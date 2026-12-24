@@ -297,13 +297,8 @@ async def bb_demarrer(code_salon, salons, diffuser):
     # personne ne joue, et le tour s y bloquerait. Renumeroter est sans
     # danger ICI, et seulement ici : une nouvelle partie commence, il n y a
     # plus aucun index a preserver -- contrairement a un depart en plein jeu.
-    if any(j.get("parti") for j in salon["joueurs"]):
-        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
-        for i, j in enumerate(salon["joueurs"]):
-            j["index"] = i
-        await envoyer_indices(code_salon)
-
-    nb = len(salon["joueurs"])
+    # Le compte d abord : un lancement refuse laisse la partie finie intacte.
+    nb = sum(1 for j in salon["joueurs"] if not j.get("parti"))
     if nb < 3:
         await diffuser(code_salon, {"type": "erreur", "message": "BeerBattle nécessite au moins 3 joueurs."})
         return
@@ -315,6 +310,11 @@ async def bb_demarrer(code_salon, salons, diffuser):
             "message": f"BeerBattle se joue à {BB_JOUEURS_MAX} au maximum ({nb} connectés).",
         })
         return
+    if len(salon["joueurs"]) > nb:
+        salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
+        for i, j in enumerate(salon["joueurs"]):
+            j["index"] = i
+        await envoyer_indices(code_salon)
     salon["etat"] = bb_initialiser(nb)
     salon["jeu"] = "beerbattle"
     await diffuser(code_salon, {"type": "bb_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
@@ -484,6 +484,8 @@ async def bb_attaquer(code_salon, salons, diffuser, joueur, cible, index_carte, 
         return
     if not isinstance(cible, int) or not 0 <= cible < etat["nb_joueurs"]:
         return
+    if etat["elimine"][cible]:
+        return      # deja sorti : le frapper encore faussait les paris
  
     main = etat["mains"][idx]
     nom, victime = salon["joueurs"][idx]["nom"], salon["joueurs"][cible]["nom"]
@@ -680,8 +682,13 @@ def bb_joueur_suivant(etat, absents=()):
 
 
 def bb_absents(salon):
-    """Index des places laissees vides en cours de partie."""
-    return {j["index"] for j in salon["joueurs"] if j.get("parti")}
+    """
+    Index des places laissees vides en cours de partie. Sans les spectateurs
+    partis : comptes, ils faisaient croire la table deserte, et la main restait
+    a un absent.
+    """
+    nb = salon["etat"]["nb_joueurs"]
+    return {j["index"] for j in salon["joueurs"] if j.get("parti") and j["index"] < nb}
 
 
 def bb_case_valide(ligne, colonne, taille=BB_TAILLE):
@@ -807,6 +814,11 @@ async def bb_verifier_victoire(code_salon, salons, diffuser):
     if len(survivants) <= 1:
         await bb_declarer_vainqueur(code_salon, salon, survivants[0] if survivants else None)
         return True
+    # Une elimination peut laisser un seul present face a des absents, ou plus
+    # personne en lice a table : sans ce delai, la partie ne finissait jamais.
+    # Deja en route, il n est pas rearme : chaque coup le repousserait.
+    if salon.get("bb_seul") is None or salon["bb_seul"].done():
+        bb_programmer_seul(code_salon)
     return False
 
 

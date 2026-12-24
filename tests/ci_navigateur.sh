@@ -18,6 +18,9 @@ LG_LENT="loupgarou_roles_navigateur"
 # Sur sa propre ligne : la liste ci-dessus entre en conflit à chaque test ajouté par un autre chantier.
 NORMAUX="$NORMAUX tournee_duel_navigateur"
 NORMAUX="$NORMAUX tournee_ensemble_navigateur"
+NORMAUX="$NORMAUX suivre_navigateur"
+NORMAUX="$NORMAUX blocages_tables_navigateur"
+NORMAUX="$NORMAUX blocages_navigateur"
 NORMAUX="$NORMAUX direct_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.

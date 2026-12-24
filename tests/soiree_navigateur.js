@@ -127,11 +127,14 @@ async function ouvrirJeu(page, jeu) {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  const reveil = await attendreQue(async () =>
-    (await zoe.textContent('body')).includes('Ta table joue à Casino'), 25000);
-  verifier(!!reveil, 'Zoé, qui dormait pendant le changement, voit au réveil « Le groupe joue à Casino »');
-  await appuyer(zoe, 'Rejoindre');
-  verifier(!!await attendreQue(async () => /casino-3d-jeu\.html/.test(zoe.url()), 15000), '  et rejoint en un appui');
+  // Le nouveau site la fait suivre toute seule ; l'ancien lui proposait « Rejoindre ».
+  const suivi = () => /casino-3d-jeu\.html/.test(zoe.url());
+  const reveil = await attendreQue(async () => suivi()
+    || /Ta table joue à Casino|Le groupe passe à Casino/.test(await zoe.textContent('body')), 25000);
+  verifier(!!reveil, 'Zoé, qui dormait pendant le changement, apprend au réveil que la table est au Casino');
+  await attendreQue(async () => suivi() || !/Le groupe passe à/.test(await zoe.textContent('body')), 5000);
+  if (!suivi()) await appuyer(zoe, 'Rejoindre').catch(() => {});
+  verifier(!!await attendreQue(async () => /casino-3d-jeu\.html/.test(zoe.url()), 15000), '  et y arrive');
   const assis = await attendreQue(async () => {
     const e = await etat(code); return e.jeu === 'casino' && e.joueurs.filter(j => !j.parti).length === 3;
   }, 15000);

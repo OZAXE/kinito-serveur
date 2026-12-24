@@ -82,7 +82,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 
 Règle commune : l'arrivant part au niveau du dernier des présents, et entre au premier moment qui ne fausse rien.
 `asseoir_spectateurs` (`jeux/table.py`) assoit ceux qui attendent, dans l'ordre d'arrivée ; `X_asseoir` (`jeux/<jeu>.py`)
-choisit le moment. Kinito et Buckshot ajoutent la place directement (`serveur.py`).
+choisit le moment. Kinito ajoute la place directement (`serveur.py`) ; pendant une réponse, celui à qui l'annonce a été
+faite (`reacteur`) reste le même. Buckshot (`bt_asseoir`), table pleine : on s'assoit à la manche suivante si une place
+s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 
 | Jeu | Quand il entre | Avec quoi |
 |---|---|---|
@@ -319,9 +321,12 @@ Le métier du badge est purement visuel, sans effet en jeu.
 - **Blackjack** : tout le monde joue en même temps, chacun à son chrono (`limites`, `courantes` dans l'état). `cs_etat` part donc
   joueur par joueur : `delai`, `table.courant` et `main_courante` sont ceux du destinataire ; `table.a_jouer` donne tous ceux qui jouent encore.
 - **Tournoi** (`cs_demarrer` avec `mode: "tournoi"`, 2 joueurs au moins) : 20 min dès la première table choisie, le coup en cours se
-  finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min.
-  Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups : sinon, ne jamais miser
+  finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min
+  (la mise minimum après le flop suit la grosse blind).
+  Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups, même déconnectés à la fin : sinon, ne jamais miser
   serait la meilleure tactique. Signalé comme une `victoire` (profils : une partie, Enquête : bonus), sans compter coup par coup.
+  Toute la table partie : le chrono du tournoi attend le premier retour.
+- **Coupures** : au poker et au blackjack, qui revient retrouve un chrono entier, une seule fois par décision (wifi qui saute en boucle).
 
 ## Undercover
 
@@ -355,6 +360,9 @@ Le métier du badge est purement visuel, sans effet en jeu.
   (`UC_DELAI_PAROLE_ABSENT`) avant que son tour de parole saute.
 - « +1 min » (`uc_prolonger`, `lg_prolonger`, par un vivant) : deux fois par scrutin. Demandé pendant le compte à
   rebours, il l'arrête ; le prochain vote le relance.
+- Va-et-vient : un téléphone qui part et revient sans arrêt ne rend du temps à la table que deux fois par attente
+  (`RALLONGES`), sinon chaque retour repoussait l'échéance et la partie se figeait. `rallonge` applique la même règle
+  au Mime, à Qui de nous ?, au Juste Pinte, à la parole d'Undercover et à la nuit du Loup-Garou.
 - État public `scrutin` : `cloture` (`vote`, `absent` ou null), `pause`, `prolongations` (restantes).
 - Les pages gardent l'écran allumé pendant la partie (`commun/salon.js` du site, si le téléphone l'accepte).
 
@@ -385,7 +393,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   (hôte), `td_suivant`, `td_auto` (`actif`) réservés au meneur (`revelation.meneur` : le joueur dont c'est l'album,
-  l'hôte s'il est parti) et à l'hôte, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
+  l'hôte s'il est parti) et à l'hôte ; si rien ne bouge pendant 45 s (`revelation.relais`), `td_etat.relais` passe à vrai
+  et n'importe quel joueur peut lancer ou faire avancer, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
   liste de la config, `album` et `cible` = contribution visée, la dernière dévoilée par défaut ; diffusé en `td_reaction`).
 - Dessin : liste de traits `{"c": couleur 0..7 (8 = gomme), "e": épaisseur 0..2, "p": points}`. Les points
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
@@ -523,11 +532,14 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   si le téléphone est déconnecté), `tour` (40 s), `manche` (bilan, 25 s), `fin` (`final`).
 - Actions : `mm_camp` (changer d'équipe), `mm_melanger`, `mm_lancer`, `mm_commencer`, `mm_trouve`, `mm_passer`,
   `mm_faute` (ces trois avec le `numero` du mot affiché, pour qu'un double appui ne compte qu'une fois), `mm_retirer`
-  (enlever un mot compté par erreur), `mm_suivant`.
+  (enlever un mot compté par erreur), `mm_suivant`, `mm_abandonner` (avec le `numero` ; permis par `mm_etat.abandon`,
+  quand il reste 3 mots au plus : le mot introuvable sort de la partie, sans point ni gorgée, et la manche peut finir).
 - Le mot ne part qu'au joueur sur scène (`mm_mot`, privé). L'état public ne donne que les mots trouvés, déjà dits à
   voix haute, et le nombre de mots passés ou ratés.
 - Gorgées : à chaque manche, chaque joueur de l'équipe derrière boit l'écart, 3 au plus ; une faute coûte 1 gorgée.
 - Un retardataire rejoint l'équipe la moins nombreuse.
+- Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
+  lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
@@ -716,6 +728,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `poison` : index ou null). `lg_tir` (`cible`). `lg_voter` (`cible` : index d'un autre vivant, ou null = blanc ;
   modifiable, réponse privée `lg_vote`), `lg_prolonger` (« +1 min » de débat), `lg_parier` (fantôme, pendant le débat). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
   personne, sauf le Bouc Émissaire.
+- Plus aucun vivant connecté pendant 5 minutes (`DESERTE_MAX`), alors que des fantômes regardent encore : la partie
+  s'arrête (`vainqueur` : `personne`), sans perdant ni gorgée.
 - `lg_etat` (public) : `vivants`, `roles` (ceux des morts et de l'Idiot dévoilé, tous à la fin), `a_vote`, `attente`,
   `annonce` (aube : `morts` avec rôle, cause et `converti`, `corbeau`, `grogne` ; verdict : `votes` avec `poids`,
   `compte`, `blancs`, `elimine`, `accusateurs`, `idiot`, `bouc`, `corbeau` ; `tir`, `succession`), `tireur`,
@@ -771,6 +785,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
   but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
 - Forfait : une équipe entière partie depuis 60 s perd (`raison` `forfait`, `pf_etat.forfait` : `equipe`, `reste`).
+  Toute la table partie : le temps de jeu et le forfait attendent le premier retour.
 - Match suivant : chaque équipe reprend les dernières formations d'un de ses joueurs, chrono de 15 s au lieu de 45.
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
@@ -828,6 +843,7 @@ python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigé
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
+python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
@@ -837,6 +853,7 @@ python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, 
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
+python tests/soiree_chaos_essai.py --g 4   # des soirées entières au hasard : tables, votes, Enquête, Bingo, tirage, téléphones muets, redémarrages
 python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées, dernière tournée
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
@@ -858,7 +875,9 @@ node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
-node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
+node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
+node tests/blocages_navigateur.js            # La Tournée et Royaumes : un duelliste ou le créateur du salon s en va, la table continue
+node tests/blocages_tables_navigateur.js     # Cal 12 : Rejouer, arriver après la fin ; Kinito : la caméra sort du gobelet
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
@@ -880,6 +899,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 # Pour les tests de soirée et d enquête (scènes 3D lourdes sans carte graphique) :
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
+node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur

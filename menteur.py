@@ -171,6 +171,8 @@ def mt_initialiser(noms, maintenant, mode=None):
         "cibles": None,        # {"raison": "maitre"|"chaos", "choix": {str(i): cible|None}}
         "suite": None,         # le prochain a commencer apres la revelation
         "echeance": None,
+        "butoir": None,        # fin de l attente en cours, quoi qu il arrive
+        "graces": [],          # revenus pendant cette attente : temps rendu une seule fois
         "gagnant": None,
         "message": "",
     }
@@ -470,26 +472,21 @@ def mt_attendu(etat):
 
 
 def mt_armer(etat, maintenant):
+    """Une nouvelle attente commence : le delai part de zero."""
     att = mt_attendu(etat)
+    etat["graces"] = []
     if att is None:
-        etat["echeance"] = None
+        etat["butoir"] = etat["echeance"] = None
         return
-    i, nature = att
-    if etat["phase"] == "cible":
-        # Un absent ne fait pas attendre les presents : son choix part vite.
-        absents = [int(k) for k, v in etat["cibles"]["choix"].items()
-                   if v is None and etat["partis"][int(k)]]
-        presents = [int(k) for k, v in etat["cibles"]["choix"].items()
-                    if v is None and not etat["partis"][int(k)]]
-        if absents and not presents:
-            etat["echeance"] = maintenant + MT_DELAI_ABSENT
-        else:
-            etat["echeance"] = maintenant + MT_DELAI_CIBLE
-        return
-    if etat["partis"][i]:
-        etat["echeance"] = maintenant + MT_DELAI_ABSENT
-    else:
-        etat["echeance"] = maintenant + (MT_DELAI_TOUR if nature == "tour" else MT_DELAI_CIBLE)
+    etat["butoir"] = maintenant + (MT_DELAI_TOUR if att[1] == "tour" else MT_DELAI_CIBLE)
+    _poser_echeance(etat, maintenant)
+
+
+def _poser_echeance(etat, maintenant):
+    """Au plus tard au butoir ; bien plus tot quand on n attend que des absents."""
+    # mt_attendu rend un present tant qu il en reste un a attendre.
+    absent = etat["partis"][mt_attendu(etat)[0]]
+    etat["echeance"] = min(etat["butoir"], maintenant + MT_DELAI_ABSENT) if absent else etat["butoir"]
 
 
 def mt_prochaine_echeance(etat):
@@ -560,7 +557,7 @@ def mt_joueur_parti(etat, index, maintenant):
         return
     etat["partis"][index] = True
     etat["version"] += 1
-    _rearmer_si_attendu(etat, index, maintenant)
+    _rearmer_si_attendu(etat, index, maintenant, retour=False)
 
 
 def mt_joueur_revenu(etat, index, maintenant):
@@ -568,12 +565,19 @@ def mt_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    _rearmer_si_attendu(etat, index, maintenant)
+    _rearmer_si_attendu(etat, index, maintenant, retour=True)
 
 
-def _rearmer_si_attendu(etat, index, maintenant):
-    att = mt_attendu(etat)
-    if etat["phase"] == "cible" and etat["cibles"] and str(index) in etat["cibles"]["choix"]:
-        mt_armer(etat, maintenant)
-    elif att is not None and att[0] == index:
-        mt_armer(etat, maintenant)
+def _rearmer_si_attendu(etat, index, maintenant, retour):
+    if etat["phase"] == "cible" and etat["cibles"]:
+        attendu = etat["cibles"]["choix"].get(str(index), index) is None
+    else:
+        attendu = etat["phase"] == "jeu" and etat["courant"] == index
+    if not attendu:
+        return
+    # Celui qui revient retrouve tout son temps, mais une seule fois par attente :
+    # un telephone qui se reconnectait en boucle figeait la table sans limite.
+    if retour and index not in etat["graces"]:
+        etat["graces"].append(index)
+        etat["butoir"] = maintenant + (MT_DELAI_TOUR if etat["phase"] == "jeu" else MT_DELAI_CIBLE)
+    _poser_echeance(etat, maintenant)

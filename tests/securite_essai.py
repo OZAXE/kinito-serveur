@@ -185,6 +185,10 @@ async def essai_limites_ip():
         serveur.connexions_ip.limite = avant
 
     code = (await get("/creer-salon"))[1]["code"]
+    for _ in range(serveur.RATES_PAR_IP * 2):
+        await get("/salon/QZQZ", "10.0.0.7")
+    verifier((await get(f"/salon/{code}", "10.0.0.7"))[1]["existe"],
+             "toute la maison redemande une soiree oubliee au redemarrage : l adresse n est pas bloquee")
     statuts = []
     for i in range(serveur.RATES_PAR_IP):
         statuts.append((await get(f"/salon/QQ{chr(65 + i // 26)}{chr(65 + i % 26)}", "10.0.0.3"))[1]["existe"])
