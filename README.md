@@ -526,7 +526,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   si le téléphone est déconnecté), `tour` (40 s), `manche` (bilan, 25 s), `fin` (`final`).
 - Actions : `mm_camp` (changer d'équipe), `mm_melanger`, `mm_lancer`, `mm_commencer`, `mm_trouve`, `mm_passer`,
   `mm_faute` (ces trois avec le `numero` du mot affiché, pour qu'un double appui ne compte qu'une fois), `mm_retirer`
-  (enlever un mot compté par erreur), `mm_suivant`.
+  (enlever un mot compté par erreur), `mm_suivant`, `mm_abandonner` (avec le `numero` ; permis par `mm_etat.abandon`,
+  quand il reste 3 mots au plus : le mot introuvable sort de la partie, sans point ni gorgée, et la manche peut finir).
 - Le mot ne part qu'au joueur sur scène (`mm_mot`, privé). L'état public ne donne que les mots trouvés, déjà dits à
   voix haute, et le nombre de mots passés ou ratés.
 - Gorgées : à chaque manche, chaque joueur de l'équipe derrière boit l'écart, 3 au plus ; une faute coûte 1 gorgée.
