@@ -109,7 +109,7 @@ from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_asseoir, uc_demarrer, uc_programmer, uc_publier, uc_traiter
 from jeux.justepinte import jp_demarrer, jp_programmer, jp_publier, jp_traiter
 from jeux.quidenous import qn_demarrer, qn_ecrire_cartes, qn_programmer, qn_publier, qn_traiter
-from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_traiter
+from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_rattraper, tr_traiter
 from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.mime import mm_demarrer, mm_programmer, mm_publier, mm_traiter
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
@@ -1044,6 +1044,7 @@ async def _tournee_instantane(code_salon, joueur, complet, nouveau):
     sc = tr_score(etat, joueur["index"])
     if sc is not None:
         await envoyer(joueur, sc)
+    await tr_rattraper(salon, joueur)
 
 
 async def _casino_instantane(code_salon, joueur, complet, nouveau):
@@ -2391,7 +2392,18 @@ async def vie_bot(code_salon, salon, joueur):
         action = reflechir()
         if not action:
             continue
-        await asyncio.sleep(max(0.0, float(action.get("_delai", 1.0))))
+        delai = max(0.0, float(action.get("_delai", 1.0)))
+        # Mini-jeux : pendant qu il « joue », le bot montre ou il en est (_pendant, voir bots.py).
+        pas = max(1, int(delai / 1.3)) if "_pendant" in action else 1
+        for k in range(1, pas + 1):
+            await asyncio.sleep(delai / pas)
+            if not toujours_la():
+                return
+            if k < pas:
+                async with verrou(salon):
+                    vu = action["_pendant"](k / pas)
+                    if vu and toujours_la() and salon.get("etat") is not None:
+                        await traiter_message(code_salon, joueur, vu)
         if not toujours_la():
             return
         async with verrou(salon):

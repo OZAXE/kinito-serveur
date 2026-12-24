@@ -259,6 +259,28 @@ async def tr_duel(code: str, jeu: str):
     return {"ok": True}
 
 
+@serveur.app.get("/test/tr_minijeu/{code}/{jeu}")
+async def tr_minijeu(code: str, jeu: str, equipes: int = 0):
+    """La Tournee : tout de suite ce mini-jeu, chacun pour soi ou (equipes=1) en deux equipes."""
+    import time as _t
+    import tournee
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "tournee" or e.get("phase") not in ("des", "resultats"):
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        tous, proba = tournee.TR_MINIJEUX, tournee._M["proba_equipes"]
+        tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = [m for m in tous if m["id"] == jeu], equipes
+        ev = []
+        try:
+            tournee._lancer_minijeu(e, ev, _t.time())
+        finally:
+            tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = tous, proba
+        e["version"] += 1
+        await serveur.tr_publier(code, ev)
+    return {"ok": True, "graine": e["minijeu"]["graine"], "equipes": e["minijeu"]["equipes"]}
+
+
 @serveur.app.get("/test/couper/{code}/{nom}")
 async def couper(code: str, nom: str):
     """Ferme la connexion d un joueur, comme une coupure reseau."""
