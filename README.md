@@ -319,8 +319,9 @@ Le métier du badge est purement visuel, sans effet en jeu.
 - **Blackjack** : tout le monde joue en même temps, chacun à son chrono (`limites`, `courantes` dans l'état). `cs_etat` part donc
   joueur par joueur : `delai`, `table.courant` et `main_courante` sont ceux du destinataire ; `table.a_jouer` donne tous ceux qui jouent encore.
 - **Tournoi** (`cs_demarrer` avec `mode: "tournoi"`, 2 joueurs au moins) : 20 min dès la première table choisie, le coup en cours se
-  finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min.
-  Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups : sinon, ne jamais miser
+  finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min
+  (la mise minimum après le flop suit la grosse blind).
+  Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups, même déconnectés à la fin : sinon, ne jamais miser
   serait la meilleure tactique. Signalé comme une `victoire` (profils : une partie, Enquête : bonus), sans compter coup par coup.
   Toute la table partie : le chrono du tournoi attend le premier retour.
 - **Coupures** : au poker et au blackjack, qui revient retrouve un chrono entier, une seule fois par décision (wifi qui saute en boucle).

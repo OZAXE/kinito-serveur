@@ -343,7 +343,8 @@ def cs_net(etat, j):
 
 def _finir_tournoi(etat):
     tn = etat["tournoi"]
-    en_course = [j for j in _presents(etat) if tn["joues"][j] and tn["joues"][j] * 2 >= tn["coups"]]
+    # Un joueur coupe au dernier coup reste en course : seule compte sa part de coups joues.
+    en_course = [j for j in range(etat["nb_joueurs"]) if tn["joues"][j] and tn["joues"][j] * 2 >= tn["coups"]]
     mieux = max((cs_net(etat, j) for j in en_course), default=None)
     tn["gagnants"] = [j for j in en_course if cs_net(etat, j) == mieux]
     etat["jeu"] = None
@@ -1016,7 +1017,7 @@ def _pk_tour_suivant(etat, ev, maintenant):
     t["mise_tour"] = [0] * etat["nb_joueurs"]
     t["a_parle"] = [False] * etat["nb_joueurs"]
     t["mise_max"] = 0
-    t["relance_min"] = CS_GROSSE_BLIND
+    t["relance_min"] = t["blinds"][1]
     t["courant"] = None
     ordre = ["preflop", "flop", "turn", "river"]
     peuvent = [j for j in range(etat["nb_joueurs"]) if _pk_peut_agir(etat, j)]
