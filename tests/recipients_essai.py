@@ -249,6 +249,12 @@ def essai_renommer():
     for i in range(5):
         r.action(e, "Enzo C", {"type": "rcp_reveler"}, 1010.0 + i)
     verifier(e["phase"] == "revele" and "Léa la boss" in json.dumps(r.vue_publique(e)["revelees"], ensure_ascii=False), "la révélation suit avec les nouveaux prénoms")
+    # L'organisateur peut s'être désinscrit : corriger le prénom d'un autre plantait.
+    e = inscrits(5)
+    r.action(e, "Enzo", {"type": "rcp_quitter"}, 1001.0)
+    ev = r.action(e, "Enzo", {"type": "rcp_renommer", "qui": "tom", "nom": "Thomas"}, 1002.0)
+    verifier("enzo" not in e["p"] and "thomas" in e["p"] and ev[0]["msg"]["par"] == "Enzo",
+             "l'organisateur désinscrit corrige encore le prénom d'un autre")
 
 
 def essai_revelation():

@@ -163,6 +163,7 @@ ouvertures_ip = Fenetre(OUVERTURES_PAR_IP)
 requetes_ip = Fenetre(REQUETES_PAR_IP)
 creations_ip = Fenetre(CREATIONS_PAR_IP)
 rates_ip = Fenetre(RATES_PAR_IP)
+rates_codes = Fenetre(1)        # (adresse, code) : le meme code inexistant ne compte qu une fois par minute
 
 
 def _ip_requete(request):
@@ -182,10 +183,14 @@ def deviner_bloque(ip, code):
     de RATES_PAR_IP par minute, cette adresse ne recoit plus que « n existe pas »
     (y compris pour un code qui existe) : parcourir les 456 976 codes a 4 lettres
     prendrait des semaines au lieu de quelques heures.
+    Redemander le MEME code ne devine rien et ne compte qu une fois : apres un
+    redemarrage du serveur, vingt telephones sur le meme wifi relisaient leur
+    soiree oubliee, et toute la maison etait bloquee pendant une minute.
     """
     if rates_ip.plein(ip):
         return True
-    if not soiree_existe(soiree_de(code)):
+    soiree = soiree_de(code)
+    if ip is not None and not soiree_existe(soiree) and rates_codes.autoriser((ip, soiree)):
         rates_ip.autoriser(ip)
     return False
 
@@ -1208,7 +1213,7 @@ def nettoyer(maintenant=None):
     for soiree, v in list(_verrous_soirees.items()):
         if not v.locked() and not soiree_existe(soiree) and not abonnes_soirees.get(soiree):
             del _verrous_soirees[soiree]
-    for limite in (ouvertures_ip, requetes_ip, creations_ip, rates_ip):
+    for limite in (ouvertures_ip, requetes_ip, creations_ip, rates_ip, rates_codes):
         limite.purger()
     profils.verifier_tables(_table_active)
 
@@ -1710,13 +1715,16 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
                 else:
                     await diffuser(code_salon, refus)
                 return
-            presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-            if not (jeu.min_joueurs <= presents <= jeu.max_joueurs):
-                borne = (f"de {jeu.min_joueurs} à {jeu.max_joueurs} joueurs"
-                         if jeu.max_joueurs < 99 else f"a partir de {jeu.min_joueurs} joueurs")
-                await diffuser(code_salon, {"type": "erreur",
-                                            "message": f"{jeu.titre} se joue {borne} ({presents} présents)."})
-                return
+        # Aussi pour « Rejouer » : refuse apres avoir retire les absents, le jeu laissait
+        # a l ecran de fin deux joueurs sous le meme numero des qu un absent revenait.
+        presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
+        if not (jeu.min_joueurs <= presents <= jeu.max_joueurs):
+            borne = (f"de {jeu.min_joueurs} à {jeu.max_joueurs} joueurs"
+                     if jeu.max_joueurs < 99 else f"a partir de {jeu.min_joueurs} joueurs")
+            await diffuser(code_salon, {"type": "erreur",
+                                        "message": f"{jeu.titre} se joue {borne} ({presents} présents)."})
+            return
+        if salon.get("jeu") != nom:
             await terminer_jeu(code_salon, "remplace")
     avant = salon.get("etat")
     if joueur is not None:

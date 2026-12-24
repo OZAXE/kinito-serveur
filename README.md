@@ -822,6 +822,7 @@ python tests/picolopoly_essai.py 300       # parties au hasard (coups absurdes, 
 python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et par heure (cibles 100 / 40 / 30)
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
+python tests/soiree_chaos_essai.py --g 4   # des soirées entières au hasard : tables, votes, Enquête, Bingo, tirage, téléphones muets, redémarrages
 python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées, dernière tournée
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py
@@ -864,6 +865,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 # Pour les tests de soirée et d enquête (scènes 3D lourdes sans carte graphique) :
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
+node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
