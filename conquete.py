@@ -54,6 +54,7 @@ SW_POUVOIRS = SW_CONFIG["pouvoirs"]
 SW_REACTIONS = ["👏", "😂", "😱", "🔥", "💀", "🍻", "😡", "🙏"]
 SW_DELAI_REACTION = 1.2
 SW_DELAI_RETOUR = 20       # un joueur revenu pendant son tour a au moins ce temps
+SW_RETOURS_MAX = 2         # ... deux fois par tour : au-dela, un wifi qui saute en boucle figeait la table
 # Pour le journal : le terrain avec son article
 SW_TERRAINS = {"plaine": "une plaine", "foret": "une forêt", "colline": "une colline",
                "marais": "un marais", "montagne": "une montagne"}
@@ -271,6 +272,7 @@ def sw_initialiser(noms, maintenant, options=None):
         "joueur": premier,
         "etape": "choix",
         "echeance": None,
+        "graces": 0,         # retours du joueur courant deja recompenses ce tour
         "debut_tour": maintenant,
         "j": [_joueur_vide(sw_pieces_depart(n, (i - premier) % n)) for i in range(n)],
         "tour": {},
@@ -320,6 +322,7 @@ def _debut_tour(etat, maintenant):
                     "vol": False, "pillages": 0, "victimes": {}, "choisi": False}
     etat["etape"] = "choix" if etat["j"][i]["actif"] is None else "action"
     etat["debut_tour"] = maintenant
+    etat["graces"] = 0
     _armer(etat, maintenant)
 
 
@@ -1060,7 +1063,9 @@ def sw_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "jeu" and etat["joueur"] == index and etat["echeance"] is not None:
+    if (etat["phase"] == "jeu" and etat["joueur"] == index and etat["echeance"] is not None
+            and etat["graces"] < SW_RETOURS_MAX):
+        etat["graces"] += 1
         etat["echeance"] = max(etat["echeance"], maintenant + min(SW_DELAI_RETOUR, etat["minuteur"]))
 
 
