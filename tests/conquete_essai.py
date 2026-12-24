@@ -498,6 +498,20 @@ def tests_refus_sans_effet():
     print("refus sans effet : ok")
 
 
+def tests_wifi_en_boucle():
+    """Le joueur dont c est le tour se coupe et revient toutes les 2 s : son tour finit quand meme."""
+    e = nouvelle(3)
+    i, t = e["joueur"], 0
+    C._debut_tour(e, t)
+    while e["joueur"] == i and t < 200:
+        for change in (C.sw_joueur_parti, C.sw_joueur_revenu):
+            change(e, i, t)
+            t += 2
+            C.sw_expirer(e, t)
+    assert e["joueur"] != i, "table figee"
+    print("wifi en boucle : ok")
+
+
 def tests_vengeance():
     e = nouvelle(4, vengeance=True)
     for k in range(4):
@@ -653,6 +667,7 @@ def main():
     tests_pouvoirs_speciaux()
     tests_minuteur_et_fin()
     tests_refus_sans_effet()
+    tests_wifi_en_boucle()
     tests_vengeance()
     tests_retardataire()
     vitesses = list(CFG["vitesses"]) + [None]

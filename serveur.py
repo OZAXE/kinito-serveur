@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Le moteur de Picolopoly vit dans son propre fichier : c est un Monopoly
 # complet, et il est pur (ni reseau ni asyncio), donc testable hors ligne.
 from picolopoly import (
-    PP_CASES, PP_JOUEURS_MIN, PP_JOUEURS_MAX, pp_ajouter_joueur, pp_etat_public,
+    PP_CASES, PP_JOUEURS_MIN, PP_JOUEURS_MAX, pp_ajouter_joueur, pp_etat_public, pp_rearmer,
 )
 # Menteur (bluff aux cartes + roulette) : meme principe, moteur pur a part.
 from menteur import (
@@ -101,7 +101,7 @@ from jeux.buckshot import (
     bt_revenu, bt_tirer,
 )
 from jeux.picolopoly import (
-    pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_rearmer_si_attendu, pp_traiter,
+    pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
 from vote import Votes, noter_joue
@@ -871,12 +871,11 @@ async def _picolopoly_instantane(code_salon, joueur, complet, nouveau):
     idx = joueur["index"]
     noms = [j["nom"] for j in salon["joueurs"]]
     # Retour ou arrivee : le plateau a lui seul, l etat a tous (la table a
-    # pu s agrandir). Le revenant n est plus absent : on lui rend un
-    # delai normal au lieu de celui, tres court, qui joue a sa place.
+    # pu s agrandir). Son delai lui a deja ete rendu par _pp_revenu ; le
+    # refaire ici laissait gagner du temps en rechargeant la page.
     if complet:
         await envoyer(joueur, {"type": "pp_demarree", "joueurs": noms, "plateau": PP_CASES})
     if complet or nouveau:
-        pp_rearmer_si_attendu(etat, idx)
         await pp_publier(code_salon, [])
     else:
         await envoyer(joueur, pp_etat_public(etat, time.time()))
@@ -1374,7 +1373,7 @@ def _pp_revenu(code_salon, salon, idx):
     if idx < len(etat.get("partis", [])):
         etat["partis"][idx] = False
         etat["version"] += 1
-        pp_rearmer_si_attendu(etat, idx)
+        pp_rearmer(etat, idx)
 
 
 def _mt_revenu(code_salon, salon, idx):

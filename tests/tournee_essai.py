@@ -655,6 +655,24 @@ def scenario_coupure_minijeu():
     assert e["echeance"] == fin
 
 
+def scenario_wifi_en_boucle():
+    """Un joueur se coupe et revient toutes les 2 s sans lancer : les des partent quand meme."""
+    e = T.tr_initialiser(["A", "B", "C"], 0, tours=5, plateau="pub")
+    for tour in (1, 2):
+        t = debut = e["echeance"] - T._D["des"]
+        for j in (1, 2):
+            T.tr_action(e, j, {"type": "tr_lancer"}, t)
+        while e["phase"] == "des" and t < debut + 200:
+            for change in (T.tr_joueur_parti, T.tr_joueur_revenu):
+                change(e, 0, t)
+                t += 2
+                T.tr_expirer(e, t)
+        assert e["phase"] != "des", "table figee"
+        while e["phase"] != "des":
+            T.tr_expirer(e, e["echeance"])
+        assert e["graces"] == [], "le compte repart a chaque tour"
+
+
 def scenario_messages_tordus():
     """Nombre de des ou plateau absurdes, et evenement de plateau quand tout le monde est parti."""
     for des in (2.0, 1.0, "2", None, float("inf"), [2]):
@@ -685,6 +703,7 @@ def main():
     scenario_duel()
     scenario_distribution()
     scenario_deux_des()
+    scenario_wifi_en_boucle()
     scenario_messages_tordus()
     scenario_coupure_minijeu()
     scenario_boutique()

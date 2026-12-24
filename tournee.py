@@ -310,6 +310,7 @@ def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None):
         "historique": [],            # [{tour, minijeu, gagnants}]
         "final": None,
         "echeance": None,
+        "graces": [],                # un joueur par retour deja recompense pendant ces des
         "message": "Lancez les dés !",
     }
     etat["capsule_case"] = _nouvelle_case_capsule(etat, random)
@@ -900,6 +901,7 @@ def _tour_suivant(etat, ev, maintenant, rng=random):
         return
     etat["tour"] += 1
     etat["phase"] = "des"
+    etat["graces"] = []
     etat["des"] = {}
     etat["options"] = {}
     etat["choix"] = {}
@@ -1195,6 +1197,8 @@ def _suivant(etat, ev, i, message, maintenant):
     return ev
 
 
+TR_RETOURS_MAX = 2      # fois ou un retour repousse les des, par joueur et par tour
+
 TR_ACTIONS = {
     "tr_lancer": _lancer,
     "tr_chemin": _choisir_chemin,
@@ -1361,7 +1365,9 @@ def tr_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "des" and str(index) not in etat["des"]:
+    # Deux fois par tour au plus : un wifi qui saute en boucle repoussait les des sans fin.
+    if etat["phase"] == "des" and str(index) not in etat["des"] and etat["graces"].count(index) < TR_RETOURS_MAX:
+        etat["graces"].append(index)
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])
     elif etat["phase"] == "minijeu":
         etat["coupures"].pop(str(index), None)
