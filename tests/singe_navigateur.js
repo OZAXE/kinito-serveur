@@ -71,6 +71,8 @@ async function tester(nav, jeu) {
   const appuis = {};
   while (Date.now() < fin && !(Date.now() - change > GEL)) {
     for (const p of pages) {
+      // « Changer de jeu » l'a emmené ailleurs : il revient, comme quelqu'un qui s'est trompé.
+      if (!p.url().includes(jeu + '-3d-jeu')) await p.goto(SITE + jeu + '-3d-jeu.html?salon=' + code).catch(() => {});
       const texte = await appuyer(p).catch(() => null);
       if (texte) { appuis[texte] = (appuis[texte] || 0) + 1; }
       // Et n'importe où sur la table (cases, capsules, joueurs).

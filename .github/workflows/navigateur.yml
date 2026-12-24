@@ -25,7 +25,7 @@ jobs:
                a_toi_navigateur, echanges_navigateur,
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
                justepinte_navigateur, quidenous_navigateur, mime_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur, casino_navigateur, navigateur, soiree_navigateur, enquete_navigateur,
-               alertes_navigateur, beerbattle_navigateur, kinito_buckshot_navigateur]
+               alertes_navigateur, beerbattle_navigateur, kinito_buckshot_navigateur, blocages_navigateur]
     steps:
       - uses: actions/checkout@v5
       - name: Site publié (table-de-jeu, main)

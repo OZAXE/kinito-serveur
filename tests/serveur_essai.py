@@ -270,6 +270,14 @@ async def couper(code: str, nom: str):
     return {"coupe": False}
 
 
+@serveur.app.get("/test/mt_balle/{code}")
+async def mt_balle(code: str):
+    """Cal 12 : le prochain tir de chacun sera la balle, pour finir vite une partie."""
+    e = serveur.salons[code]["etat"]
+    e["balles"] = list(e["tirs"])
+    return {"ok": True}
+
+
 @serveur.app.get("/test/empreinte/{code}")
 async def empreinte(code: str):
     """L etat complet de la partie, en texte : il change a chaque coup joue."""

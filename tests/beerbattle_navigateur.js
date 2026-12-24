@@ -28,6 +28,7 @@ async function attendreQue(test, delai) {
   p.on('pageerror', e => erreurs.push(e.message));
   const enzo = { nom: 'Enzo', index: null, etat: null, envoyer: null, page: null };
   const recevoir = (j, m) => {
+    if (m.type === 'ton_index') j.assis = true;
     if (m.type === 'bb_ta_main') j.index = m.mon_index;
     if (m.type === 'bb_etat') j.etat = m;
     if (m.type === 'bb_victoire') j.gagnant = m.gagnant;
@@ -53,6 +54,8 @@ async function attendreQue(test, delai) {
   await p.fill('#pseudo', 'Enzo');
   await p.locator('button', { hasText: /Cr.er un salon/ }).first().click();
   const code = await attendreQue(() => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('shield.soiree')).table; } catch (e) { return null; } }), 30000);
+  // Enzo s'assoit d'abord : c'est lui qui joue, et donc tombe, le premier.
+  await attendreQue(() => enzo.assis, 15000);
   const autres = [];
   for (const nom of ['Léa', 'Tom']) {
     const j = { nom, index: null, etat: null };

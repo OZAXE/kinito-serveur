@@ -13,6 +13,7 @@ a du monde (SANS_MINUTEUR), une partie jamais finie, toute exception du serveur.
 
 Usage : python tests/chaos_essai.py [jeux separes par des virgules, ou tous] [--g parties] [--g0 graine]
         [--chaos 0 a 1] [--n joueurs] [--passif 0, 0.5 (un joueur inactif) ou 1 (tous)] [--scen A|B|C|D]
+        [--foule 0.01] (des retardataires en nombre, jusqu a 6 de plus que la table)
 Une erreur se rejoue avec sa graine : --g0 <graine> --g 1.
 """
 import argparse
@@ -34,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bots  # noqa: E402
 import loupgarou  # noqa: E402
 import serveur  # noqa: E402
+from jeux import inactif  # noqa: E402
 from fuzz_serveur import CHAMPS, TYPES, valeur_bizarre  # noqa: E402
 
 
@@ -61,6 +63,9 @@ class Boucle(asyncio.SelectorEventLoop):
     def __init__(self): super().__init__(Sel()); self._clock_resolution = 1e-6
     def time(self): return H.t
 
+
+# Un element par joueur, a allonger quand un retardataire s assoit.
+PAR_JOUEUR = ("partis", "gorgees", "objets", "menottes", "dernier_reel", "mains", "armes", "verres", "elimine", "positions", "tours")
 
 serveur.DEBIT_MESSAGES = 1000
 serveur.RAFALE_MESSAGES = 5000
@@ -378,11 +383,11 @@ class Monde:
                         j.passif = not j.passif
                     elif x < chaos * .08:
                         j.envoyer({"type": "resync"})
-                    elif x < chaos * .081 and len(J) < g.max_joueurs + 1 and len(J) < 20:
+                    elif x < chaos * (.081 + s.a.foule) and len(J) < g.max_joueurs + (6 if s.a.foule else 1) and len(J) < 20:
                         k = Joueur(s, noms[len(J)], s.jeu)
                         J.append(k)
                         k.ouvrir()
-                    elif x < chaos * .083:                                  # tout le monde part d un coup
+                    elif x < chaos * (.083 + s.a.foule):                                  # tout le monde part d un coup
                         for k in J:
                             await k.fermer()
                             retour[k.nom] = H.t + r.choice([2, 30, 100, 400])
@@ -404,6 +409,18 @@ class Monde:
                         return
                 else:
                     s.sansm = 0
+            # Sans chrono, la table doit toujours attendre quelqu un de present.
+            if s.jeu in inactif.JEUX_SUIVIS and e and presents and not s.fini():
+                n = e["nb_joueurs"]
+                courts = [k for k, v in e.items() if isinstance(v, list) and k in PAR_JOUEUR and len(v) != n]
+                if courts:
+                    s.pb.append(("TABLEAU_TROP_COURT", courts, None, s.resume()))
+                    return
+                en_lice = [j for j in serveur.salons[s.code]["joueurs"]
+                           if not j["parti"] and j["index"] < n and not (e.get("elimine") or [False] * n)[j["index"]]]
+                if en_lice and e["phase"] not in ("resultat", "attente") and inactif.JEUX_SUIVIS[s.jeu][0](serveur.salons[s.code]) is None:
+                    s.pb.append(("ATTEND_UN_ABSENT", e["phase"], None, s.resume()))
+                    return
             # Seul a une table de Kinito : on attend du monde, c est normal.
             seul = s.jeu == "kinito" and e and e["phase"] == "attente" and presents < 2
             if not en_chaos and H.t - max(t_sig, fin_chaos) > s.a.gel and not s.fini() and not seul:
@@ -440,6 +457,7 @@ def main():
     p.add_argument("--dem", type=json.loads, default=None)
     p.add_argument("--passif", type=float, default=0)
     p.add_argument("--scen", default="")
+    p.add_argument("--foule", type=float, default=0, help="arrivees en plus pendant le chaos (0.01 : beaucoup)")
     p.add_argument("--v", type=int, default=0)
     a = p.parse_args()
     total = 0
