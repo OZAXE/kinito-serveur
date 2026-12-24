@@ -194,7 +194,7 @@ def action(etat, nom, message, maintenant, rng=None):
             anciens[kc] = kn
             anciens.pop(kn, None)
         etat["version"] += 1
-        evts = [_a(ancien_nom, {"type": "rcp_renomme", "nom": nouveau, "ancien": ancien_nom, "par": None if kc == k else moi["nom"]})]
+        evts = [_a(ancien_nom, {"type": "rcp_renomme", "nom": nouveau, "ancien": ancien_nom, "par": None if kc == k else (moi["nom"] if moi else nom)})]
         if kc != k:
             evts.append(_a(nom, {"type": "rcp_info", "message": f"{ancien_nom} s'appelle maintenant {nouveau}."}))
         return evts

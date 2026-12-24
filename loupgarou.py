@@ -154,6 +154,7 @@ _POUVOIRS_VILLAGE = ("cartomancienne", "videur", "herboriste", "braconnier", "pe
 _D = LG_CONFIG["delais"]
 _G = LG_CONFIG["gorgees"]
 _RISQUE_PF = LG_CONFIG.get("petite_fille_risque", 0.2)
+DESERTE_MAX = 300          # secondes sans aucun vivant connecte avant d arreter la partie
 _VOIX_CORBEAU = LG_CONFIG.get("corbeau_voix", 2)
 
 
@@ -353,6 +354,7 @@ def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capit
         "corbeau_jour": None,                # designe pour le vote d aujourd hui (public)
         "idiot_revele": None,
         "ange_gagne": False,
+        "deserte_depuis": None,              # premiere d une suite de nuits sans aucun vivant connecte
         "chien": {},                         # str(chien) -> "loups" ou "village" (phase role)
         "vampires": [r == "vampire" for r in roles],  # SECRET : vampires de naissance et mordus
         "morsure": None,                     # proie des vampires cette nuit (apres le vote)
@@ -679,6 +681,16 @@ def _mourir(etat, j, cause, morts):
 
 def _nouvelle_nuit(etat, ev, maintenant, alea):
     n = etat["nb_joueurs"]
+    # Tous les vivants sont partis : les fantomes restes la regardaient une partie sans fin.
+    # On compte en minutes, pas en nuits : sans personne a attendre, elles ne durent que quelques secondes.
+    if _presents_vivants(etat):
+        etat["deserte_depuis"] = None
+    elif etat["deserte_depuis"] is None:
+        etat["deserte_depuis"] = maintenant
+    elif maintenant - etat["deserte_depuis"] >= DESERTE_MAX:
+        _terminer(etat, ev, "personne")
+        etat["message"] = "Plus aucun vivant n'est connecté : la partie s'arrête là."
+        return
     etat["nuit"] += 1
     etat["phase"] = "nuit"
     etat["meute"] = {}
@@ -1032,7 +1044,9 @@ def _terminer(etat, ev, gagnant):
         gagnants = []
     else:
         gagnants = [j for j in range(n) if _camp(etat, j) == gagnant]
-    perdants = [j for j in range(n) if j not in gagnants]
+    # Partie arretee faute de joueurs (il reste des vivants) : ni perdant ni gorgee.
+    abandon = gagnant == "personne" and bool(_vivants(etat))
+    perdants = [] if abandon else [j for j in range(n) if j not in gagnants]
     for j in perdants:
         etat["gorgees"][j] += _G["perdant"]
     haut = max([etat["suspects"][j] for j in range(n)] + [0])
@@ -1514,5 +1528,6 @@ def lg_joueur_revenu(etat, index, maintenant):
         if index in _attendus(etat):
             scrutin.revenir(etat, index, maintenant)
         scrutin.armer(etat, maintenant, *_sans_vote(etat))
-    elif etat["phase"] in ("nuit", "role", "tir", "succession") and index in _attendus(etat):
+    elif etat["phase"] in ("nuit", "role", "tir", "succession") and index in _attendus(etat) \
+            and scrutin.rallonge(etat, index, [etat["phase"], etat["nuit"], etat["jour"]]):
         etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])

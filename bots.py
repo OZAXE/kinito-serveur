@@ -90,6 +90,11 @@ def _ki_suivant(etat, index):
     return (index + etat["sens"]) % nb
 
 
+def _ki_reacteur(etat):
+    r = etat.get("reacteur")
+    return _ki_suivant(etat, etat["joueur_courant"]) if r is None else r
+
+
 @jeu("kinito")
 def cerveau_kinito(etat, i, mem):
     phase = etat.get("phase")
@@ -116,11 +121,11 @@ def cerveau_kinito(etat, i, mem):
         if not plus or random.random() < 0.2:
             return lent({"type": "abandonner"}, 1.5, 3.0)
         return lent({"type": "annoncer", "score": random.choice(plus[:2])}, 1.5, 3.5)
-    if (phase == "reaction" and i not in (etat["joueur_courant"], _ki_suivant(etat, etat["joueur_courant"]))
+    if (phase == "reaction" and i not in (etat["joueur_courant"], _ki_reacteur(etat))
             and i < etat["nb_joueurs"] and i not in etat["paris"]):
         doute = 1 - KI_PROBA.get(etat.get("score_annonce"), 1)
         return lent({"type": "pari", "choix": "ment" if random.random() < doute else "vrai"}, 1.0, 3.0)
-    if phase == "reaction" and _ki_suivant(etat, etat["joueur_courant"]) == i:
+    if phase == "reaction" and _ki_reacteur(etat) == i:
         annonce = etat.get("score_annonce")
         if not premiere and _ki_rang(annonce) < _ki_rang(prec):
             return lent({"type": "reaction", "choix": "moins", "score_cite": prec}, 1.5, 3.0)

@@ -181,6 +181,28 @@ def essai_duree():
         verifier(e["phase"] == "fin", "le chrono choisi n arrete pas la partie")
 
 
+def essai_wifi_en_boucle():
+    """Le joueur attendu se coupe et revient toutes les 2 s : la table n attend pas sans fin."""
+    e = pp.pp_initialiser(["A", "B", "C"], 1000.0)
+    t = 1000.0
+    while e["phase"] == "tour" and t < 1200:
+        for parti in (True, False):
+            e["partis"][0] = parti
+            pp.pp_rearmer(e, 0, t)
+            t += 2
+            pp.pp_expirer(e, t)
+    assert e["phase"] != "tour" or e["courant"] != 0, "table figee"
+    # Une vraie coupure : son delai normal lui est rendu.
+    e = pp.pp_initialiser(["A", "B", "C"], 1000.0)
+    e["partis"][0] = True
+    pp.pp_rearmer(e, 0, 1010.0)
+    assert e["echeance"] == 1010 + pp.PP_DELAI_ABSENT
+    e["partis"][0] = False
+    pp.pp_rearmer(e, 0, 1012.0)
+    assert e["echeance"] == 1012 + pp.PP_DELAI_TOUR
+    print("wifi en boucle : OK")
+
+
 def essai_rythme():
     """Les gorgees de chaque tour suivent la vitesse reelle des tours, sans rien perdre a l arrondi."""
     def rythme(secondes):
@@ -391,6 +413,7 @@ def essai_nombres_tordus():
 def main():
     essai_nombres_tordus()
     essai_duree()
+    essai_wifi_en_boucle()
     essai_rythme()
     essai_echanges()
     essai_roulette()

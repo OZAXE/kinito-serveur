@@ -35,6 +35,7 @@ Gorgees (x multiplicateur de la vitesse, sans plafond) :
   - option vengeance : 3 tours adverses d affilee a perdre des regions, on
     distribue 1.
 """
+import copy
 import json
 import os
 import random
@@ -53,6 +54,7 @@ SW_POUVOIRS = SW_CONFIG["pouvoirs"]
 SW_REACTIONS = ["👏", "😂", "😱", "🔥", "💀", "🍻", "😡", "🙏"]
 SW_DELAI_REACTION = 1.2
 SW_DELAI_RETOUR = 20       # un joueur revenu pendant son tour a au moins ce temps
+SW_RETOURS_MAX = 2         # ... deux fois par tour : au-dela, un wifi qui saute en boucle figeait la table
 # Pour le journal : le terrain avec son article
 SW_TERRAINS = {"plaine": "une plaine", "foret": "une forêt", "colline": "une colline",
                "marais": "un marais", "montagne": "une montagne"}
@@ -270,6 +272,7 @@ def sw_initialiser(noms, maintenant, options=None):
         "joueur": premier,
         "etape": "choix",
         "echeance": None,
+        "graces": 0,         # retours du joueur courant deja recompenses ce tour
         "debut_tour": maintenant,
         "j": [_joueur_vide(sw_pieces_depart(n, (i - premier) % n)) for i in range(n)],
         "tour": {},
@@ -319,6 +322,7 @@ def _debut_tour(etat, maintenant):
                     "vol": False, "pillages": 0, "victimes": {}, "choisi": False}
     etat["etape"] = "choix" if etat["j"][i]["actif"] is None else "action"
     etat["debut_tour"] = maintenant
+    etat["graces"] = 0
     _armer(etat, maintenant)
 
 
@@ -781,7 +785,10 @@ def _redeployer(etat, ev, i, message, maintenant):
 
     # Regions laissees sans pion : camp, ou Nomades (2 au plus)
     vides = [r for r, v in nouv.items() if v == 0 and not etat["regions"][r]["camp"] and r != camp]
-    if vides:
+    # Des pions perdus (sabotage) peuvent laisser moins de pions que de regions : on accepte alors
+    # les vides inevitables, sinon aucune repartition ne passait avant la fin du chrono.
+    manquants = sum(1 for r in miennes if not etat["regions"][r]["camp"] and r != camp) - total
+    if len(vides) > max(0, manquants):
         if p["race"] != "nomades" or len(vides) > lim["nomades_vides"]:
             return _erreur(i, "Chaque région garde au moins 1 pion"
                               + (f" (les Nomades peuvent en vider {lim['nomades_vides']})." if p["race"] == "nomades" else "."))
@@ -1004,9 +1011,17 @@ def sw_action(etat, i, message, maintenant):
         return _erreur(i, f"Ce n'est pas ton tour : c'est à {_nom(etat, etat['joueur'])}.")
     ev = []
     avant = etat["version"]
+    # Une conquete commence par reprendre les pions en main. Si elle est ensuite
+    # refusee, on les repose : sinon le joueur etait deja en pleine conquete sans
+    # que sa page le sache, et le declin lui etait refuse pour tout le tour.
+    memoire = None
+    if etat["etape"] == "action":
+        memoire = copy.deepcopy({k: etat[k] for k in ("etape", "tour", "regions", "peuples")})
     res = fn(etat, ev, i, message, maintenant)
     if res is ev:
         etat["version"] = avant + 1
+    elif memoire is not None:
+        etat.update(memoire)
     return res
 
 
@@ -1048,7 +1063,9 @@ def sw_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "jeu" and etat["joueur"] == index and etat["echeance"] is not None:
+    if (etat["phase"] == "jeu" and etat["joueur"] == index and etat["echeance"] is not None
+            and etat["graces"] < SW_RETOURS_MAX):
+        etat["graces"] += 1
         etat["echeance"] = max(etat["echeance"], maintenant + min(SW_DELAI_RETOUR, etat["minuteur"]))
 
 

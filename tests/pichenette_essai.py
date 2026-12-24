@@ -501,6 +501,30 @@ def verifier_forfait():
     assert e["final"]["raison"] == "forfait" and e["final"]["gagnante"] == 0 and t < 130 + F + 10, t
 
 
+def verifier_coupures():
+    """Reconnexions en boucle, et table entierement coupee : le match attend, sans vainqueur d office."""
+    e = P.pf_initialiser(["A", "B"], 0.0)
+    P.pf_expirer(e, e["echeance"])
+    t = e["echeance"] - C["delais"]["visee"]
+    fin = t + 60
+    while e["phase"] == "visee":
+        P.pf_joueur_parti(e, 0, t)
+        P.pf_joueur_revenu(e, 0, t + 1)
+        t += 3
+        P.pf_expirer(e, t)
+        assert t < fin, "un telephone qui se reconnecte en boucle retarde le tir sans fin"
+    t = e["echeance"]
+    P.pf_expirer(e, t)
+    reste = P._reste_match(e, t)
+    for j in (0, 1):
+        P.pf_joueur_parti(e, j, t)
+    P.pf_joueur_revenu(e, 0, t + 900)
+    P.pf_expirer(e, t + 901)
+    assert e["phase"] != "fin", "le premier revenu gagnait par forfait"
+    assert P._reste_match(e, t + 900) == reste, "le temps de jeu courait sans personne"
+    assert P.pf_etat_public(e, t + 960.5)["forfait"]["reste"] == 0, "l autre a une vraie minute pour revenir"
+
+
 def verifier_reprise():
     """Les formations du match d avant reviennent, avec un chrono plus court."""
     f = {"attaque": "ailes", "defense": "bunker"}
@@ -611,7 +635,7 @@ def verifier_retardataires():
     P.pf_joueur_parti(etat, 0, 0.0)
     camp = etat["equipe_de"][0]
     P.pf_ajouter_joueur(etat, "E")
-    P.pf_faire_entrer(etat)
+    P.pf_faire_entrer(etat, 1.0)
     assert etat["equipe_de"][4] == camp and etat["equipe_de"][0] is None and etat["spectateurs"] == [0]
     print("  ok    retardataires")
 
@@ -626,6 +650,7 @@ def main():
     verifier_temps()
     verifier_spectateur()
     verifier_forfait()
+    verifier_coupures()
     verifier_reprise()
     rng = random.Random(1234)
     total = 0

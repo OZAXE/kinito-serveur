@@ -148,8 +148,34 @@ def paris_des_elimines():
     assert etat["phase"] == "revelation" and miser(4, 1)[0]["msg"]["type"] == "erreur", "trop tard pendant la revelation"
 
 
+def coupures_en_boucle():
+    """Un wifi qui saute sans arret : du temps rendu une fois par attente, puis la table avance."""
+    for phase in ("jeu", "cible"):
+        etat = M.mt_initialiser(["Lea", "Tom", "Zoe"], 1000.0, "chaos")
+        i = etat["courant"]
+        if phase == "cible":
+            etat["mains"][i][0] = "C"
+            M.mt_action(etat, i, {"type": "mt_poser", "cartes": [0]}, 1000.0)
+            M.mt_action(etat, etat["courant"], {"type": "mt_menteur"}, 1000.0)
+            M.mt_action(etat, (i + 1) % 3, {"type": "mt_cible", "cible": i}, 1000.0)
+        assert etat["phase"] == phase
+        delai = M.MT_DELAI_TOUR if phase == "jeu" else M.MT_DELAI_CIBLE
+        t, avance = 1000.0, False
+        while not avance:
+            t += 1
+            assert t < 1000 + 2 * delai + 5, phase + " : les retours en boucle repoussent l echeance"
+            M.mt_joueur_parti(etat, i, t)
+            t += 1
+            M.mt_joueur_revenu(etat, i, t)
+            if t == 1002:
+                assert etat["echeance"] == t + delai, "le premier retour rend tout son temps"
+            avance = bool(M.mt_expirer(etat, t))
+        assert etat["phase"] != phase or etat["courant"] != i
+
+
 pluriel_des_cartes()
 paris_des_elimines()
+coupures_en_boucle()
 
 fins = {m: 0 for m in M.MT_MODES}
 speciaux = {}

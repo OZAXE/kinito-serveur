@@ -29,14 +29,15 @@ async def mt_demarrer(code_salon, mode=None):
     # (meme depuis un autre jeu du salon fini) : un double clic ne relance pas.
     if etat is not None and not (salon.get("jeu") == "menteur" and etat.get("phase") == "fin"):
         return
-    salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
-    nb = len(salon["joueurs"])
+    # Compter avant de toucher aux places : un lancement refuse laisse la partie finie intacte.
+    nb = sum(1 for j in salon["joueurs"] if not j.get("parti"))
     if nb < MT_JOUEURS_MIN:
         await diffuser(code_salon, {"type": "erreur", "message": "Cal 12 demande au moins 2 joueurs."})
         return
     if nb > MT_JOUEURS_MAX:
         await diffuser(code_salon, {"type": "erreur", "message": "Cal 12 se joue à 8 joueurs maximum."})
         return
+    salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
     salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode)
