@@ -86,7 +86,7 @@ async def lg_publier(code_salon, evenements):
         # Les gorgees de la fin seulement (celles de la partie ont deja ete bues).
         doses = {noms[d["joueur"]]: d["boit"] for d in final.get("perdants", []) if d["joueur"] < len(noms)}
         await signaler(code_salon, "loupgarou", "victoire", gagnants=gagnants,
-                       perdants=[n for n in noms if n not in gagnants],
+                       perdants=[noms[d["joueur"]] for d in final.get("perdants", []) if d["joueur"] < len(noms)],
                        details={"vainqueur": final.get("vainqueur"), "gorgees": doses})
 
 

@@ -32,6 +32,7 @@ import os
 import random
 
 from mime_mots import MM_MOTS
+from scrutin import rallonge
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "mime_config.json"), encoding="utf-8") as _f:
@@ -242,7 +243,7 @@ def _commencer_manche(etat, equipe, maintenant):
 
 
 def _tour_vide(etat):
-    """Personne ne joue plus pour de vrai (telephones poses) : on arrete la partie."""
+    """Un present n a pas lance son tour. Plusieurs de suite (telephones poses) : on arrete la partie."""
     etat["tours_vides"] += 1
     if etat["tours_vides"] < max(4, len(_presents(etat))):
         return False
@@ -255,11 +256,6 @@ def _finir_tour(etat, maintenant):
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
     random.shuffle(etat["pile"])          # le mot reste en plan ne sort pas a coup sur en premier
-    if not (t["trouves"] or t["passes"] or t["fautes"]):
-        if _tour_vide(etat):
-            return
-    else:
-        etat["tours_vides"] = 0
     _preparer_tour(etat, 1 - t["equipe"], maintenant)
 
 
@@ -345,6 +341,7 @@ def _commencer(etat, ev, i, message, maintenant):
     if etat["phase"] != "pret" or i != etat["joueur"]:
         return []
     etat["phase"] = "tour"
+    etat["tours_vides"] = 0               # quelqu un joue, meme si aucun mot n est trouve
     etat["tour"] = {"joueur": i, "equipe": etat["equipe"], "manche": etat["manche"] + 1,
                     "trouves": [], "passes": 0, "fautes": 0}
     etat["numero"] += 1
@@ -462,7 +459,8 @@ def mm_expirer(etat, maintenant):
         i = etat["joueur"]
         etat["passages"][i] += 1
         etat["manques"][i] = True         # ne sert que s il est deconnecte (voir _prochain)
-        if not _tour_vide(etat):
+        # Un absent ne compte pas : sinon une equipe entiere en veille arretait la partie de l autre.
+        if etat["partis"][i] or not _tour_vide(etat):
             _preparer_tour(etat, etat["equipe"], maintenant)      # un coequipier prend la main
     elif phase == "tour":
         _finir_tour(etat, maintenant)
@@ -493,5 +491,6 @@ def mm_joueur_revenu(etat, index, maintenant):
     etat["partis"][index] = False
     etat["manques"][index] = False
     etat["version"] += 1
-    if etat["phase"] == "pret" and index == etat["joueur"]:
+    if etat["phase"] == "pret" and index == etat["joueur"] \
+            and rallonge(etat, index, [etat["manche"], etat["passages"][index]]):
         etat["echeance"] = maintenant + _D["pret"]
