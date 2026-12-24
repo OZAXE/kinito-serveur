@@ -87,9 +87,9 @@ from jeux.table import (
 )
 from jeux.kinito import (
     KN_JOUEURS_MAX,
-    SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito, joueur_suivant,
+    SCORES_ANNONCABLES, construire_etat_public, demarrer_kinito,
     kinito_abandonner, kinito_annoncer, kinito_joueur_parti, kinito_lancer,
-    kinito_nouvelle_manche, kinito_parier, kinito_reaction, kinito_reprendre,
+    kinito_nouvelle_manche, kinito_parier, kinito_reacteur, kinito_reaction, kinito_reprendre,
 )
 from jeux.beerbattle import (
     BB_JOUEURS_MAX, bb_as_deplacer_frapper, bb_asseoir, bb_attaquer, bb_dame, bb_demarrer,
@@ -97,7 +97,7 @@ from jeux.beerbattle import (
     bb_programmer_seul, bb_ramasser, bb_revenu,
 )
 from jeux.buckshot import (
-    BT_JOUEURS_MAX, bt_composer, bt_demarrer, bt_etat_public, bt_jouer_objet, bt_joueur_parti,
+    BT_JOUEURS_MAX, bt_asseoir, bt_composer, bt_demarrer, bt_etat_public, bt_jouer_objet, bt_joueur_parti,
     bt_revenu, bt_tirer,
 )
 from jeux.picolopoly import (
@@ -665,15 +665,7 @@ def _buckshot_arrivee(salon, joueur):
     # une place tout de suite, verre vide
     # (il sera le chargeur de la prochaine manche) et sans objet jusqu a
     # la prochaine distribution. Au-dela de 8 presents, il regarde.
-    etat_courant = salon["etat"]
-    presents = sum(1 for j in salon["joueurs"] if not j.get("parti"))
-    if presents <= BT_JOUEURS_MAX and joueur["index"] == etat_courant["nb_joueurs"]:
-        etat_courant["nb_joueurs"] += 1
-        etat_courant["gorgees"].append(0)
-        etat_courant["objets"].append(None)
-        etat_courant["menottes"].append(False)
-        etat_courant["dernier_reel"].append(0)
-        etat_courant["message"] = joueur["nom"] + " rejoint la partie."
+    if bt_asseoir(salon):
         bt_revenu(salon)      # la main etait peut-etre restee a un absent
 
 
@@ -807,7 +799,7 @@ async def _kinito_instantane(code_salon, joueur, complet, nouveau):
             "scores_possibles": SCORES_ANNONCABLES,
             "premiere_annonce": etat["premiere_annonce"],
         })
-    elif phase == "reaction" and joueur_suivant(etat, etat["joueur_courant"]) == idx:
+    elif phase == "reaction" and kinito_reacteur(etat) == idx:
         nom_annonceur = noms[etat["joueur_courant"]]
         await envoyer(joueur, {
             "type": "annonce",

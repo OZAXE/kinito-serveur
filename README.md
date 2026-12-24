@@ -82,7 +82,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
 
 Règle commune : l'arrivant part au niveau du dernier des présents, et entre au premier moment qui ne fausse rien.
 `asseoir_spectateurs` (`jeux/table.py`) assoit ceux qui attendent, dans l'ordre d'arrivée ; `X_asseoir` (`jeux/<jeu>.py`)
-choisit le moment. Kinito et Buckshot ajoutent la place directement (`serveur.py`).
+choisit le moment. Kinito ajoute la place directement (`serveur.py`) ; pendant une réponse, celui à qui l'annonce a été
+faite (`reacteur`) reste le même. Buckshot (`bt_asseoir`), table pleine : on s'assoit à la manche suivante si une place
+s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 
 | Jeu | Quand il entre | Avec quoi |
 |---|---|---|
@@ -854,6 +856,7 @@ node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict 
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
 node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte : appuis au hasard, coupures, serveur redémarré
 node tests/blocages_navigateur.js            # La Tournée et Royaumes : un duelliste ou le créateur du salon s en va, la table continue
+node tests/blocages_tables_navigateur.js     # Cal 12 : Rejouer, arriver après la fin ; Kinito : la caméra sort du gobelet
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte

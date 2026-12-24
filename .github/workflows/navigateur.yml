@@ -23,7 +23,7 @@ jobs:
         test: [presents_navigateur, profils_navigateur, salon_navigateur, retardataires_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
                tournee_duel_navigateur,
                suivre_navigateur,
-               blocages_navigateur,
+               blocages_navigateur, blocages_tables_navigateur,
                a_toi_navigateur, echanges_navigateur,
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
                justepinte_navigateur, quidenous_navigateur, mime_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur, casino_navigateur, navigateur, soiree_navigateur, enquete_navigateur,

@@ -126,6 +126,17 @@ def joueur_suivant(etat, index):
     return (index + etat["sens"] + nb) % nb
 
 
+def kinito_reacteur(etat):
+    """
+    Celui qui doit repondre a l annonce, fixe au moment de l annonce : une
+    arrivee ou un retour pendant qu il reflechit glissait une place entre
+    l annonceur et lui, et son « Menteur ! » etait ignore sans un mot.
+    """
+    if etat["phase"] == "reaction" and etat.get("reacteur") is not None:
+        return etat["reacteur"]
+    return joueur_suivant(etat, etat["joueur_courant"])
+
+
 def penalite(score, menteur):
     """Retourne le nombre de gorgees pour un score donne."""
     if score == 21:
@@ -261,10 +272,11 @@ async def kinito_annoncer(code_salon, joueur, score_annonce):
 
     etat["score_annonce"] = score_annonce
     etat["paris"] = {}
-    etat["phase"] = "reaction"
-
     # Le joueur suivant va reagir
     index_reacteur = joueur_suivant(etat, etat["joueur_courant"])
+    etat["reacteur"] = index_reacteur
+    etat["phase"] = "reaction"
+
     nom_annonceur = salon["joueurs"][etat["joueur_courant"]]["nom"]
     nom_reacteur = salon["joueurs"][index_reacteur]["nom"]
 
@@ -303,7 +315,7 @@ async def kinito_parier(code_salon, joueur, choix):
     i = joueur["index"]
     if etat["phase"] != "reaction" or choix not in ("ment", "vrai") or i >= etat["nb_joueurs"]:
         return
-    if i in (etat["joueur_courant"], joueur_suivant(etat, etat["joueur_courant"])) or i in etat["paris"]:
+    if i in (etat["joueur_courant"], kinito_reacteur(etat)) or i in etat["paris"]:
         return
     etat["paris"][i] = choix
     await envoyer(joueur, {"type": "pari_pose", "choix": choix})
@@ -318,7 +330,7 @@ async def kinito_reaction(code_salon, joueur, choix, score_cite=None):
     """
     salon = salons[code_salon]
     etat = salon["etat"]
-    index_reacteur = joueur_suivant(etat, etat["joueur_courant"])
+    index_reacteur = kinito_reacteur(etat)
 
     # Hors de la phase de reaction (panneau reste ouvert apres une coupure,
     # manche relancee entre-temps), une reaction faisait avancer le tour
@@ -404,7 +416,7 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
     nom_perdant = salon["joueurs"][index_perdant]["nom"]
     gorgees = appliquer_difficulte(etat, gorgees)
     annonceur = etat["joueur_courant"]
-    accusateur = joueur_suivant(etat, annonceur)
+    accusateur = kinito_reacteur(etat)
 
     # Les paris ne se jugent que si les des sont montres. Bon : on donne une
     # gorgee a qui on veut ; mauvais : on la boit.
@@ -475,8 +487,9 @@ async def kinito_joueur_parti(code_salon, index):
         return
 
     # On regarde QUI le jeu attendait avant de marquer la place vide.
-    attendu = (etat["joueur_courant"] == index)
-    if etat["phase"] == "reaction" and joueur_suivant(etat, etat["joueur_courant"]) == index:
+    # Au resultat, personne n est attendu : l ecran reste, le tour glisse.
+    attendu = etat["phase"] != "resultat" and etat["joueur_courant"] == index
+    if etat["phase"] == "reaction" and kinito_reacteur(etat) == index:
         attendu = True
 
     etat["partis"][index] = True
@@ -516,7 +529,7 @@ def kinito_attendu(salon):
     if etat["phase"] in ("lancer", "annonce"):
         index = etat["joueur_courant"]
     elif etat["phase"] == "reaction":
-        index = joueur_suivant(etat, etat["joueur_courant"])
+        index = kinito_reacteur(etat)
     else:
         return None
     return None if etat["partis"][index] else index
