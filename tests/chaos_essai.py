@@ -131,12 +131,33 @@ class WS:
             yield m
 
 
+def echange(e, i, rnd):
+    """Picopoly : des echanges au hasard, a tout moment, qui se croisent (les bots n en proposent jamais)."""
+    x = rnd.random()
+    offre = next((o for o in e["offres"] if o["cible"] == i), None)
+    if offre and x < .5:
+        return {"type": "pp_repondre_echange", "id": offre["id"], "valeur": rnd.random() < .7}
+    if x < .02:
+        return {"type": "pp_annuler_echange"}
+    if x > .15:
+        return None
+    c = rnd.choice([k for k in range(e["nb_joueurs"]) if k != i])
+    m = {"type": "pp_proposer_echange", "cible": c}
+    for qui, titres, argent in ((i, "donne", "argent_donne"), (c, "recoit", "argent_recu")):
+        a_lui = [k for k, q in enumerate(e["proprietes"]) if q and q["proprietaire"] == qui]
+        m[titres] = rnd.sample(a_lui, min(len(a_lui), rnd.randint(0, 3)))
+        m[argent] = rnd.randint(0, e["argent"][qui]) if rnd.random() < .5 else 0
+    return m
+
+
 def extra(jeu, e, i, rnd):
     if e is None:
         return None
     p = e.get("phase")
     if jeu == "kinito" and p == "resultat":
         return {"type": "nouvelle_manche"}
+    if jeu == "picolopoly" and p != "fin" and i < e["nb_joueurs"] and not e["faillite"][i]:
+        return echange(e, i, rnd)
     if jeu == "telephone":
         if p == "pret":
             return {"type": "td_reveler"}

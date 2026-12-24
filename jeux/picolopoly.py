@@ -6,10 +6,10 @@ import asyncio
 import time
 
 from picolopoly import (
-    PP_CASES, PP_JOUEURS_MAX, PP_JOUEURS_MIN, pp_action, pp_armer, pp_attendu, pp_etat_public,
+    PP_CASES, PP_JOUEURS_MAX, PP_JOUEURS_MIN, pp_action, pp_ajouter_joueur, pp_armer, pp_attendu, pp_etat_public,
     pp_expirer, pp_initialiser, pp_prochaine_echeance,
 )
-from jeux.table import bt_envoyer_prive, diffuser, envoyer_indices, salons, signaler, verrou
+from jeux.table import asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer_indices, salons, signaler, verrou
 
 
 # =============================================================
@@ -142,6 +142,11 @@ async def pp_joueur_parti(code_salon, index):
     etat["partis"][index] = True
     etat["version"] += 1
     pp_rearmer_si_attendu(etat, index)
+    # Toute la table est partie et il ne reste que des spectateurs : ils prennent la
+    # suite. Sinon le minuteur s arretait et ils regardaient une partie figee.
+    if all(etat["partis"]) and etat["phase"] != "fin" and asseoir_spectateurs(
+            salon, PP_JOUEURS_MAX, pp_ajouter_joueur):
+        await envoyer_indices(code_salon)
     await pp_publier(code_salon, [])
 
 

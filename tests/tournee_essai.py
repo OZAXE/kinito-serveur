@@ -579,6 +579,14 @@ def scenario_distribution():
     assert sum(e["gorgees"]) == 3 and e["gorgees"][0] == 0 and e["phase"] == "distribution"
     T.tr_expirer(e, e["echeance"])
     assert e["phase"] == "minijeu" and sum(e["gorgees"]) == 3
+    # Tous les autres sont partis : personne a servir, on n attend pas son choix.
+    e, ef = lancer(3)
+    T.tr_joueur_parti(e, 1, 101)
+    assert e["echeance"] > 101 + T._D["absent"]
+    T.tr_joueur_parti(e, 2, 101)
+    assert e["echeance"] == 101 + T._D["absent"]
+    T.tr_expirer(e, e["echeance"])
+    assert e["phase"] == "minijeu" and sum(e["gorgees"]) == 0
     # Il est parti : personne ne boit, on avance.
     e, ef = lancer(3)
     T.tr_joueur_parti(e, 0, 101)

@@ -524,6 +524,22 @@ async def essai_places_et_retours():
             await entrer(code, "Onze")
         verifier(salon["etat"]["noms"][8:] == ["Dix"] and dix["index"] == 8, "  une place se libere : le premier qui attend s assoit")
         serveur.salons.clear()
+    # Picopoly : les huit assis partent, seul un spectateur reste. Il prend la suite.
+    await serveur.demarrage(StockageMemoire())
+    code = (await serveur.creer_salon())["code"]
+    assis = [await entrer(code, "P%d" % k) for k in range(8)]
+    await envoyer(code, assis[0][0], {"type": "pp_demarrer"})
+    salon = serveur.salons[code]
+    await entrer(code, "Neuf")
+    async with serveur.verrou(salon):
+        for j, w in assis[:7]:
+            await serveur.depart(code, j, w)
+        verifier(salon["etat"]["nb_joueurs"] == 8, "picolopoly : tant qu un assis reste, le spectateur attend")
+        await serveur.depart(code, *assis[7])
+    verifier(salon["etat"]["noms"][8:] == ["Neuf"] and not salon["pp_minuteur"].done(),
+             "  toute la table partie : il s assoit et la partie continue")
+    serveur.arreter_minuteurs(salon)
+    serveur.salons.clear()
     # Un retour (page rechargee) se voit chez les autres, sinon « Rejouer » et le poker restaient bloques a deux.
     for jeu, debut, etat in (("casino", "cs_demarrer", "cs_etat"), ("tournee", "tr_demarrer", "tr_etat")):
         await serveur.demarrage(StockageMemoire())
