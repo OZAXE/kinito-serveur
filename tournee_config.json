@@ -134,7 +134,7 @@
       {"id": "tape_tonneau", "nom": "Tape-Tonneau", "regle": "Tape le plus vite possible pendant 5 secondes.", "duree": 9, "sens": "grand", "max": 150},
       {"id": "chrono_mousse", "nom": "Chrono-Mousse", "regle": "Garde le doigt appuyé et relâche pile à 4 secondes. Le chrono disparaît vite.", "duree": 11, "sens": "petit", "max": 5000},
       {"id": "flechettes", "nom": "Fléchettes", "regle": "Le viseur tremble : touche pour lancer au bon moment. 3 fléchettes, le centre vaut 50.", "duree": 10, "sens": "grand", "max": 150},
-      {"id": "remplis_pinte", "nom": "Remplis la pinte", "regle": "Appuie pour tirer la bière, relâche pile sur le trait. Une seule pinte.", "duree": 9, "sens": "grand", "max": 100}
+      {"id": "remplis_pinte", "nom": "Remplis la pinte", "regle": "Appuie pour tirer la bière, relâche quand le haut de la mousse touche le trait. Une seule pinte.", "duree": 9, "sens": "grand", "max": 100}
     ]
   },
   "evenements": [
