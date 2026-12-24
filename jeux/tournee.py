@@ -9,6 +9,7 @@ from tournee import (
     TR_JOUEURS_MAX, TR_JOUEURS_MIN, tr_action, tr_ajouter_joueur, tr_etat_public, tr_expirer, tr_initialiser,
     tr_prochaine_echeance,
 )
+from jeux import direct
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -19,7 +20,8 @@ from jeux.table import (
 # Les regles sont dans tournee.py (chiffres : tournee_config.json, mini-jeux :
 # tournee_minijeux.json). Ici : le reseau et le minuteur qui enchaine des,
 # deplacements, mini-jeu et resultats. Les mini-jeux se jouent sur les
-# telephones : le serveur ne recoit que les scores.
+# telephones : le serveur ne recoit que les scores, et de quoi montrer aux
+# autres ou chacun en est (« tr_direct », voir direct.py).
 # =============================================================
 
 async def tr_demarrer(code_salon, message):
@@ -120,13 +122,46 @@ async def tr_minuteur(code_salon, salon, echeance):
             tr_programmer(code_salon)
 
 
+def tr_cle_direct(etat):
+    """La manche que les telephones jouent en ce moment (la graine du jeu), ou None."""
+    if etat["phase"] == "minijeu":
+        return etat["minijeu"]["graine"]
+    if etat["phase"] == "duel":
+        return etat["duel"]["jeu"]["graine"]
+    return None
+
+
+def tr_a_fini(etat, i):
+    """Rien a montrer (ou plus rien) : score deja envoye, absent, ou pas dans ce duel."""
+    if etat["phase"] == "duel":
+        return i not in etat["duel"]["joueurs"] or str(i) in etat["scores_duel"]
+    return str(i) in etat["scores"]
+
+
+async def tr_rattraper(salon, joueur):
+    """Un telephone revient en plein mini-jeu : ou en sont les autres."""
+    cle = tr_cle_direct(salon["etat"])
+    if cle is not None:
+        await direct.rattraper(salon, joueur, "tr_direct", cle)
+
+
 async def tr_traiter(code_salon, joueur, message):
     salon = salons[code_salon]
     etat = salon.get("etat")
     if salon.get("jeu") != "tournee" or etat is None:
         return
+    i, cle = joueur["index"], tr_cle_direct(etat)
+    if message.get("type") == "tr_direct":
+        if cle is not None and i < etat["nb_joueurs"] and not tr_a_fini(etat, i):
+            direct.recevoir(code_salon, joueur, message, cle)
+        return
+    fini = tr_a_fini(etat, i)
     version = etat["version"]
-    evenements = tr_action(etat, joueur["index"], message, time.time())
+    evenements = tr_action(etat, i, message, time.time())
+    if cle is not None and not fini and tr_a_fini(etat, i):
+        # Le vrai score, tel que le serveur l a retenu, remplace le dernier etat annonce.
+        notes = etat["scores_duel"] if message["type"] == "tr_duel" else etat["scores"]
+        direct.publier(code_salon, "tr_direct", cle, i, {"v": notes[str(i)], "f": True})
     if etat["version"] != version:
         await tr_publier(code_salon, evenements)
     else:

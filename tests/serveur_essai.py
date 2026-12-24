@@ -261,25 +261,26 @@ async def tr_duel(code: str, jeu: str):
 
 
 @serveur.app.get("/test/tr_minijeu/{code}/{jeu}")
-async def tr_minijeu(code: str, jeu: str, duree: int = 0):
-    """La Tournee : tout de suite le mini-jeu demande (duree : en secondes, plus court que le vrai)."""
+async def tr_minijeu(code: str, jeu: str, equipes: int = 0, duree: int = 0):
+    """La Tournee : tout de suite ce mini-jeu, chacun pour soi ou (equipes=1) en deux equipes.
+    duree : en secondes, plus court que le vrai."""
     import time as _t
     import tournee
     salon = serveur.salons.get(code)
     e = (salon or {}).get("etat")
-    if not e or salon.get("jeu") != "tournee" or e.get("phase") != "des":
+    if not e or salon.get("jeu") != "tournee" or e.get("phase") not in ("des", "resultats"):
         return {"ok": False}
     async with serveur.verrou(salon):
-        tous = list(tournee.TR_MINIJEUX)
-        tournee.TR_MINIJEUX[:] = [dict(m, duree=duree or m["duree"]) for m in tous if m["id"] == jeu]
+        tous, proba = tournee.TR_MINIJEUX, tournee._M["proba_equipes"]
+        tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = [dict(m, duree=duree or m["duree"]) for m in tous if m["id"] == jeu], equipes
         ev = []
         try:
             tournee._lancer_minijeu(e, ev, _t.time())
         finally:
-            tournee.TR_MINIJEUX[:] = tous
+            tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = tous, proba
         e["version"] += 1
         await serveur.tr_publier(code, ev)
-    return {"ok": True}
+    return {"ok": True, "graine": e["minijeu"]["graine"], "equipes": e["minijeu"]["equipes"]}
 
 
 @serveur.app.get("/test/couper/{code}/{nom}")

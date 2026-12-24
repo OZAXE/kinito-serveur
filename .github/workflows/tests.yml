@@ -41,6 +41,7 @@ jobs:
           - quidenous_essai.py 300
           - mime_essai.py 300
           - tournee_essai.py 300
+          - direct_essai.py
           - loupgarou_essai.py 300
           - pichenette_essai.py 300
           - picolopoly_essai.py 300
