@@ -605,7 +605,11 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      consignes, graine, equipes, gorgees_max}`, tiré dans `tournee_minijeux.json`, ni le dernier ni un de la moitié du catalogue la plus
      récemment jouée (`minijeux_recents`, gardé d'une partie à l'autre). Dès
      3 joueurs, 35 % des mini-jeux se jouent en équipes (`equipes` = deux listes : 2 contre 2, 1 contre 3, 3 contre
-     5...). Chaque téléphone joue en local avec la même graine, puis envoie `tr_score` (`score`, borné à
+     5...). Les mini-jeux faits pour jouer ensemble (`format` du catalogue, `proba_ensemble` pour qu'ils sortent plus
+     souvent) forment leurs propres groupes, envoyés dans `minijeu` avec `format` et `objectif` :
+     `duos` (2 à 4 duos, un trio si le nombre est impair ; à 2 ou 3 joueurs, `equipes` est `null` et `ensemble` liste
+     tout le monde, contre l'objectif), `equipes` (deux camps, égaux à un joueur près), `un_contre_tous` (la première
+     équipe n'a qu'un joueur). Chaque téléphone joue en local avec la même graine, puis envoie `tr_score` (`score`, borné à
      `[0, max]`, une seule fois ; `gorgees` bues pendant le jeu, bornées à `gorgees_max`, jamais de cul sec ;
      réponse privée `tr_score_recu`). `a_joue` dit qui a joué, jamais son score. Événement `tr_minijeu`.
      Un joueur coupé pendant le mini-jeu, sans score, est attendu 10 s après sa coupure (`attente_coupure`) quand tous
@@ -615,10 +619,13 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
      `petit` : le plus bas). Chacun pour soi : 10 / 6 / 3 pièces, le dernier boit (`boire.minijeu_dernier`) ;
      sans score, on est dernier. En équipes : score d'équipe = moyenne de ceux qui ont joué
      (`bilan_equipes.moyennes`), l'équipe gagnante se partage 16 pièces, l'autre boit ; égalité : 3 pièces
-     chacun. Événement `tr_resultats`.
+     chacun. Duos : les meilleurs se partagent 16 pièces, ceux du milieu en gagnent 3, les derniers boivent
+     (`bilan_equipes.gagnantes`). Tous ensemble : objectif atteint, 5 pièces chacun, sinon chacun boit
+     (`resultat_minijeu.ensemble` = `{moyenne, objectif, reussi}`). Un contre tous : l'équipe gagne si son score moyen
+     atteint l'objectif, sinon c'est le joueur seul. Événement `tr_resultats`.
 - Fin (`final` : classement, gagnants, derniers) : classement aux capsules, puis aux pièces ; le dernier boit
   (`boire.fin_dernier` ; seules ces gorgées partent dans `signaler`). Événement `tr_fin`.
-- Les 24 mini-jeux (un module `commun/minijeux/<id>.js` chacun sur le site) :
+- Les 27 mini-jeux (un module `commun/minijeux/<id>.js` chacun sur le site) :
   - adresse et réflexes : Glisse-Pinte (`glisse_pinte`), Dégaine (`degaine`, le plus bas gagne, 2 faux départs
     = 1 gorgée), Remplis la pinte (`remplis_pinte`), Fléchettes (`flechettes`), Lancer de Cacahuètes
     (`cacahuete`), Pile de Sous-Bocks (`sous_bocks`), Le Rond Parfait (`rond_parfait`) ;
@@ -633,6 +640,9 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
     ne rien faire y est toujours pire que chercher (commande pas servie : +8 s, paire oubliée : +10 s) ;
   - tête et rythme : L'Addition (`addition`, 3 erreurs = 1 gorgée), La Bonne Couleur (`bon_cocktail`), Le Bon
     Tempo (`tempo`, une tape à côté retire 3 points), Chrono-Mousse (`chrono_mousse`, compter 3, 5 et 7 s à l'aveugle, écart).
+  - à jouer ensemble : Le Barman bavard (`barman_bavard`, duos : la recette de l'un est sur l'écran de l'autre, on se
+    parle), Tir à la corde (`tir_corde`, deux camps : taper, puis tenir), Le Patron (`patron`, un contre tous : siphonner
+    le fût sans se faire voir). Ils marchent aussi sans le direct entre téléphones.
 
   Ajouter un mini-jeu = une entrée dans
   `tournee_minijeux.json` (`equipes: false` s'il ne se joue jamais en équipes, `gorgees_max` s'il fait boire) et un

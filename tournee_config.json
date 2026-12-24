@@ -287,6 +287,8 @@
       3
     ],
     "proba_equipes": 0.35,
+    "proba_ensemble": 0.35,
+    "ensemble_pieces": 5,
     "cagnotte_equipe": 16,
     "egalite_equipes": 3,
     "consignes": 7,

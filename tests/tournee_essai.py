@@ -140,6 +140,15 @@ def verifier_deplacements(etat, avant):
 def verifier_minijeu(etat):
     r = etat["resultat_minijeu"]
     grand = r["sens"] == "grand"
+    boit_dernier = T.TR_PLATEAUX[etat["plateau"]]["boire"]["minijeu_dernier"]
+    if r["ensemble"]:
+        ok = r["ensemble"]["reussi"]
+        assert r["equipes"] is None and 1 <= len(r["lignes"]) <= 3
+        assert all(l["pieces"] == (T._M["ensemble_pieces"] if ok else 0) and l["boit"] == (0 if ok else boit_dernier) for l in r["lignes"])
+        return
+    if r["format"] == "duos":
+        verifier_duos(r, boit_dernier)
+        return
     if r["equipes"]:
         a, b = r["equipes"]
         assert a and b and not set(a) & set(b)
@@ -161,6 +170,69 @@ def verifier_minijeu(etat):
         pire = max(l["rang"] for l in r["lignes"])
         boit = T.TR_PLATEAUX[etat["plateau"]]["boire"]["minijeu_dernier"]
         assert all(l["boit"] == (boit if l["rang"] == pire else 0) for l in r["lignes"])
+
+
+def verifier_duos(r, boit_dernier):
+    membres = [j for eq in r["equipes"] for j in eq]
+    assert len(membres) == len(set(membres)) and all(len(eq) in (2, 3) for eq in r["equipes"])
+    notes = [-1 if v is None else v for v in r["bilan_equipes"]["moyennes"]]
+    for l in r["lignes"]:
+        v = notes[l["equipe"]]
+        if max(notes) == min(notes):
+            assert l["boit"] == 0 and l["pieces"] == T._M["egalite_equipes"]
+        else:
+            assert l["boit"] == (boit_dernier if v == min(notes) else 0)
+            assert (l["rang"] == 1) == (v == max(notes)) and (l["pieces"] == 0) == (v == min(notes))
+
+
+def scenario_ensemble():
+    """Les trois mini-jeux faits pour jouer ensemble : groupes de 2 a 8, qui gagne, qui boit."""
+    attendu = {2: None, 3: None, 4: [2, 2], 5: [2, 3], 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 2, 2, 2]}
+    catalogue = list(T.TR_MINIJEUX)
+
+    def lancer(id_, n):
+        T.TR_MINIJEUX[:] = [m for m in catalogue if m["id"] == id_]
+        try:
+            e = T.tr_initialiser([f"J{k}" for k in range(n)], 0, tours=5, plateau="pub")
+            T._lancer_minijeu(e, [], 1.0, random.Random(n))
+        finally:
+            T.TR_MINIJEUX[:] = catalogue
+        return e
+
+    def jouer(e, notes):
+        for j, v in notes.items():
+            T.tr_action(e, j, {"type": "tr_score", "score": v}, 5.0)
+        if e["phase"] == "minijeu":
+            T.tr_expirer(e, e["echeance"] + 1)
+        return {l["joueur"]: l for l in e["resultat_minijeu"]["lignes"]}
+
+    for n in range(2, 9):
+        e = lancer("barman_bavard", n)
+        mj = e["minijeu"]
+        if attendu[n] is None:
+            assert mj["equipes"] is None and sorted(mj["ensemble"]) == list(range(n))
+            r = jouer(e, {j: 80 for j in range(n)})
+            assert all(l["pieces"] == 5 and l["boit"] == 0 for l in r.values())
+            e = lancer("barman_bavard", n)
+            r = jouer(e, {j: 79 for j in range(n)})
+            assert all(l["pieces"] == 0 and l["boit"] == 2 for l in r.values())
+        else:
+            assert sorted(len(q) for q in mj["equipes"]) == attendu[n] and mj["ensemble"] is None
+            r = jouer(e, {j: 10 * (k + 1) for k, q in enumerate(mj["equipes"]) for j in q})
+            assert all((l["boit"] > 0) == (l["equipe"] == 0) for l in r.values())
+        for id_, seul in (("patron", 1), ("tir_corde", n // 2)):
+            e = lancer(id_, n)
+            a, b = e["minijeu"]["equipes"]
+            assert len(a) == seul and sorted(a + b) == list(range(n)), (id_, n)
+        # Le Patron gagne si le butin moyen reste sous l objectif, quel que soit son propre score.
+        for butin, patron_gagne in ((41, True), (42, False)):
+            e = lancer("patron", n)
+            chef, voleurs = e["minijeu"]["equipes"]
+            r = jouer(e, {**{j: butin for j in voleurs}, chef[0]: 0})
+            assert (r[chef[0]]["boit"] == 0) == patron_gagne and all((r[j]["boit"] > 0) == patron_gagne for j in voleurs)
+        e = lancer("patron", n)
+        r = jouer(e, {j: 0 for j in e["minijeu"]["equipes"][1]})
+        assert r[e["minijeu"]["equipes"][0][0]]["boit"] > 0, "Patron absent : il perd"
 
 
 def score_hasard(m):
@@ -682,6 +754,7 @@ def main():
     scenario_boutique()
     scenario_retournements()
     scenario_variete()
+    scenario_ensemble()
     vus = set()
     equipes = 0
     plateaux = set()
