@@ -865,6 +865,7 @@ node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
 node tests/tournee_duel_navigateur.js [captures]    # La Tournée : les 5 jeux de duel sur deux téléphones, puis « Distribue »
 node tests/casino_navigateur.js [captures]     # Casino : tournoi à 3 navigateurs, blackjack ensemble, vote pour le hall, blinds, Rejouer
+node tests/tournee_ensemble_navigateur.js [captures]    # La Tournée : Barman bavard, Tir à la corde et Patron à quatre téléphones
 node tests/tournee_navigateur.js [captures]    # La Tournée : 5 tours à 3 navigateurs, dés, plateau, mini-jeux au doigt, classement, Rejouer
 # Machine sans accès aux CDN : CDN_LOCAL=<dossier des paquets npm three et qrious décompressés>, pour tous les tests navigateur
 python tests/banc_reconnexions.py --jeu tous --duree 20   # les sept jeux, coupures et retours au hasard

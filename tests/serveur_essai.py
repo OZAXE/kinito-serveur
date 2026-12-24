@@ -117,7 +117,8 @@ async def etat(code: str):
                "scores": e.get("scores"), "minijeu": e.get("minijeu"), "des": e.get("des"),
                "plateau": e.get("plateau"), "choix": e.get("choix"), "phase": e.get("phase"),
                "objets": e.get("objets"), "boutiques": e.get("boutiques"), "capsule_case": e.get("capsule_case"),
-               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions")}
+               "duel": e.get("duel"), "scores_duel": e.get("scores_duel"), "distributions": e.get("distributions"),
+               "resultat_minijeu": e.get("resultat_minijeu")}
               if salon.get("jeu") == "tournee" else None,
         # Loup-Garou : les roles et la nuit en cours, pour jouer chaque role depuis les pages.
         "lg": {"roles": e.get("roles"), "vivants": e.get("vivants"), "nuit": e.get("nuit"), "jour": e.get("jour"),
@@ -254,6 +255,28 @@ async def tr_duel(code: str, jeu: str):
             tournee._apres_deplacement(e, ev, _t.time())
         finally:
             tournee._DUEL["jeux"] = tous
+        e["version"] += 1
+        await serveur.tr_publier(code, ev)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/tr_minijeu/{code}/{jeu}")
+async def tr_minijeu(code: str, jeu: str, duree: int = 0):
+    """La Tournee : tout de suite le mini-jeu demande (duree : en secondes, plus court que le vrai)."""
+    import time as _t
+    import tournee
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "tournee" or e.get("phase") != "des":
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        tous = list(tournee.TR_MINIJEUX)
+        tournee.TR_MINIJEUX[:] = [dict(m, duree=duree or m["duree"]) for m in tous if m["id"] == jeu]
+        ev = []
+        try:
+            tournee._lancer_minijeu(e, ev, _t.time())
+        finally:
+            tournee.TR_MINIJEUX[:] = tous
         e["version"] += 1
         await serveur.tr_publier(code, ev)
     return {"ok": True}
