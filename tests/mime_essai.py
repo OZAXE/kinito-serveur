@@ -36,6 +36,7 @@ def verifier(etat, t):
         # Un mot encore dans la pile ne fuit pas : ni dans l etat public, ni chez les autres.
         texte = json.dumps({k: v for k, v in pub.items() if k != "message"}, ensure_ascii=False)
         assert not any(f'"{mot}"' in texte for mot in etat["pile"]), "un mot fuit"
+        assert pub["abandon"] == (etat["phase"] == "tour" and len(etat["pile"]) <= 3)
         if pub["message"] and "retire «" not in pub["message"]:
             assert "«" not in pub["message"]
         for i in range(n):
@@ -200,6 +201,24 @@ def scenario_absences():
     for _ in range(12):
         jouer_tour(e, 0, 0)
     assert e["phase"] == "pret"
+    # Le dernier mot est introuvable : « Passer » le redonne, l abandon finit la manche.
+    e = M.mm_initialiser(list("ABCD"), 0, mots=20)
+    M.mm_action(e, 0, {"type": "mm_lancer"}, 0)
+    j = e["joueur"]
+    M.mm_action(e, j, {"type": "mm_commencer"}, 0)
+    dire = lambda qui, quoi: M.mm_action(e, qui, {"type": quoi, "numero": e["numero"]}, 0)
+    assert dire(j, "mm_abandonner") == [] and len(e["pile"]) == 20, "pas d abandon avec une pile pleine"
+    for _ in range(19):
+        dire(j, "mm_trouve")
+    dernier = e["pile"][0]
+    dire(j, "mm_passer")
+    assert e["pile"] == [dernier]
+    assert dire((j + 1) % 4, "mm_abandonner") == []
+    dire(j, "mm_abandonner")
+    assert e["phase"] == "manche" and dernier not in e["mots"] and sum(e["scores"][0]) == 19
+    assert M.mm_etat_public(e, 0)["nb_mots"] == 20
+    M.mm_expirer(e, e["echeance"])
+    assert e["manche"] == 1 and len(e["pile"]) == 19 and dernier not in e["pile"]
     # Toute une equipe en veille : l autre, bien la, prend la main au lieu de voir la partie finir.
     e = M.mm_initialiser(list("ABCDEFGH"), 0, mots=20)
     e["equipes"], e["equipe"] = [0, 0, 0, 0, 1, 1, 1, 1], 0

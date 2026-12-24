@@ -58,7 +58,7 @@ TYPES = [
     # Qui de nous ?
     "qn_demarrer", "qn_voter", "qn_suivant", "qn_avouer", "qn_cartes",
     # Le Mime du comptoir
-    "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_faute",
+    "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_abandonner", "mm_faute",
     "mm_retirer", "mm_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
