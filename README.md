@@ -355,6 +355,9 @@ Le métier du badge est purement visuel, sans effet en jeu.
   (`UC_DELAI_PAROLE_ABSENT`) avant que son tour de parole saute.
 - « +1 min » (`uc_prolonger`, `lg_prolonger`, par un vivant) : deux fois par scrutin. Demandé pendant le compte à
   rebours, il l'arrête ; le prochain vote le relance.
+- Va-et-vient : un téléphone qui part et revient sans arrêt ne rend du temps à la table que deux fois par attente
+  (`RALLONGES`), sinon chaque retour repoussait l'échéance et la partie se figeait. `rallonge` applique la même règle
+  au Mime, à Qui de nous ?, au Juste Pinte, à la parole d'Undercover et à la nuit du Loup-Garou.
 - État public `scrutin` : `cloture` (`vote`, `absent` ou null), `pause`, `prolongations` (restantes).
 - Les pages gardent l'écran allumé pendant la partie (`commun/salon.js` du site, si le téléphone l'accepte).
 
@@ -528,6 +531,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   voix haute, et le nombre de mots passés ou ratés.
 - Gorgées : à chaque manche, chaque joueur de l'équipe derrière boit l'écart, 3 au plus ; une faute coûte 1 gorgée.
 - Un retardataire rejoint l'équipe la moins nombreuse.
+- Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
+  lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
@@ -702,6 +707,8 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `poison` : index ou null). `lg_tir` (`cible`). `lg_voter` (`cible` : index d'un autre vivant, ou null = blanc ;
   modifiable, réponse privée `lg_vote`), `lg_prolonger` (« +1 min » de débat), `lg_parier` (fantôme, pendant le débat). Le plus désigné est éliminé s'il a plus de voix que les blancs ; égalité :
   personne, sauf le Bouc Émissaire.
+- Plus aucun vivant connecté pendant 5 minutes (`DESERTE_MAX`), alors que des fantômes regardent encore : la partie
+  s'arrête (`vainqueur` : `personne`), sans perdant ni gorgée.
 - `lg_etat` (public) : `vivants`, `roles` (ceux des morts et de l'Idiot dévoilé, tous à la fin), `a_vote`, `attente`,
   `annonce` (aube : `morts` avec rôle, cause et `converti`, `corbeau`, `grogne` ; verdict : `votes` avec `poids`,
   `compte`, `blancs`, `elimine`, `accusateurs`, `idiot`, `bouc`, `corbeau` ; `tir`, `succession`), `tireur`,
@@ -814,6 +821,7 @@ python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigé
 python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
+python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
@@ -843,7 +851,7 @@ node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
-node tests/singe_navigateur.js [jeu ...]     # Kinito, Buckshot, BeerBattle, Cal 12, Royaumes, Pichenette : appuis au hasard, coupures, serveur redémarré
+node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte : appuis au hasard, coupures, serveur redémarré
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
 node tests/undercover_navigateur.js [captures]  # Undercover : partie complète à 5 navigateurs (un par joueur)
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte

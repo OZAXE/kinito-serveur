@@ -194,6 +194,21 @@ def scenario_absences():
             break
         M.mm_expirer(e, e["echeance"])
     assert e["phase"] == "fin" and k < 12
+    # Un mot introuvable : des tours lances, mais rien de trouve. On joue, la partie continue.
+    e = M.mm_initialiser(list("ABCD"), 0, mots=20)
+    M.mm_action(e, 0, {"type": "mm_lancer"}, 0)
+    for _ in range(12):
+        jouer_tour(e, 0, 0)
+    assert e["phase"] == "pret"
+    # Toute une equipe en veille : l autre, bien la, prend la main au lieu de voir la partie finir.
+    e = M.mm_initialiser(list("ABCDEFGH"), 0, mots=20)
+    e["equipes"], e["equipe"] = [0, 0, 0, 0, 1, 1, 1, 1], 0
+    M.mm_action(e, 0, {"type": "mm_lancer"}, 0)
+    for i in range(4):
+        M.mm_joueur_parti(e, i, 0)
+    for _ in range(4):
+        M.mm_expirer(e, e["echeance"])
+    assert e["phase"] == "pret" and e["equipe"] == 1
 
 
 def soiree():
