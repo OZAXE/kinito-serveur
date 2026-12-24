@@ -324,6 +324,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   finit, puis `phase: "fin"` et `tournoi.gagnants`. Blinds du poker : 10/20, 20/40, 30/60, 50/100, 100/200, un cran toutes les 4 min.
   Gagne le meilleur bilan (jetons moins recharges) parmi ceux qui ont joué au moins la moitié des coups : sinon, ne jamais miser
   serait la meilleure tactique. Signalé comme une `victoire` (profils : une partie, Enquête : bonus), sans compter coup par coup.
+  Toute la table partie : le chrono du tournoi attend le premier retour.
+- **Coupures** : au poker et au blackjack, qui revient retrouve un chrono entier, une seule fois par décision (wifi qui saute en boucle).
 
 ## Undercover
 
@@ -390,7 +392,8 @@ Le métier du badge est purement visuel, sans effet en jeu.
   pendant l'étape suivante est ignoré), `td_brouillon` (gardé pour une coupure, rien n'est
   diffusé), `td_suggestion` (une autre phrase de la banque, réponse privée `td_suggestion`), `td_reveler`,
   (hôte), `td_suivant`, `td_auto` (`actif`) réservés au meneur (`revelation.meneur` : le joueur dont c'est l'album,
-  l'hôte s'il est parti) et à l'hôte, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
+  l'hôte s'il est parti) et à l'hôte ; si rien ne bouge pendant 45 s (`revelation.relais`), `td_etat.relais` passe à vrai
+  et n'importe quel joueur peut lancer ou faire avancer, `td_voter` (vote final : `album` + `cible`), `td_reaction` (`emoji` parmi la
   liste de la config, `album` et `cible` = contribution visée, la dernière dévoilée par défaut ; diffusé en `td_reaction`).
 - Dessin : liste de traits `{"c": couleur 0..7 (8 = gomme), "e": épaisseur 0..2, "p": points}`. Les points
   sont encodés 2 caractères base64url par coordonnée (x puis y, cadre 400 x 300). Au plus 200 traits et
@@ -766,6 +769,7 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   `but_en_or`). Au premier tir joué après le temps, l'équipe qui mène gagne (`raison` `temps`, sinon `buts`). À égalité,
   but en or (`but_en_or`) ; 3 min plus tard, l'équipe qui a le bouchon dans le camp adverse gagne (`terrain`).
 - Forfait : une équipe entière partie depuis 60 s perd (`raison` `forfait`, `pf_etat.forfait` : `equipe`, `reste`).
+  Toute la table partie : le temps de jeu et le forfait attendent le premier retour.
 - Match suivant : chaque équipe reprend les dernières formations d'un de ses joueurs, chrono de 15 s au lieu de 45.
 - But : le bouchon passe entièrement la ligne entre les poteaux. Chaque joueur présent de l'équipe qui encaisse
   boit 1 gorgée ; si la dernière capsule à avoir touché le bouchon est de cette équipe et a été tirée ce tour,
@@ -854,7 +858,7 @@ node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
-node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte : appuis au hasard, coupures, serveur redémarré
+node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
 node tests/blocages_navigateur.js            # La Tournée et Royaumes : un duelliste ou le créateur du salon s en va, la table continue
 node tests/blocages_tables_navigateur.js     # Cal 12 : Rejouer, arriver après la fin ; Kinito : la caméra sort du gobelet
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table

@@ -613,6 +613,9 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=
                        for r in reprises],
         "delai_formation": _D["formation_reprise" if all(reprises) else "formation"],
         "absente_depuis": [None, None],   # heure du depart du dernier joueur de chaque equipe
+        "pause": None,            # plus aucun joueur a table depuis cette heure : les chronos du match attendent
+        "fin_visee": None,        # fin normale de la visee, rendue a qui revient d une coupure
+        "graces": [],             # revenus a ce tour : le temps en plus n est donne qu une fois
         "phase": "formation",
         "tour": 0,
         "palets": [],
@@ -757,7 +760,18 @@ def pf_ajouter_joueur(etat, nom):
     etat["version"] += 1
 
 
-def pf_faire_entrer(etat, rng=random):
+def _reprendre(etat, maintenant):
+    """Un joueur est la : le temps passe sans personne ne compte ni pour le match, ni pour le forfait."""
+    if etat["pause"] is None:
+        return
+    duree = maintenant - etat["pause"]
+    etat["pause"] = None
+    if etat["fin_match"] is not None:
+        etat["fin_match"] += duree
+    etat["absente_depuis"] = [None if h is None else h + duree for h in etat["absente_depuis"]]
+
+
+def pf_faire_entrer(etat, maintenant, rng=random):
     """
     Entre deux tirs, ceux qui attendent au bord entrent en jeu sans jamais
     desequilibrer les equipes : ils prennent la place d un absent (qui
@@ -784,6 +798,7 @@ def pf_faire_entrer(etat, rng=random):
         for e in cotes:
             placer(attente.pop(0), e)
     if entres:
+        _reprendre(etat, maintenant)
         # Une equipe toute partie retrouve un joueur : son forfait tombe.
         for e in (0, 1):
             if any(not etat["partis"][j] for j in etat["equipes"][e]):
@@ -796,7 +811,8 @@ def pf_faire_entrer(etat, rng=random):
 def _coup_envoi(etat, ev, maintenant):
     etat["phase"] = "visee"
     etat["tour"] += 1
-    pf_faire_entrer(etat)
+    pf_faire_entrer(etat, maintenant)
+    etat["graces"] = []
     etat["visees"] = {}
     etat["prets"] = [False] * etat["nb_joueurs"]
     etat["tir"] = None
@@ -1218,6 +1234,7 @@ def _armer(etat, maintenant):
     if phase in ("formation", "visee"):
         delai = etat["delai_formation"] if phase == "formation" else _D["visee"]
         etat["echeance"] = maintenant + (delai if _attendus(etat) else _D["absent"])
+        etat["fin_visee"] = maintenant + delai if phase == "visee" else None
     elif phase != "tir":
         etat["echeance"] = None
 
@@ -1266,6 +1283,8 @@ def pf_joueur_parti(etat, index, maintenant):
     e = etat["equipe_de"][index]
     if e is not None and all(etat["partis"][j] for j in etat["equipes"][e]):
         etat["absente_depuis"][e] = maintenant
+    if etat["pause"] is None and not _joueurs_actifs(etat):
+        etat["pause"] = maintenant
     etat["version"] += 1
     if etat["phase"] in ("formation", "visee") and not _attendus(etat):
         etat["echeance"] = min(etat["echeance"] or maintenant, maintenant + _D["absent"])
@@ -1276,7 +1295,13 @@ def pf_joueur_revenu(etat, index, maintenant):
         return
     etat["partis"][index] = False
     if etat["equipe_de"][index] is not None:
+        _reprendre(etat, maintenant)
         etat["absente_depuis"][etat["equipe_de"][index]] = None
     etat["version"] += 1
     if etat["phase"] == "visee" and etat["equipe_de"][index] is not None and not etat["prets"][index]:
-        etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["retour"])
+        # Il retrouve le temps du tour, avec un minimum donne une seule fois : un telephone
+        # qui se reconnecte en boucle repoussait le tir a chaque retour.
+        if index not in etat["graces"]:
+            etat["graces"].append(index)
+            etat["fin_visee"] = max(etat["fin_visee"], maintenant + _D["retour"])
+        etat["echeance"] = max(etat["echeance"] or 0, etat["fin_visee"])

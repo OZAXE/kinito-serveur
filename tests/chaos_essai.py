@@ -164,6 +164,7 @@ def extra(jeu, e, i, rnd):
     if jeu == "picolopoly" and p != "fin" and i < e["nb_joueurs"] and not e["faillite"][i]:
         return echange(e, i, rnd)
     if jeu == "telephone":
+        # L hote et le meneur peuvent dormir (scenario passif) : le relais doit suffire.
         if p == "pret":
             return {"type": "td_reveler"}
         if p in ("revelation", "resultat_album"):
@@ -482,8 +483,8 @@ def main():
     p.add_argument("--v", type=int, default=0)
     a = p.parse_args()
     total = 0
-    # L hote du Gribouillophone fait avancer ces phases a la main.
-    a.ok_sans = lambda e: e.get("phase") in ("pret", "revelation", "resultat_album")
+    # Gribouillophone : une revelation a l arret attend que n importe qui la relance.
+    a.ok_sans = lambda e: bool(e.get("relais"))
     for jeu in (DEM if a.jeux == "tous" else a.jeux.split(",")):
         tot = collections.Counter()
         ex = {}

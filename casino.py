@@ -168,6 +168,7 @@ def cs_initialiser(noms, maintenant, intensite=None, mode=None):
         # Vote pour rentrer au hall : numero du coup pendant lequel on a vote.
         "votes_hall": [None] * n,
         "partis": [False] * n,
+        "pause": None,          # plus personne a table depuis cette heure : le tournoi attend
         "jetons": [CS_JETONS_DEPART] * n,
         "gorgees": [0] * n,
         "distribuees": [0] * n,
@@ -187,8 +188,9 @@ def cs_initialiser(noms, maintenant, intensite=None, mode=None):
     return etat
 
 
-def cs_ajouter_joueur(etat, nom):
+def cs_ajouter_joueur(etat, nom, maintenant):
     """Un arrivant s assoit avec ses jetons : il joue au prochain coup."""
+    _reprendre(etat, maintenant)
     etat["nb_joueurs"] += 1
     etat["noms"].append(nom)
     etat["partis"].append(False)
@@ -607,6 +609,7 @@ def _bj_nouveau(etat, maintenant):
         # (None : il a fini) et l heure limite de sa prochaine decision.
         "courantes": [None] * n,
         "limites": [None] * n,
+        "retours": {},             # voir _rendre_du_temps
         "paquet": [],
         "tires_croupier": 0,
     }
@@ -685,6 +688,7 @@ def _bj_prochaine_main(etat, j, depuis, maintenant):
     for h in range(depuis, len(t["mains"][j])):
         if t["mains"][j][h]["statut"] == "joue":
             t["courantes"][j] = h
+            t["retours"].pop(str(j), None)
             _bj_limite(etat, j, maintenant)
             return
     t["courantes"][j] = t["limites"][j] = None
@@ -937,6 +941,7 @@ def _pk_nouveau(etat, ev, maintenant):
         "relance_min": grosse_blind,
         "tour": "preflop",
         "courant": None,
+        "retours": {},                       # voir _rendre_du_temps
         "montrees": None,                    # a l abattage
         "gagnes": None,
         "pots": None,
@@ -1002,6 +1007,7 @@ def _pk_donner_parole(etat, ev, depuis, maintenant):
         _pk_tour_suivant(etat, ev, maintenant)
         return
     t["courant"] = j
+    t["retours"] = {}
     _armer(etat, j, maintenant)
 
 
@@ -1351,6 +1357,23 @@ def _armer(etat, i, maintenant):
         etat["echeance"] = maintenant + (CS_DELAI_ABSENT if etat["partis"][i] else CS_DELAI_POKER)
 
 
+def _rendre_du_temps(etat, i, maintenant):
+    """
+    i revient alors que la table l attend : il retrouve un chrono entier, une
+    seule fois par decision. Un telephone qui se reconnecte en boucle (wifi
+    faible) le relancait a chaque retour, et la table n avancait plus.
+    """
+    t = etat["t"]
+    _armer(etat, i, maintenant)
+    bj = etat["jeu"] == "blackjack"
+    fin = t["retours"].setdefault(str(i), t["limites"][i] if bj else etat["echeance"])
+    if bj:
+        t["limites"][i] = min(t["limites"][i], fin)
+        etat["echeance"] = min(t["limites"][j] for j in cs_bj_attendus(etat))
+    else:
+        etat["echeance"] = min(etat["echeance"], fin)
+
+
 def cs_prochaine_echeance(etat):
     return etat["echeance"]
 
@@ -1405,6 +1428,8 @@ def cs_joueur_parti(etat, index, maintenant):
         return ev
     etat["partis"][index] = True
     etat["version"] += 1
+    if etat["pause"] is None and not _presents(etat):
+        etat["pause"] = maintenant
     if index in cs_attendus(etat):
         _armer(etat, index, maintenant)
     elif _rentrer_si_vote(etat):
@@ -1415,10 +1440,29 @@ def cs_joueur_parti(etat, index, maintenant):
     return ev
 
 
+def _reprendre(etat, maintenant):
+    """
+    Toute la table etait partie : le chrono du tournoi reprend ou il en etait.
+    Sinon, apres une coupure generale, le premier revenu gagnait seul.
+    """
+    if etat["pause"] is None:
+        return
+    duree = maintenant - etat["pause"]
+    etat["pause"] = None
+    tn = etat["tournoi"]
+    if tn is None or tn["fin"] is None or etat["phase"] == "fin":
+        return
+    tn["debut"] += duree
+    tn["fin"] += duree
+    if etat["phase"] == "hall":
+        etat["echeance"] = tn["fin"]
+
+
 def cs_joueur_revenu(etat, index, maintenant):
     if index >= etat["nb_joueurs"]:
         return
     etat["partis"][index] = False
     etat["version"] += 1
+    _reprendre(etat, maintenant)
     if index in cs_attendus(etat):
-        _armer(etat, index, maintenant)
+        _rendre_du_temps(etat, index, maintenant)

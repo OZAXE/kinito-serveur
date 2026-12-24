@@ -679,7 +679,7 @@ def _picolopoly_arrivee(salon, joueur):
 def _casino_arrivee(salon, joueur):
     # Casino : on s assoit a tout moment avec ses jetons de depart, et on
     # joue des le coup suivant.
-    asseoir_spectateurs(salon, CS_JOUEURS_MAX, cs_ajouter_joueur)
+    asseoir_spectateurs(salon, CS_JOUEURS_MAX, lambda etat, nom: cs_ajouter_joueur(etat, nom, time.time()))
 
 
 def _mime_arrivee(salon, joueur):
@@ -1507,7 +1507,7 @@ async def _cs_parti(code_salon, index):
     if index < etat["nb_joueurs"]:
         evenements = cs_joueur_parti(etat, index, time.time())
         # Une place se libere : le premier spectateur s assoit.
-        if asseoir_spectateurs(salons[code_salon], CS_JOUEURS_MAX, cs_ajouter_joueur):
+        if asseoir_spectateurs(salons[code_salon], CS_JOUEURS_MAX, lambda etat, nom: cs_ajouter_joueur(etat, nom, time.time())):
             await envoyer_indices(code_salon)
         await cs_publier(code_salon, evenements)
 

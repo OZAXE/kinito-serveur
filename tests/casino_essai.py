@@ -199,6 +199,34 @@ def essai_tournoi():
     assert etat["phase"] == "fin" and etat["tournoi"]["gagnants"] == []
 
 
+def essai_coupures():
+    """Reconnexions en boucle et table entierement coupee : la partie avance, et personne n y gagne."""
+    for jeu in ("poker", "blackjack"):
+        etat = ouvrir(2, jeu)
+        if jeu == "blackjack":
+            C._paquet, vrai = lambda: ["5D", "6C", "7H", "4S"] * 13, C._paquet
+            for j in (0, 1):
+                C.cs_action(etat, j, {"type": "cs_bj_miser", "montant": 10}, 0)
+                C.cs_action(etat, j, {"type": "cs_pret"}, 0)
+            C._paquet = vrai
+            C.cs_action(etat, 1, {"type": "cs_bj_rester"}, 0)
+        i, t = C.cs_attendus(etat)[0], 0
+        while i in C.cs_attendus(etat):
+            C.cs_joueur_parti(etat, i, t)
+            C.cs_joueur_revenu(etat, i, t + 1)
+            t += 2
+            C.cs_expirer(etat, t)
+            assert t < 40, jeu + " : un telephone qui se reconnecte en boucle bloque la table"
+    # Tournoi : toute la table se coupe 20 min. Le premier revenu ne gagne pas tout seul.
+    etat = ouvrir(3, "roulette", "tournoi")
+    for j in range(3):
+        C.cs_joueur_parti(etat, j, 600.0)
+    C.cs_joueur_revenu(etat, 1, 1800.0)
+    C.cs_expirer(etat, 1801.0)
+    assert etat["phase"] == "mises" and etat["tournoi"]["fin"] == C.CS_TOURNOI_DUREE + 1200
+    assert C.cs_etat_public(etat, 1800.0)["tournoi"]["reste"] == C.CS_TOURNOI_DUREE - 600
+
+
 def essai_split():
     """Une paire de 8 separee : deux mains, deux mises, jouees l une apres l autre."""
     etat = C.cs_initialiser(["A"], 0)
@@ -408,7 +436,7 @@ def soiree(n, graine):
         avant = etat["bilan"]["num"] if etat["bilan"] else 0
         r = random.random()
         if r < 0.02 and etat["nb_joueurs"] < C.CS_JOUEURS_MAX:
-            C.cs_ajouter_joueur(etat, "N%d" % etat["nb_joueurs"])
+            C.cs_ajouter_joueur(etat, "N%d" % etat["nb_joueurs"], t)
             banque["total"] += C.CS_JETONS_DEPART
         elif r < 0.05:
             j = random.randrange(etat["nb_joueurs"])
@@ -439,6 +467,7 @@ def soiree(n, graine):
 def main():
     essais_mains()
     essai_tous_passent()
+    essai_coupures()
     totaux = {"roulette": 0, "blackjack": 0, "poker": 0}
     nb = 0
     for n in range(1, 9):
