@@ -63,6 +63,17 @@ const cliquer = (p, motif) => p.evaluate(m => {
   await al.goBack().catch(() => {});
   verifier(!!await attendreQue(() => al.evaluate(() => !/casino-3d/.test(location.href) && /ta table joue à\s+casino/i.test(document.body.innerText))),
     'Al fait « retour » : le bandeau lui dit que sa table est au Casino');
+  // Parti choisir un autre jeu que personne ne lance : la partie continue, on le lui rappelle.
+  if (/rappelerPartie/.test(await (await fetch(SITE + 'commun/soiree.js')).text())) {
+    const rappel = () => bo.evaluate(() => /continue à ta table/.test(document.body.innerText));
+    await bo.goto(SITE + 'kinito-3d-jeu.html?salon=' + code + '&changer=1');
+    await attendre(6000);
+    verifier(!await rappel(), 'Bo va voir la salle d’attente du Kinito : rien ne le dérange tout de suite');
+    verifier(!!await attendreQue(rappel), '  puis on lui rappelle que le Casino continue');
+    await cliquer(bo, '^Y retourner');
+    verifier(!!await attendreQue(() => /casino-3d/.test(bo.url())), '  et il y retourne en un appui');
+  }
+
   verifier(!erreurs.length, 'aucune erreur dans les pages' + (erreurs.length ? ' : ' + erreurs.join(' | ') : ''));
   await nav.close();
   console.log(echecs ? `${echecs} ECHEC(S)` : 'Tout est bon.');
