@@ -11,6 +11,9 @@ Ce qu on regarde, a la mi-temps et a la fin :
   dernier     le dernier a la mi-temps finit dans la premiere moitie
   meilleur_x  le meilleur joueur gagne tant de fois plus que si tout etait au hasard
   renverse    le premier avant le dernier jeu ne gagne pas la soiree
+  bonus       les etoiles bonus tirees au sort changent le vainqueur
+  fin_seule   les etoiles bonus et celle du dernier jeu, ensemble, le changent
+              (les criteres propres a un jeu ne sont pas simules : seuls les autres sont tires)
   zero        part des joueurs qui finissent sans une etoile
   fauche      part des pauses ou un joueur n a plus une piece a miser
   serre       une etoile d ecart au plus entre les deux premiers
@@ -32,7 +35,7 @@ import grande_soiree as gs
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
           "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
-CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.2), "renverse": (0.2, 0.6), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
+CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.2), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 
 
 def jouer(rng, niveau, equipe):
@@ -132,7 +135,16 @@ def soiree(rng, n, nb_jeux, niveau_soiree):
                 gs.jeu_lance(e, t)
     fin = [x["nom"] for x in e["final"]["classement"]]
     etoiles = [x["etoiles"] for x in e["final"]["classement"]]
+    # Le vainqueur s il n y avait pas eu les etoiles bonus, puis sans l etoile du dernier jeu non plus.
+    bonus = [x for b in e["final"]["bonus"] for x in b["noms"]]
+    derniere = [x for x, p in zip(noms, places) if p == 1]
+    etoile_fin = gs.CONFIG["etoile_dernier_jeu"]
+
+    def sans(retirer_derniere):
+        return max(e["final"]["classement"], key=lambda x: (
+            x["etoiles"] - bonus.count(x["nom"]) - (etoile_fin if retirer_derniere and x["nom"] in derniere else 0), x["pieces"]))["nom"]
     return {
+        "bonus": fin[0] != sans(False), "fin_seule": fin[0] != sans(True),
         "tete": fin[0] == mi_temps[0], "dernier": fin.index(mi_temps[-1]) < (n + 1) // 2, "dernier_gagne": fin[0] == mi_temps[-1],
         "renverse": fin[0] != avant_fin,
         "meilleur": fin[0] == noms[niveau.index(max(niveau))], "pire": fin[0] == noms[niveau.index(min(niveau))],
@@ -163,7 +175,7 @@ def principal():
         for k in debut:
             d = d[k]
         d[cle] = json.loads(v)
-    cols = ("tete", "dernier", "dernier_gagne", "renverse", "meilleur", "meilleur_x", "pire", "zero", "fauche", "serre", "vainqueur", "moyenne")
+    cols = ("tete", "dernier", "dernier_gagne", "renverse", "bonus", "fin_seule", "meilleur", "meilleur_x", "pire", "zero", "fauche", "serre", "vainqueur", "moyenne")
     print("jeux  n " + " ".join(f"{k[:9]:>9}" for k in cols))
     rates = []
     for nb_jeux in gs.CONFIG["nb_jeux"]:
