@@ -89,7 +89,7 @@ async function attendreQue(test, delai, quoi) {
       await p.waitForFunction(() => window.Soiree && Soiree.envoyerTable && window.ObjetsJeu);
     }
     await attendreQue(async () => (await etat(code)).joueurs.filter(j => !j.parti).length === 4, 60000, 'les quatre dans ' + jeu);
-    const r = await (await fetch(`${API}/test/gs_objet/${code}/Bruno/${objet}`)).json();
+    const r = await (await fetch(`${API}/test/gs_poche/${code}/Bruno?objets=${objet}`)).json();
     verifier(r.ok, jeu + ' : la soirée lance le jeu, Bruno a son objet');
   };
   const utiliser = async (nom, cible) => {

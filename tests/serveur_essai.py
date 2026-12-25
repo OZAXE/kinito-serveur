@@ -392,21 +392,6 @@ if os.environ.get("ENQ_RAPIDE"):
     enquete.CONFIG["sabotage"]["delai_publication"] = [1, 2]
 
 
-@serveur.app.get("/test/gs_objet/{code}/{nom}/{objet}")
-async def gs_objet(code: str, nom: str, objet: str):
-    """Grande Soiree : met cet objet, et lui seul, dans la poche du joueur."""
-    couche = serveur.couches.get(serveur.soiree_de(code), {}).get("gs")
-    joueur = next((j for j in (serveur.salons.get(code) or {}).get("joueurs", []) if j["nom"] == nom), None)
-    if couche is None or joueur is None:
-        return {"ok": False}
-    async with serveur.verrou_soiree(serveur.soiree_de(code)):
-        for p in couche.etat["j"].values():
-            if p["nom"] == nom:
-                p["objets"], p["objet"] = [objet], None
-        await couche._montrer(serveur._contexte(serveur.soiree_de(code), couche), nom)
-    return {"ok": True}
-
-
 @serveur.app.get("/test/gs_finir/{code}")
 async def gs_finir(code: str):
     """Grande Soiree : le jeu en cours s arrete et se classe tout de suite."""
@@ -476,6 +461,22 @@ async def bots(code: str, tours: int):
                     ev += enquete.jouer_bot(couche.etat, j["nom"], _t.time(), _r.Random())
         await couche._publier(serveur._contexte(soiree, couche), ev)
     return {"ok": True, "plis": sum(len(enquete._perso(couche.etat, j["nom"])["archive"]) for j in couche.etat["joueurs"] if j.get("bot"))}
+
+
+@serveur.app.get("/test/gs_poche/{code}/{nom}")
+async def gs_poche(code: str, nom: str, objets: str = ""):
+    """Grande Soiree : remplit la poche d un joueur (identifiants separes par des virgules)."""
+    import grande_soiree
+    soiree = serveur.soiree_de(code)
+    couche = serveur.couches.get(soiree, {}).get("gs")
+    if couche is None:
+        return {"ok": False}
+    async with serveur.verrou_soiree(soiree):
+        p = couche.etat["j"][grande_soiree.cle(nom)]
+        p["objets"], p["objet"] = [x for x in objets.split(",") if x], None
+        couche.etat["version"] += 1
+        await couche._montrer(serveur._contexte(soiree, couche))
+    return {"ok": True}
 
 
 @serveur.app.get("/test/solution/{code}")

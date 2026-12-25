@@ -164,6 +164,21 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
 - Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
 
+## Objets joués pendant un jeu, en Grande Soirée (`jeux/objets.py`)
+
+Le moteur de la soirée tient la poche et appelle `objets.jouer(...)` ; chaque jeu déclare les siens avec `objets.declarer(...)`.
+Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais annoncé à la table.
+
+| Jeu | Objet | Effet | Quand | Secret |
+|---|---|---|---|---|
+| Kinito | Dés pipés | Rejoue ses dés une fois (jamais 31 ni 51) | Entre le lancer et l'annonce | oui |
+| Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
+| BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
+| Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+
+Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+
 ## Grande Soirée (préfixe `gs_`)
 
 Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secrets, défis, étoiles, vols, objets, un vainqueur.
@@ -905,6 +920,7 @@ python tests/profils_essai.py            # profils : une seule connexion, barèm
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
 python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
+python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
