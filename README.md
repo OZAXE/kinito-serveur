@@ -19,7 +19,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
-  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
+  `pacte_config.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -95,6 +96,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | La Tournée | au prochain lancer de dés | pièces et capsules du dernier, sans objet |
 | Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
 | Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
+| Le Pacte | tout de suite comme indic si la place est libre, sinon à la manche suivante | points du dernier, un cœur |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
 | Loup-Garou | avant la première nuit : tous les rôles sont redistribués | ensuite il suit avec les fantômes : un rôle ajouté se devinerait, ou fausserait le compte des loups |
@@ -157,6 +159,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
 | Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+| Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -175,6 +178,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
 | BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+| Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
 au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
@@ -243,6 +247,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
     la révélation.
   - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
     avant de lancer les équipes, pour laisser les humains choisir la leur.
+  - Le Pacte : le bot partage ou trahit selon la confiance et le passé de son partenaire, avec une part de hasard.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -615,6 +620,24 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
   lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
+## Le Pacte (par deux, préfixe `pa_`)
+
+- 3 à 12 joueurs, page `pacte-3d-jeu.html`, identifiant `pacte`. Toutes les valeurs sont dans `pacte_config.json`.
+- `pa_demarrer` : `manches` (6, 10 ou 14 ; défaut 10). Les paires tournent, en évitant de refaire les mêmes.
+- Phases (`pa_etat.phase`) : `nego` (45 s, 15 de plus à la première), `revelation` (un pacte à la fois, la plus petite
+  cagnotte d'abord), `bilan` (20 s), `fin` (`final`) ; `attente` (60 s) s'il reste moins de deux présents.
+- Actions : `pa_signer` (`choix` : `partager` ou `trahir`, modifiable tant que tout le monde n'a pas signé), `pa_parier`
+  (l'indic : `paire`, `issue` : `partage`, `trahison` ou `double`), `pa_suivant`.
+- Cagnotte = 2 + 2 par cœur des deux joueurs. Partage : moitié chacun. Une trahison : tout au traître, l'autre boit 2.
+  Double trahison : rien, 3 gorgées chacun. Pas signé : 2 gorgées, et l'autre garde sa moitié.
+- Confiance : 1 cœur au départ, 4 au plus. Partager en ajoute un, trahir les perd tous, sauf face à quelqu'un qui n'en
+  a plus. Chaque cœur gardé vaut 3 points à la fin. C'est ce qui empêche « trahir à chaque fois » de gagner :
+  `pacte_essai.py` compare huit façons de jouer, à relancer si un chiffre change.
+- Nombre impair : un joueur est l'**indic**, à tour de rôle. Il parie sur un pacte (5, 6 ou 10 points ; raté, 1 gorgée).
+- Toutes les 3 manches, sauf la dernière, une clause double les cagnottes (`clause`).
+- Secret : signatures et pari ne partent qu'à leur auteur (`pa_choix`). `a_signe` dit seulement qui a signé.
+- Grande Soirée : objet `pacte_avocat` (trahir ne coûte qu'un cœur, partager en rapporte deux), exploit à 20 points raflés.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -919,6 +942,7 @@ python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, no
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
+python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -964,6 +988,7 @@ node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 n
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
+node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
