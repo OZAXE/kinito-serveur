@@ -196,6 +196,13 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 - Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
   sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Classement final : aux étoiles,
   les pièces départagent ; le premier du dernier jeu gagne une étoile (`etoile_dernier_jeu`).
+- Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
+  sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
+  À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
+  Kinito : `pourcent` du tableau (0 = la difficulté), `cul_sec` et Cal 12 `balle` : 0 = un vrai cul sec.
+  Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 53, davantage à
+  4 joueurs qu'à 8. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+- `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
   10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
@@ -922,6 +929,9 @@ python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
+python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
+python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
+python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
 python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
 python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde

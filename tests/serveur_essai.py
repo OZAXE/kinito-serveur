@@ -377,7 +377,7 @@ import enquete  # noqa: E402
 enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
 
 # Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM, GS_ARRET_MAX, GS_FIN_JEU (secondes) raccourcissent une soiree a regarder ou a tester.
-for _nom in ("jeu", "vols", "pause", "podium", "arret_max", "fin_jeu"):
+for _nom in ("jeu", "vols", "pause", "podium", "arret_max", "fin_jeu", "rejouer_min"):
     if os.environ.get("GS_" + _nom.upper()):
         grande_soiree.CONFIG["durees"][_nom] = float(os.environ["GS_" + _nom.upper()])
         if _nom == "jeu":

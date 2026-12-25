@@ -43,6 +43,7 @@ import unicodedata
 
 import paris
 import scrutin
+from doses import lire_doses
 import suivi
 from undercover_mots import UC_FAMILLES, paires
 
@@ -68,6 +69,8 @@ UC_GORGEES_ACCUSATEUR = 2
 UC_GORGEES_PERDANT = 2
 UC_GORGEES_PARI = 1
 UC_GORGEES_WHITE = 3
+UC_DOSES = {"demasque": UC_GORGEES_DEMASQUE, "civil": UC_GORGEES_CIVIL, "accusateur": UC_GORGEES_ACCUSATEUR,
+            "perdant": UC_GORGEES_PERDANT, "white": UC_GORGEES_WHITE}
 
 UC_POINTS = {"civil": 2, "white": 6, "undercover": 10}
 UC_NOMS_ROLES = {"civil": "Civil", "undercover": "Undercover", "white": "Mr White"}
@@ -180,7 +183,7 @@ def mot_trouve(proposition, mot_civil, mot_undercover):
 # INITIALISATION
 # =============================================================
 def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=None,
-                   points=None, deja=None):
+                   points=None, deja=None, doses=None):
     n = len(noms)
     if not isinstance(famille, str) or famille not in UC_FAMILLES:
         famille = UC_FAMILLE_DEFAUT
@@ -228,6 +231,7 @@ def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=
         "retardataires": [],   # assis en cours de partie : role inconnu de tous, hors de « repartition »
         "vivants": [True] * n,
         "gorgees": [0] * n,
+        "doses": lire_doses(UC_DOSES, {"doses": doses}),
         "points": {nom: _entier(points.get(nom)) or 0 for nom in noms},
         "phase": "lecture",
         "prets": [False] * n,
@@ -275,6 +279,7 @@ def uc_etat_public(etat, maintenant):
         "retardataires": etat["retardataires"],
         "vivants": etat["vivants"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "points": [etat["points"].get(nom, 0) for nom in etat["noms"]],
         "phase": etat["phase"],
         "prets": etat["prets"],
@@ -410,14 +415,15 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
     role = etat["roles"][j]
     bus = []
     if role == "civil":
-        bus.append({"joueur": j, "gorgees": UC_GORGEES_CIVIL})
+        bus.append({"joueur": j, "gorgees": etat["doses"]["civil"]})
         for v, c in votes:
             if c == j and v != j:
-                bus.append({"joueur": v, "gorgees": UC_GORGEES_ACCUSATEUR})
+                bus.append({"joueur": v, "gorgees": etat["doses"]["accusateur"]})
     else:
-        bus.append({"joueur": j, "gorgees": UC_GORGEES_DEMASQUE})
+        bus.append({"joueur": j, "gorgees": etat["doses"]["demasque"]})
     pari = paris.resoudre(etat["paris"], [j]) or {"gagnants": [], "perdants": []}
     bus += [{"joueur": p, "gorgees": UC_GORGEES_PARI} for p in pari["perdants"]]
+    bus = [b for b in bus if b["gorgees"]]
     for b in bus:
         etat["gorgees"][b["joueur"]] += b["gorgees"]
     etat["num_elimination"] += 1
@@ -498,8 +504,8 @@ def _terminer(etat, vainqueur, devin=None):
     else:
         gagnants = [devin]
     perdants = [i for i in range(n) if i not in gagnants]
-    dose = UC_GORGEES_WHITE if vainqueur == "white" else UC_GORGEES_PERDANT
-    bus = [{"joueur": i, "gorgees": dose} for i in perdants]
+    dose = etat["doses"]["white" if vainqueur == "white" else "perdant"]
+    bus = [{"joueur": i, "gorgees": dose} for i in perdants if dose]
     for b in bus:
         etat["gorgees"][b["joueur"]] += b["gorgees"]
     gains = []

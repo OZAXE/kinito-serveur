@@ -24,7 +24,7 @@ from jeux.table import (
 # les manches apres chaque retournement.
 # =============================================================
 
-async def mt_demarrer(code_salon, mode=None):
+async def mt_demarrer(code_salon, mode=None, doses=None):
     salon = salons[code_salon]
     etat = salon.get("etat")
     # Lancement depuis la salle d attente, ou relance d une partie finie
@@ -42,7 +42,7 @@ async def mt_demarrer(code_salon, mode=None):
     salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode)
+    salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode, doses)
     salon["jeu"] = "menteur"
     await diffuser(code_salon, {"type": "mt_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
@@ -105,7 +105,7 @@ def mt_rangs(etat):
         else:
             detail = "Premier à tomber" if cle[1] == 0 else f"{classement.ordinal(1 - cle[1])} à tomber"
         rangs[i] = {"cle": cle, "detail": detail,
-                    "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] else classement.CUL_SEC),
+                    "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] or etat["doses"]["balle"] else classement.CUL_SEC),
                     "exploit": f"{duels} duels gagnés" if duels >= 3 else None, "comptes": {"menteur": duels}}
     return rangs
 

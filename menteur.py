@@ -40,6 +40,7 @@ Modes (cartes speciales) :
 import random
 
 import paris
+from doses import lire_doses
 import suivi
 
 # =============================================================
@@ -53,7 +54,7 @@ MT_MODE_DEFAUT = "classique"
 MT_CHAMBRES = 6               # barillet...
 MT_CHAMBRES_GRANDE_TABLE = 4  # ... raccourci a partir de MT_GRANDE_TABLE joueurs,
 MT_GRANDE_TABLE = 6           # sinon le premier elimine regarde trop longtemps
-MT_GORGEES_CLIC = 1           # un tir a vide
+MT_DOSES = {"clic": 1, "balle": 0}     # un tir a vide ; la balle (0 = un vrai cul sec)
 MT_POSE_MAX = 3
 
 MT_DELAI_TOUR = 45            # pour poser ou crier
@@ -141,7 +142,7 @@ def _creer_paquet(mode, nb_vivants):
 # =============================================================
 # INITIALISATION
 # =============================================================
-def mt_initialiser(noms, maintenant, mode=None):
+def mt_initialiser(noms, maintenant, mode=None, doses=None):
     if mode not in MT_MODES:
         mode = MT_MODE_DEFAUT
     n = len(noms)
@@ -159,6 +160,7 @@ def mt_initialiser(noms, maintenant, mode=None):
         # Position de la balle dans chaque barillet : SECRET, jamais diffuse.
         "balles": [random.randrange(chambres) for _ in range(n)],
         "gorgees": [0] * n,
+        "doses": lire_doses(MT_DOSES, {"doses": doses}),
         "paris": {},           # paris des elimines (paris.py)
         "mains": [[] for _ in range(n)],
         "phase": "jeu",
@@ -222,6 +224,7 @@ def mt_etat_public(etat, maintenant):
         "tirs": etat["tirs"],
         "chambres": etat["chambres"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "nb_cartes": [len(m) for m in etat["mains"]],
         "phase": etat["phase"],
         "manche": etat["manche"],
@@ -297,10 +300,11 @@ def _tirer(etat, j):
     if balle:
         etat["vivants"][j] = False
         etat["mains"][j] = []
-        return {"joueur": j, "numero": numero + 1, "resultat": "balle"}
-    etat["gorgees"][j] += MT_GORGEES_CLIC
+        etat["gorgees"][j] += etat["doses"]["balle"]
+        return {"joueur": j, "numero": numero + 1, "resultat": "balle", "gorgees": etat["doses"]["balle"]}
+    etat["gorgees"][j] += etat["doses"]["clic"]
     return {"joueur": j, "numero": numero + 1, "resultat": "clic",
-            "gorgees": MT_GORGEES_CLIC}
+            "gorgees": etat["doses"]["clic"]}
 
 
 def _executer_tirs(etat, victimes):
@@ -384,7 +388,7 @@ def _apres_tirs(etat, suite, maintenant):
     morts = [t["joueur"] for t in rev["tirs"] if t["resultat"] == "balle"]
     if morts:
         etat["message"] += " " + ", ".join(etat["noms"][j] for j in morts) \
-            + (" tombent." if len(morts) > 1 else " tombe : cul sec !")
+            + (" tombent." if len(morts) > 1 else " tombe !" if etat["doses"]["balle"] else " tombe : cul sec !")
         rev["paris"] = paris.resoudre(etat["paris"], morts)
         for j in (rev["paris"] or {}).get("perdants", []):
             etat["gorgees"][j] += 1

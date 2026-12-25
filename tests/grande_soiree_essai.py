@@ -372,7 +372,7 @@ async def dire(code, joueur, genre, **m):
 async def essai_serveur():
     durees = gs.CONFIG["durees"]
     avant = dict(durees)
-    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, pause=60)
+    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
     code = "GSOI"
     j = await asseoir(code, NOMS[:4])
     al = j["Al"]
