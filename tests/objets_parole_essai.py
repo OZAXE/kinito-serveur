@@ -1,9 +1,11 @@
 """
 Objets de Grande Soiree des jeux de parole : Juste Pinte, Qui de nous,
-Undercover, Le Mime du comptoir. Regles seules, sans reseau ni horloge.
+Undercover, Le Mime du comptoir. Les regles seules, puis le vrai serveur sans
+reseau : l objet part de la poche, sert dans le jeu, et n arrive qu a qui il faut.
 
 Usage : python tests/objets_parole_essai.py
 """
+import asyncio
 import json
 import os
 import random
@@ -12,11 +14,15 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import grande_soiree
 import justepinte
 import mime
 import quidenous
+import serveur
 import suivi
 import undercover
+from jeux import objets
+from jeux.table import salons
 
 T = 1_800_000_000
 ECHECS = []
@@ -147,11 +153,85 @@ def essai_mime():
     verifier(etat["phase"] == "tour" and mime.mm_objet(etat, rival, T + 101)[0]["a"] is None, "l equipe suivante a droit a la sienne")
 
 
+class FauxWS:
+    def __init__(self):
+        self.query_params = {}
+        self.recus = []
+
+    async def send_text(self, t):
+        self.recus.append(json.loads(t))
+
+    async def close(self, code=1000):
+        pass
+
+    def types(self):
+        return [m["type"] for m in self.recus]
+
+
+async def essai_serveur():
+    """De la poche au jeu, pour les quatre jeux."""
+    durees = grande_soiree.CONFIG["durees"]
+    durees.update(lancement=0.05, fin_jeu=0.05)
+    for jeu, ident, effet, secret in (
+            ("justepinte", "justepinte_fourchette", "jp_fourchette", True),
+            ("quidenous", "quidenous_secours", "qn_secours", True),
+            ("undercover", "undercover_encore", "uc_encore", False),
+            ("mime", "mime_rallonge", "mm_rallonge", False)):
+        print("Serveur : " + objets.CATALOGUE[ident]["titre"])
+        code = "OB" + jeu[:2].upper()
+        table = []
+
+        async def dire(j, genre, **m):
+            async with serveur.verrou(salons[code]):
+                await serveur.traiter_message(code, j, {"type": genre, **m})
+
+        for n in noms(5):
+            salon = salons.setdefault(code, serveur.nouveau_salon())
+            async with serveur.verrou(salon):
+                table.append(await serveur.arrivee(code, salon, FauxWS(), n))
+        await dire(table[0], "gs_creer")
+        await dire(table[0], "gs_regler", nb_jeux=4, programme=[jeu] * 4)
+        await dire(table[0], "gs_lancer")
+        e = serveur.couches[code]["gs"].etat
+        e["programme"] = [jeu] * 4
+        await dire(table[0], "gs_lancer")
+        for _ in range(100):
+            if e["phase"] == "jeu":
+                break
+            await asyncio.sleep(0.05)
+        etat = salon["etat"]
+        verifier(salon["jeu"] == jeu and suivi.actif(etat), "le jeu tourne, lance par la soiree")
+
+        moi = 1
+        await dire(table[moi], "gs_objet", objet=ident, cible="J2")
+        verifier(effet not in table[moi]["ws"].types(), "sans l objet en poche : rien")
+        e["j"]["j1"]["objets"] = [ident]
+        if jeu == "undercover":
+            await dire(table[moi], "gs_objet", objet=ident, cible="J2")
+            verifier("gs_refus" in table[moi]["ws"].types() and e["j"]["j1"]["objets"] == [ident], "trop tot : refuse, et garde en poche")
+            for j in table:
+                await dire(j, "uc_pret")
+        if jeu == "mime":
+            await dire(table[0], "mm_lancer")
+            if etat["equipes"][moi] != etat["equipe"]:
+                etat["equipes"][moi] = etat["equipe"]
+            await dire(table[etat["joueur"]], "mm_commencer")
+        for _ in range(2):          # le second appui n a plus d objet a jouer
+            await dire(table[moi], "gs_objet", objet=ident, cible="J2")
+        vus = [t["ws"].types().count(effet) for t in table]
+        verifier(vus == ([0, 1, 0, 0, 0] if secret else [1] * 5), "arrive a " + ("lui seul" if secret else "toute la table") + ", une fois")
+        verifier(not e["j"]["j1"]["objets"], "la poche est vide")
+        serveur.arreter_minuteurs(salon)
+        for t in list(serveur._minuteurs_couches.values()):
+            t.cancel()
+
+
 if __name__ == "__main__":
     random.seed(int(sys.argv[1]) if len(sys.argv) > 1 else time.time())
     essai_justepinte()
     essai_quidenous()
     essai_undercover()
     essai_mime()
+    asyncio.run(essai_serveur())
     print("TOUT EST BON" if not ECHECS else f"{len(ECHECS)} ECHEC(S)")
     sys.exit(1 if ECHECS else 0)
