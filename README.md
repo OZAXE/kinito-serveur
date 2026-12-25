@@ -199,6 +199,7 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
   10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
+- Étoiles bonus : 2 critères tirés parmi les 10 de `bonus_fin` à la fin (`stats` par joueur) ; à trois ex aequo ou plus, le critère ne sort pas.
 - Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
 
 ## Bots du mode test (pseudo Admin01)

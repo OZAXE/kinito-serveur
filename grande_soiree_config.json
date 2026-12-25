@@ -48,11 +48,18 @@
   },
   "bonus_fin": {
     "nombre": 2,
+    "ex_aequo_max": 2,
     "types": {
-      "parieur": {"titre": "Le flambeur", "texte": "Le plus de paris réussis"},
-      "poisse": {"titre": "La poisse", "texte": "Le plus de dernières places"},
-      "voleur": {"titre": "La main leste", "texte": "Le plus de vols"},
-      "duelliste": {"titre": "Le duelliste", "texte": "Le plus de défis gagnés"}
+      "flambeur": {"titre": "Le flambeur", "texte": "Le plus gros pari gagné"},
+      "parieur": {"titre": "Le devin", "texte": "Le plus de paris réussis"},
+      "duelliste": {"titre": "Le duelliste", "texte": "Le plus de défis gagnés"},
+      "voleur": {"titre": "La main leste", "texte": "Le plus de pièces volées aux autres"},
+      "vole": {"titre": "Le pigeon", "texte": "Le plus de pièces perdues dans des vols"},
+      "exploits": {"titre": "L'as du comptoir", "texte": "Le plus d'exploits"},
+      "outille": {"titre": "Le bricoleur", "texte": "Le plus d'objets utilisés"},
+      "remontee": {"titre": "La remontada", "texte": "La plus belle remontée au classement"},
+      "chasseur": {"titre": "Le tombeur", "texte": "Le plus de fois devant le leader"},
+      "perdant": {"titre": "Le panier percé", "texte": "Le plus de pièces perdues en paris"}
     }
   },
   "jeux": {

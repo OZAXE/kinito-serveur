@@ -241,7 +241,7 @@ def nouvelle(code, table, hote, t):
 def _nouveau_joueur(nom, bot, pieces, etoiles):
     return {"nom": nom, "bot": bot, "pieces": pieces, "etoiles": etoiles, "objets": [], "pret": False, "mise": None,
             "defi": None, "objet": None, "caches": 0, "espion": None, "cran": 0, "present": True,
-            "stats": {"parieur": 0, "poisse": 0, "voleur": 0, "duelliste": 0}}
+            "stats": dict.fromkeys(CONFIG["bonus_fin"]["types"], 0), "pire_rang": 0}
 
 
 def recevoir_presents(etat, noms, t, rng=random):
@@ -528,6 +528,12 @@ def _tirer_objet(etat, rng):
     return rng.choices(list(poids), list(poids.values()))[0]
 
 
+def _compter(p, critere, n=1):
+    """Un point de plus pour une etoile bonus (un critere retire de la configuration ne compte plus)."""
+    if critere in p["stats"]:
+        p["stats"][critere] += n
+
+
 def _podium(etat, resultat, t, rng):
     """Gains, paris, defis, prime et objets, dans cet ordre. resultat None : personne n est classe."""
     lignes_jeu = {}
@@ -556,12 +562,14 @@ def _podium(etat, resultat, t, rng):
         delta = 0
         if gagne:
             delta = m["montant"] * (m["mult"] - 1) * (2 if p["objet"] == "double" else 1)
-            p["stats"]["parieur"] += 1
+            _compter(p, "parieur")
+            p["stats"]["flambeur"] = max(p["stats"].get("flambeur", 0), delta)
         elif not rendu:
             rendu = p["objet"] == "assurance"
             delta = 0 if rendu else -min(m["montant"], p["pieces"])
             # Un cran plus bas : la moitie. Sans alcool : pareil que les autres, dans un autre verre.
             lignes[k]["gorgees"] = niveau["gorgees_pari_rate"] // (2 if p["cran"] == 1 else 1)
+            _compter(p, "perdant", -delta)
         p["pieces"] += delta
         lignes[k]["pari"] = {"texte": m["texte"], "mise": m["montant"], "gagne": gagne, "delta": delta, "rembourse": rendu}
 
@@ -573,7 +581,7 @@ def _podium(etat, resultat, t, rng):
         montant = min(niveau["defi"], etat["j"][bas]["pieces"])
         etat["j"][bas]["pieces"] -= montant
         etat["j"][haut]["pieces"] += montant
-        etat["j"][haut]["stats"]["duelliste"] += 1
+        _compter(etat["j"][haut], "duelliste")
         lignes[haut]["defis"].append({"contre": etat["j"][bas]["nom"], "delta": montant})
         lignes[bas]["defis"].append({"contre": etat["j"][haut]["nom"], "delta": -montant})
 
@@ -582,6 +590,7 @@ def _podium(etat, resultat, t, rng):
             if places[k] < places[etat["leader"]]:
                 etat["j"][k]["pieces"] += CONFIG["prime_leader"]
                 lignes[k]["prime"] = CONFIG["prime_leader"]
+                _compter(etat["j"][k], "chasseur")
 
     if dernier and places and not nul:
         # Il reste ainsi quelque chose a jouer, meme sans temps pour depenser ses pieces.
@@ -593,10 +602,13 @@ def _podium(etat, resultat, t, rng):
     if places and not nul:
         fond = max(places.values())
         for k in places:
-            etat["j"][k]["stats"]["poisse"] += places[k] == fond
+            if lignes_jeu[k].get("exploit"):
+                _compter(etat["j"][k], "exploits")
         if not dernier:
             _donner_objets(etat, places, fond, lignes_jeu, lignes, rng)
 
+    for k, p in etat["j"].items():
+        p["pire_rang"] = max(p["pire_rang"], _rang(etat, k))
     for k, ligne in lignes.items():
         ligne["total"] = etat["j"][k]["pieces"]
         etat["j"][k].update(mise=None, defi=None, objet=None, caches=0, espion=None, pret=etat["j"][k]["bot"])
@@ -640,18 +652,24 @@ def _apres_podium(etat, t, rng):
 
 def _finir(etat, t, rng):
     """Les bonus, puis le classement : aux etoiles, les pieces departagent."""
-    bonus = []
     c = CONFIG["bonus_fin"]
+    for k in etat["ordre"]:
+        p = etat["j"][k]
+        if "remontee" in p["stats"]:
+            p["stats"]["remontee"] = max(0, p["pire_rang"] - _rang(etat, k))
     possibles = []
     for ident in c["types"]:
-        haut = max((etat["j"][k]["stats"][ident] for k in etat["ordre"]), default=0)
-        noms = [k for k in etat["ordre"] if haut and etat["j"][k]["stats"][ident] == haut]
-        if noms and len(noms) < len(etat["ordre"]):
-            possibles.append((ident, noms))
-    for ident, noms in rng.sample(possibles, min(c["nombre"], len(possibles))):
+        valeurs = {k: etat["j"][k]["stats"].get(ident, 0) for k in etat["ordre"]}
+        haut = max(valeurs.values(), default=0)
+        noms = [k for k in valeurs if haut and valeurs[k] == haut]
+        # Personne, trop d ex aequo ou toute la table : ce critere ne distingue pas un joueur.
+        if noms and len(noms) <= c["ex_aequo_max"] and len(noms) < len(valeurs):
+            possibles.append((ident, noms, haut))
+    bonus = []
+    for ident, noms, haut in rng.sample(possibles, min(c["nombre"], len(possibles))):
         for k in noms:
             etat["j"][k]["etoiles"] += 1
-        bonus.append({"id": ident, **c["types"][ident], "noms": [etat["j"][k]["nom"] for k in noms]})
+        bonus.append({"id": ident, **c["types"][ident], "valeur": haut, "noms": [etat["j"][k]["nom"] for k in noms]})
     rangs = [{"nom": etat["j"][k]["nom"], "etoiles": etat["j"][k]["etoiles"], "pieces": etat["j"][k]["pieces"],
               "place": _rang(etat, k)} for k in classes(etat)]
     etat["final"] = {"vainqueurs": [r["nom"] for r in rangs if r["place"] == 1], "classement": rangs,
@@ -893,7 +911,6 @@ def _prendre_etoile(etat, k, p, m, t):
     p["pieces"] -= prix
     p["etoiles"] += 1
     etat["j"][c]["etoiles"] -= 1
-    p["stats"]["voleur"] += 1
     etat["version"] += 1
     return [_annonce(etat, t, "vol_etoile", f"{p['nom']} vole une étoile à {etat['j'][c]['nom']} !", de=p["nom"],
                      a=etat["j"][c]["nom"], montant=prix)], True
@@ -933,11 +950,13 @@ def _utiliser_objet(etat, k, p, m, t, rng):
                 return _refus(p["nom"], f"{victime['nom']} n'a plus une pièce.")
             victime["pieces"] -= n
             p["pieces"] += n
-            p["stats"]["voleur"] += 1
+            _compter(p, "voleur", n)
+            _compter(victime, "vole", n)
             evenements.append(_annonce(etat, t, "vol_pieces", f"{p['nom']} vole {_pieces(n)} à {victime['nom']} !",
                                        de=p["nom"], a=victime["nom"], montant=n))
     p["objets"].remove(o)
     p["objet"] = o
+    _compter(p, "outille")
     etat["version"] += 1
     return evenements
 
@@ -961,6 +980,7 @@ def objet_servi(etat, nom, objet, t):
         return []
     p["objets"].remove(objet)
     p["objet"] = objet
+    _compter(p, "outille")
     etat["version"] += 1
     if _type(objet).get("secret"):
         p["caches"] = 1
@@ -1016,6 +1036,7 @@ def vue_publique(etat, t):
         "vol_etoile_ouvert": _vol_etoile_ouvert(etat), "journal": etat["journal"],
         "leader": etat["j"][etat["leader"]]["nom"] if etat["leader"] else None,
         "podium": etat["podium"] if etat["phase"] in ("podium", "final") else None, "final": etat["final"],
+        "bonus_possibles": [{"titre": b["titre"], "texte": b["texte"]} for b in CONFIG["bonus_fin"]["types"].values()],
         "reglages": {"nb_jeux": CONFIG["nb_jeux"], "niveaux": NIVEAUX,
                      "jeux": [{"jeu": j, **CATALOGUE[j]} for j in CONFIG["jeux"] if j in CATALOGUE]},
     }

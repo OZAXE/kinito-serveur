@@ -191,6 +191,43 @@ def essai_fin():
     gs.CONFIG["bonus_fin"]["nombre"] = bonus
 
 
+def essai_bonus():
+    types = gs.CONFIG["bonus_fin"]["types"]
+    verifier(len(types) == 10, "dix critères")
+    vus = set()
+    for graine in range(200):
+        e = fixer(soiree(NOMS[:4], random.Random(graine)))
+        al, bea, cyr, dan = (e["j"][k] for k in ("al", "bea", "cyr", "dan"))
+        al["stats"]["parieur"] = bea["stats"]["parieur"] = 3        # deux ex aequo : une etoile chacun
+        for p in (al, bea, cyr):
+            p["stats"]["duelliste"] = 2                             # trois : ce critere ne sort pas
+        dan["pire_rang"], dan["pieces"] = 4, 99                     # de dernier a premier
+        cyr["stats"]["vole"] = 5
+        gs._finir(e, 0, random.Random(graine))
+        b = e["final"]["bonus"]
+        vus |= {x["id"] for x in b}
+        if len(b) != 2 or sum(p["etoiles"] for p in e["j"].values()) != sum(len(x["noms"]) for x in b):
+            verifier(False, f"bonus : {b}")
+    verifier(vus == {"parieur", "vole", "remontee"}, "deux critères au hasard, jamais à trois ex aequo ni sans vainqueur")
+
+    # Ce que la soiree compte vraiment.
+    rng = random.Random(5)
+    e = fixer(soiree(NOMS[:4], rng))
+    j = e["j"]
+    for p in j.values():
+        p["pieces"] = 20
+    j["dan"]["objets"] = ["assurance"]
+    gs.action(e, "Dan", {"type": "gs_objet", "objet": "assurance"}, 0)
+    gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 5}, 0)
+    gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 7}, 0)
+    gs.action(e, "Al", {"type": "gs_defier", "cible": "Cyr"}, 0)
+    jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}, Bea={"exploit": "ouf"}))
+    gain = next(x["pari"]["delta"] for x in e["podium"]["lignes"] if x["nom"] == "Al")
+    s = {k: p["stats"] for k, p in j.items()}
+    verifier((s["al"]["parieur"], s["al"]["flambeur"], s["al"]["duelliste"], s["cyr"]["perdant"], s["bea"]["exploits"], s["dan"]["outille"])
+             == (1, gain, 1, 7, 1, 1), "paris, défis, pertes, exploits et objets sont comptés")
+
+
 OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}
 
 
@@ -484,6 +521,7 @@ if __name__ == "__main__":
     essai_podium()
     essai_vols()
     essai_fin()
+    essai_bonus()
     essai_objets_jeux()
     essai_hasard(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
     asyncio.run(principal())
