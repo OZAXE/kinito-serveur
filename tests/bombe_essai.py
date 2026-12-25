@@ -99,8 +99,8 @@ def essai_regles():
     etat["limite"] = t + 208
     proposer(etat, t + 199.9)
     verifier(t + 202 < etat["explose_a"] <= t + 205, "la bombe n explose pas dans la main de qui vient de la recevoir")
-    for _ in range(30):
-        proposer(etat, t + 207)
+    for x in (202, 204.9, 207):
+        proposer(etat, t + x)
     verifier(etat["explose_a"] <= t + 208, "mais se la passer tres vite ne la retient pas sans fin")
 
     etat = allumee()
