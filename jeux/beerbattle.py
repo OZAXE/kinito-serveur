@@ -6,7 +6,7 @@ import random
 
 import paris
 import suivi
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -25,6 +25,7 @@ BB_VERRE_MAX = 20       # gorgees pour etre elimine
 # durait une demi-heure, dont l essentiel a regarder pour le premier elimine.
 BB_TOURS_AVANT_TOURNEE = 4
 BB_GORGEES_TOURNEE = 2
+BB_OBJET_MAIN_MIN = 2   # objet « Nouvelle donne » : une main vide en recoit deux
 BB_GROS_COUP = 8        # a partir de la, l attaque est annoncee en grand
 
 
@@ -597,6 +598,27 @@ async def bb_dame(code_salon, salons, diffuser, joueur, cible, index_carte):
     await bb_envoyer_mains(code_salon, salons)
     await bb_envoyer_carte_case(code_salon, salons)
  
+
+async def bb_objet_main(code_salon, joueur, _cible):
+    """Objet de Grande Soiree : le joueur courant change toutes ses cartes avant d agir. Son action lui reste."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    idx = joueur["index"]
+    if etat["phase"] != "jeu" or idx != etat["joueur_courant"] or etat["action_faite"]:
+        return "À jouer au début de ton tour, avant ton action."
+    # Des cartes neuves, comme pour un retardataire : le paquet est tout entier sur le plateau.
+    nombre = max(BB_OBJET_MAIN_MIN, len(etat["mains"][idx]))
+    etat["mains"][idx] = random.sample(bb_creer_paquet(), nombre)
+    etat["message"] = f"{joueur['nom']} change toutes ses cartes."
+    await diffuser(code_salon, bb_etat_public(salon))
+    await bb_envoyer_mains(code_salon, salons)
+    return None
+
+
+objets.declarer("beerbattle_main", "beerbattle", "Nouvelle donne",
+                "Au début de ton tour, change toutes tes cartes. Tu en as au moins deux.", bb_objet_main)
+
+
 async def bb_ne_rien_faire(code_salon, salons, diffuser, joueur):
     """Le joueur passe son action."""
     salon = salons[code_salon]

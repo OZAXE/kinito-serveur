@@ -4,7 +4,7 @@ Buckshot en ligne : actions recues, minuteurs et messages. Les regles sont ici a
 import random
 
 import suivi
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler,
 )
@@ -348,6 +348,9 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
         etat["compteur_reel"] += 1
         etat["dernier_reel"][cible] = etat["compteur_reel"]
 
+    elif soi:
+        suivi.noter(etat, "audaces", cible)
+
     # On envoie l evenement de tir pour l animation cote client
     await diffuser(code_salon, {
         "type": "bt_tir",
@@ -366,6 +369,21 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
     if not rejoue:
         bt_prochain(etat, bt_absents(salon))
     await diffuser(code_salon, bt_etat_public(salon))
+
+
+async def bt_objet_oeil(code_salon, joueur, _cible):
+    """Objet de Grande Soiree : le tireur regarde la prochaine cartouche, sans que la table le sache."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if etat["phase"] != "objets" or joueur["index"] != etat["courant"] or not etat["pile"]:
+        return "Attends que ce soit à toi de tirer."
+    await bt_envoyer_prive(salon, joueur["index"], {"type": "bt_regard", "position": 0, "nature": etat["pile"][0]})
+    return None
+
+
+objets.declarer("buckshot_oeil", "buckshot", "Œil de lynx",
+                "À ton tour de tirer, regarde la prochaine cartouche. Personne ne le saura.",
+                bt_objet_oeil, secret=True)
 
 
 async def bt_manche_fin(code_salon, salons, diffuser):
@@ -433,7 +451,7 @@ def bt_rangs(etat):
     """Grande Soiree : le verre le moins rempli, puis celui qui a le plus servi les autres."""
     rangs = {}
     for i in range(etat["nb_joueurs"]):
-        servies = suivi.lire(etat, "servies", i)
+        servies, audaces = suivi.lire(etat, "servies", i), suivi.lire(etat, "audaces", i)
         # Arret force : les gorgees de la manche inachevee ne sont pas encore dans le suivi.
         avant = etat.get("gorgees_signalees") or []
         prises = suivi.perdu(etat, i) + etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
@@ -442,7 +460,7 @@ def bt_rangs(etat):
             "detail": f"{classement.nombre(etat['gorgees'][i], 'gorgée prise', 'gorgées prises')}, "
                       f"{classement.nombre(servies, 'servie', 'servies')}",
             "gorgees": etat["gorgees"][i],
-            "exploit": "Pas une seule gorgée" if not prises and etat["suivi"]["rondes"] >= 3 else None,
+            "exploit": f"S'est visé {audaces} fois sans rien prendre" if audaces >= 4 else None,
         }
     return rangs
 

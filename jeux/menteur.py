@@ -8,9 +8,9 @@ import time
 import suivi
 from menteur import (
     MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_arreter as mt_stopper, mt_cle, mt_etat_public,
-    mt_expirer, mt_initialiser, mt_main, mt_prochaine_echeance,
+    mt_expirer, mt_initialiser, mt_main, mt_prochain_tir, mt_prochaine_echeance,
 )
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
     salons, signaler, verrou,
@@ -108,6 +108,24 @@ def mt_rangs(etat):
                     "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] else classement.CUL_SEC),
                     "exploit": f"{duels} duels gagnés" if duels >= 3 else None}
     return rangs
+
+
+async def mt_objet_oreille(code_salon, joueur, _cible):
+    """Objet de Grande Soiree : savoir si son prochain tir est la balle, sans que la table le sache."""
+    etat = salons[code_salon]["etat"]
+    i = joueur["index"]
+    if etat["phase"] != "jeu" or not etat["vivants"][i]:
+        return "À jouer pendant une manche, tant que tu es en vie."
+    if mt_prochain_tir(etat, i):
+        await objets.dire(joueur, "Ton prochain tir est la balle. Prudence.")
+    else:
+        await objets.dire(joueur, "Ton prochain tir est à vide. Tu peux oser.")
+    return None
+
+
+objets.declarer("menteur_oreille", "menteur", "Oreille fine",
+                "Écoute ton barillet : tu sais si ton prochain tir est la balle. Personne ne le saura.",
+                mt_objet_oreille, secret=True)
 
 
 def mt_programmer(code_salon):
