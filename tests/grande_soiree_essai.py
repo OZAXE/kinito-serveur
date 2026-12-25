@@ -570,6 +570,8 @@ async def essai_bots():
     await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=jeux)
     await dire(code, chef, "gs_lancer")
     e = serveur.couches[code]["gs"].etat
+    # Le vote du dernier jeu peut en reprendre un deja joue : ici, on veut voir les huit.
+    e["pauses_choix"].pop("7")
     vus, fin = {}, time.time() + 120
     while e["phase"] not in ("final", "fermee") and time.time() < fin:
         await asyncio.sleep(0.05)
