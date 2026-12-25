@@ -28,7 +28,7 @@ async def cs_demarrer(code_salon, intensite=None, mode=None):
     etat = salon.get("etat")
     if etat is not None:
         jeu = salon.get("jeu")
-        fini = (jeu in ("menteur", "undercover", "telephone", "conquete", "justepinte", "quidenous", "tournee", "loupgarou", "pichenette", "casino", "mime", "baratin", "bombe", "petitbac", "pacte", "eclair", "bourse") and etat.get("phase") == "fin") or \
+        fini = (jeu in ("menteur", "undercover", "telephone", "conquete", "justepinte", "quidenous", "tournee", "loupgarou", "pichenette", "casino", "mime", "baratin", "bombe", "petitbac", "pacte", "eclair", "bourse", "blackout") and etat.get("phase") == "fin") or \
                (jeu == "beerbattle" and etat.get("phase") == "fini")
         if not fini:
             return

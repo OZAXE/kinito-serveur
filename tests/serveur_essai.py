@@ -138,6 +138,10 @@ async def etat(code: str):
         "br": {k: e.get(k) for k in ("seance", "nb_seances", "prix", "mouvements", "krach", "tuyaux", "ordres", "argent", "cave",
                                      "fortunes", "rumeurs", "chaleur", "valides", "suivants", "gorgees", "cloture", "actu", "final")}
               if salon.get("jeu") == "bourse" else None,
+        # Black-out : la vraie meteo, les prix et les chantiers secrets, pour verifier que rien ne fuit.
+        "bl": {k: e.get(k) for k in ("saison", "nb_saisons", "annonce", "meteo", "gaz", "loi", "ordres", "prix", "argent", "parcs",
+                                     "chantiers", "fortunes", "valides", "suivants", "gorgees", "cloture", "final")}
+              if salon.get("jeu") == "blackout" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),

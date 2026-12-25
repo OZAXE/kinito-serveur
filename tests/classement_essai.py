@@ -25,6 +25,7 @@ import bots
 import encheres
 import eclair
 import bourse
+import blackout
 import justepinte
 import menteur
 import mime
@@ -55,6 +56,7 @@ petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05, bilan=0.1, absent=0.05)
 eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 bourse._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
+blackout._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -75,6 +77,7 @@ DEMARRAGES = {
     "pacte": ({"type": "pa_demarrer", "manches": 14}, 3, 12),
     "eclair": ({"type": "ec_demarrer"}, 2, 8),
     "bourse": ({"type": "br_demarrer", "seances": 20}, 3, 12),
+    "blackout": ({"type": "bl_demarrer", "annees": 7}, 3, 12),
 }
 
 

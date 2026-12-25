@@ -1,0 +1,69 @@
+{
+  "_note": "Black-out : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/blackout_essai.py, « equilibre »). Durées en secondes, argent en M€, prix en € par MW.",
+  "joueurs": {"min": 3, "max": 12},
+  "annees": {"defaut": 7, "choix": [3, 5, 7]},
+  "delais": {
+    "marche": 60,
+    "premier": 40,
+    "scelle": 3,
+    "cloture": 11,
+    "bilan": 20,
+    "absent": 3,
+    "retour": 10,
+    "attente": 60
+  },
+  "argent": 60,
+  "depart": ["gaz", "solaire"],
+  "energies": [
+    {"id": "solaire", "titre": "Solaire", "icone": "☀️", "achat": 105, "delai": 1, "cout": 0, "prioritaire": true},
+    {"id": "eolien", "titre": "Éolien", "icone": "🌬️", "achat": 105, "delai": 1, "cout": 0, "prioritaire": true},
+    {"id": "nucleaire", "titre": "Nucléaire", "icone": "⚛️", "achat": 130, "delai": 2, "cout": 2, "mw": 4},
+    {"id": "gaz", "titre": "Gaz", "icone": "🔥", "achat": 50, "delai": 0, "cout": 8, "mw": 3}
+  ],
+  "revente": 0.5,
+  "prix_max": 20,
+  "facture_salee": 18,
+  "gaz": {"min": 6, "max": 12, "pas": 2},
+  "demande": {"depart": 5, "par_an": 3.5},
+  "saisons": [
+    {"id": "printemps", "titre": "Printemps", "soleil": 2, "vent": 2, "demande": 1.0},
+    {"id": "ete", "titre": "Été", "soleil": 3, "vent": 1, "demande": 0.9},
+    {"id": "automne", "titre": "Automne", "soleil": 1, "vent": 2, "demande": 1.05},
+    {"id": "hiver", "titre": "Hiver", "soleil": 1, "vent": 2, "demande": 1.25}
+  ],
+  "fiabilite": 0.6,
+  "meteos": [
+    {"id": "saison", "titre": "Temps de saison", "texte": "Rien à signaler.", "poids": 3},
+    {"id": "soleil", "titre": "Grand soleil", "texte": "Le solaire produit plus.", "soleil": 1, "poids": 2},
+    {"id": "vent", "titre": "Vent fort", "texte": "L'éolien produit plus.", "vent": 1, "poids": 2},
+    {"id": "tempete", "titre": "Tempête", "texte": "Trop de vent : les éoliennes s'arrêtent.", "soleil": -1, "vent": -9, "poids": 1},
+    {"id": "grisaille", "titre": "Grisaille sans vent", "texte": "Peu de solaire, peu d'éolien.", "soleil": -1, "vent": -2, "poids": 2},
+    {"id": "froid", "titre": "Vague de froid", "texte": "Tout le monde se chauffe : la ville consomme plus.", "demande": 0.3, "poids": 3, "saisons": ["hiver", "automne"]},
+    {"id": "canicule", "titre": "Canicule", "texte": "La clim tourne, et le nucléaire produit moitié moins : la rivière est trop chaude.", "soleil": 1, "nucleaire": 0.5, "demande": 0.3, "poids": 3, "saisons": ["ete"]}
+  ],
+  "pic": {"chance": 0.22, "demande": 0.35, "textes": [
+    "Finale de foot : toutes les télés s'allument en même temps.",
+    "Tout le monde recharge sa voiture en rentrant du boulot.",
+    "La ville met en route trois mille raclettes d'un coup.",
+    "Concert géant au stade : les projecteurs tirent sur le réseau.",
+    "Une boîte de nuit teste son nouveau mur de lumières."
+  ]},
+  "lois": [
+    {"id": "carbone", "titre": "Taxe carbone", "texte": "Le gaz coûte 3 € de plus par MW cette année."},
+    {"id": "vert", "titre": "Prime verte", "texte": "Solaire et éolien : 30 M€ de moins à la construction cette année."},
+    {"id": "plafond", "titre": "Prix bloqués", "texte": "Personne ne peut demander plus de 10 € cette année."},
+    {"id": "voitures", "titre": "Tout à l'électrique", "texte": "La ville consomme 15 % de plus cette année."},
+    {"id": "gazoduc", "titre": "Gazoduc tout neuf", "texte": "Le gaz coûte 3 € de moins par MW cette année."}
+  ],
+  "loi_carbone": 3,
+  "loi_vert": 30,
+  "loi_plafond": 10,
+  "loi_voitures": 0.15,
+  "exploit": 120,
+  "gorgees": {
+    "panne": 3,
+    "invendu": 1,
+    "salee": 1,
+    "fin_dernier": 3
+  }
+}

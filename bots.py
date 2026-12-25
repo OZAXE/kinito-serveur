@@ -27,6 +27,8 @@ lui, et ne pas compter sur un seul appel.
 import math
 import random
 
+import blackout
+
 VITESSE = 1.0       # multiplie les temps de reflexion (les essais accelerent)
 CERVEAUX = {}       # jeu -> cerveau(etat, i, mem)
 OBSERVATEURS = {}   # jeu -> observer(mem, message) : appele a chaque message recu
@@ -1384,3 +1386,67 @@ def _br_cave(etat, i, tuyaux):
             cave[b] += 1
             argent -= prix[b]
     return cave
+
+
+# =============================================================
+# BLACK-OUT (construire des centrales, fixer son prix)
+# Le bot lit ce qu il verrait a l ecran : la meteo annoncee, les parcs, la saison d apres,
+# et les prix demandes la saison passee. Jamais la vraie meteo ni les ordres des autres.
+# =============================================================
+@jeu("blackout")
+def cerveau_blackout(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "bilan":
+        mem["bl_vus"] = {o["joueur"]: o["prix"] for o in etat["cloture"]["offres"] if blackout._E[o["energie"]]["id"] == "gaz"}
+        return None if etat["suivants"][i] else lent({"type": "bl_suivant"}, 4.0, 8.0)
+    if etat["phase"] != "marche" or etat["valides"][i]:
+        return None
+    if str(i) not in etat["ordres"]:
+        return lent({"type": "bl_ordres", "prix": bl_prix(etat, i, mem.get("bl_vus", {})), "construire": bl_construire(etat, i)}, 6.0, 16.0)
+    return lent({"type": "bl_valider"}, 2.0, 5.0)
+
+
+def bl_prix(etat, i, vus):
+    """Le prix qui rapporterait le plus si les autres refaisaient la saison passee, a 1 € pres."""
+    prod = blackout._productions(etat["saison"], etat["annonce"])
+    demande, couts = blackout._demande(etat, etat["saison"], etat["annonce"]), blackout._couts(etat)
+    essai = dict(etat, prix=[max(0, vus.get(j, 0) + random.choice([-1, 0, 0, 1])) for j in range(etat["nb_joueurs"])])
+    mieux = (-1, 0)
+    for p in range(couts[-1], blackout.BL_CONFIG["prix_max"] + 1):
+        essai["prix"][i] = p
+        offres, dernier = blackout._appeler(essai, prod, demande)
+        gain = sum(o["vendu"] * (dernier * (o["prix"] == 0) + o["prix"] - couts[o["energie"]]) for o in offres if o["joueur"] == i)
+        mieux = max(mieux, (gain, p), key=lambda x: x[0])
+    return mieux[1]
+
+
+def bl_construire(etat, i):
+    """L energie qui se rembourse le mieux sur deux ans, par temps de saison ; du gaz si la panne menace."""
+    achats, reste = blackout._achats(etat), etat["nb_saisons"] - etat["saison"]
+    possibles = [k for k, a in enumerate(achats) if a <= etat["argent"][i]]
+    gaz = len(achats) - 1
+    if gaz in possibles and reste > 1 and random.random() * 100 < 2 * blackout._risque(etat) / etat["nb_joueurs"]:
+        return gaz
+    couts = blackout._couts(etat)
+    futurs = [[q + sum(c["energie"] == k for c in ch) for k, q in enumerate(parc)] for parc, ch in zip(etat["parcs"], etat["chantiers"])]
+    mieux = (0, None)
+    for k in possibles:
+        parcs = [list(p) for p in futurs]
+        parcs[i][k] += 1
+        debut, gain = etat["saison"] + blackout._E[k]["delai"], 0
+        fin = min(etat["nb_saisons"], debut + 8)
+        for s in range(debut, fin):
+            prod, demande = blackout._productions(s, "saison"), blackout._demande(etat, s, "saison")
+            total, prix = 0, 14
+            for e in sorted(range(len(couts)), key=lambda e: couts[e]):
+                total += sum(p[e] for p in parcs) * prod[e]
+                if total >= demande:
+                    prix = couts[e]
+                    break
+            gain += max(0, prix - couts[k]) * prod[k]
+        gain *= max(1, (etat["nb_saisons"] - debut) / 8)
+        net = gain - achats[k] * (1 - blackout.BL_CONFIG["revente"])
+        if net > 0:
+            mieux = max(mieux, (net / achats[k] + random.uniform(0, 0.3), k), key=lambda x: x[0])
+    return mieux[1]

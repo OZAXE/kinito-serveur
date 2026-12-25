@@ -34,6 +34,7 @@ JEUX_CLASSES = {
     "pacte": ("pacte", "pa", False),
     "eclair": ("eclair", "ec", False),
     "bourse": ("bourse", "br", False),
+    "blackout": ("blackout", "bl", False),
 }
 
 _fin = None

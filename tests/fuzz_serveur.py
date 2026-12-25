@@ -68,6 +68,8 @@ TYPES = [
     "ec_demarrer", "ec_score", "ec_suivant", "ec_direct",
     # La Bourse du comptoir
     "br_demarrer", "br_ordres", "br_valider", "br_rumeur", "br_suivant",
+    # Black-out
+    "bl_demarrer", "bl_ordres", "bl_valider", "bl_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -157,6 +159,7 @@ DEMARRER = {
     "encheres": {"type": "en_demarrer", "lots": 6},
     "eclair": {"type": "ec_demarrer", "epreuves": 5},
     "bourse": {"type": "br_demarrer", "seances": 8},
+    "blackout": {"type": "bl_demarrer", "annees": 3},
 }
 
 

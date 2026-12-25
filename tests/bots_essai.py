@@ -40,6 +40,7 @@ import scrutin
 import encheres
 import eclair
 import bourse
+import blackout
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -56,6 +57,7 @@ bombe._D.update(depart=0.05, explosion=0.05)
 bombe._M.update(min=0.3, mode=0.6, max=1, grace=[0.05, 0.1], rab=0.2)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05)
 bourse._D.update(scelle=0.05, cloture=0.05)
+blackout._D.update(scelle=0.05, cloture=0.05)
 scrutin.DELAI_CLOTURE = 0.05
 petitbac._D.update(lettre=0.05, ecriture=3, bac=0.5, reseau=0.05, vote=2)
 casino.CS_DELAI_ROULETTE = 0.1
@@ -255,6 +257,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
     "bourse": lambda: partie(
         "BOUR", "bourse", {"type": "br_demarrer", "seances": 8}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "blackout": lambda: partie(
+        "BLAC", "blackout", {"type": "bl_demarrer", "annees": 3}, 6,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 

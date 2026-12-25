@@ -120,6 +120,10 @@ from jeux.bourse import (
     BR_JOUEURS_MAX, BR_JOUEURS_MIN, br_arrivee, br_demarrer, br_etat_public, br_instantane, br_parti, br_programmer,
     br_revenu, br_traiter,
 )
+from jeux.blackout import (
+    BL_JOUEURS_MAX, BL_JOUEURS_MIN, bl_arrivee, bl_demarrer, bl_etat_public, bl_instantane, bl_parti, bl_programmer,
+    bl_revenu, bl_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -1722,6 +1726,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("br_minuteur",),
         programmer=br_programmer, etat_public=br_etat_public,
         min_joueurs=BR_JOUEURS_MIN, max_joueurs=BR_JOUEURS_MAX),
+    "blackout": Jeu(
+        "blackout", "Black-out", "blackout-3d-jeu.html", "bl_demarrer", _prefixe("bl_"),
+        bl_demarrer, bl_traiter, bl_instantane,
+        joueur_parti=bl_parti, joueur_revenu=bl_revenu, arrivee=bl_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bl_minuteur",),
+        programmer=bl_programmer, etat_public=bl_etat_public,
+        min_joueurs=BL_JOUEURS_MIN, max_joueurs=BL_JOUEURS_MAX),
 }
 
 
