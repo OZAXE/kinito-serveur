@@ -234,7 +234,7 @@ def nouvelle(code, table, hote, t):
         "niveau": CONFIG["niveau_defaut"], "nb_jeux": CONFIG["nb_jeux_defaut"], "nb_choisi": False, "programme": [], "auto": True,
         "numero": 0, "echeance": t + OUBLI, "attente": False, "j": {}, "ordre": [], "bots_ont_joue": False,
         "evenements": [], "evenement": None, "leader": None, "podium": None, "final": None, "journal": [],
-        "resultats": [], "resultat": None, "fin_a": None, "arret": 0, "encore": False, "joues": 0,
+        "choix": None, "pauses_choix": {}, "resultats": [], "resultat": None, "fin_a": None, "arret": 0, "encore": False, "joues": 0,
     }
 
 
@@ -281,6 +281,8 @@ def recevoir_presents(etat, noms, t, rng=random):
                 _jouer_bots(etat, rng)
         if etat["phase"] == "vols":
             _prets_vols(etat)
+        if etat["phase"] == "choix":
+            _prets_choix(etat)
         evenements += _tous_prets(etat, t, rng)
     return evenements
 
@@ -304,6 +306,12 @@ def _demarrer(etat, t, rng):
     nb = len(etat["programme"])
     combien = min(CONFIG["evenements"]["nombre"].get(str(nb), 1), nb - 1)
     etat["evenements"] = sorted(rng.sample(range(1, nb), combien)) if nb > 1 else []
+    # Les pauses ou le prochain jeu se choisit : jamais la premiere, toujours la derniere, et par vote.
+    c = CONFIG["choix"]
+    pauses = rng.sample(range(1, nb - 1), min(c["nombre"].get(str(nb), 1), nb - 2)) if nb > 2 else []
+    etat["pauses_choix"] = {str(i): rng.choices(list(c["types"]), [x["poids"] for x in c["types"].values()])[0] for i in pauses}
+    if nb > 1:
+        etat["pauses_choix"][str(nb - 1)] = c["dernier_jeu"]
     return _ouvrir_pause(etat, t, rng)
 
 
@@ -340,7 +348,109 @@ def _ouvrir_pause(etat, t, rng, garder=False):
     if any(not etat["j"][k]["pret"] for k in presents(etat)):
         etat["echeance"] = t + CONFIG["durees"]["vols"]
         return evenements
+    return evenements + _apres_vols(etat, t, rng)
+
+
+def _apres_vols(etat, t, rng):
+    """Certaines pauses, la table, le dernier ou le premier choisit le jeu, avant que l on mise dessus."""
+    genre = etat.get("pauses_choix", {}).pop(str(etat["numero"]), None)
+    jeux = _jeux_au_choix(etat, rng) if genre else []
+    if len(jeux) < 2:
+        return _ouvrir_mises(etat, t, rng)
+    par = None
+    if genre != "vote":
+        ici = presents(etat)
+        bord = (min if genre == "dernier" else max)(_force(etat["j"][k]) for k in ici)
+        par = rng.choice([k for k in ici if _force(etat["j"][k]) == bord])
+    etat.update(phase="choix", evenement=None, attente=False, echeance=t + CONFIG["durees"]["choix"],
+                choix={"type": genre, "par": par, "jeux": jeux, "votes": {}})
+    etat["version"] += 1
+    for k in presents(etat):
+        if etat["j"][k]["bot"] and par in (None, k):
+            etat["choix"]["votes"][k] = rng.choice(jeux)
+    for p in etat["j"].values():
+        p["pret"] = False
+    _prets_choix(etat)
+    if par and etat["j"][par]["bot"]:
+        return _conclure_choix(etat, t, rng)
+    return []
+
+
+def _jeux_au_choix(etat, rng):
+    """Le jeu prevu et d autres pas encore joues. Pour finir, ceux faits pour la finale, quitte a en reprendre un."""
+    prevu = _jeu(etat)
+    joues = etat["programme"][:etat["numero"]]
+    autres = [j for j in jouables(len(presents(etat))) if j != prevu]
+    rng.shuffle(autres)
+    neufs = [j for j in autres if j not in joues]
+    if dernier_jeu(etat):
+        def finale(j):
+            return bool(CONFIG["jeux"][j].get("finale"))
+        neufs.sort(key=finale, reverse=True)
+        neufs += [j for j in autres if j in joues and finale(j) and j != joues[-1]]
+    jeux = [prevu] + neufs[:CONFIG["choix"]["jeux"] - 1]
+    rng.shuffle(jeux)
+    return jeux
+
+
+def _prets_choix(etat):
+    """On n attend que ceux qui ont a choisir. Le seul qui choisissait est parti : le hasard tranchera."""
+    c = etat["choix"]
+    for k, p in etat["j"].items():
+        p["pret"] = k in c["votes"] or c["par"] not in (None, k)
+
+
+def _conclure_choix(etat, t, rng):
+    c = etat["choix"]
+    ici = presents(etat)
+    votes = [j for k, j in c["votes"].items() if k in ici]
+    possibles = [j for j in c["jeux"] if j in jouables(len(ici))] or c["jeux"]
+    haut = max(votes.count(j) for j in possibles)
+    tetes = [j for j in possibles if votes.count(j) == haut]
+    choisi = rng.choice(tetes)
+    n = etat["numero"]
+    prog = etat["programme"]
+    avant = prog[n]
+    # Le jeu ecarte prend la place de celui qui est avance ; sinon il quitte la soiree.
+    if choisi != avant and choisi in prog[n + 1:]:
+        prog[prog.index(choisi, n + 1)] = avant
+    prog[n] = choisi
+    if not haut:
+        texte = f"Personne n'a choisi : le hasard dit {titre(choisi)}."
+    elif c["par"]:
+        texte = f"{etat['j'][c['par']]['nom']} a choisi {titre(choisi)}."
+    else:
+        texte = f"La table a choisi {titre(choisi)}" + (", au tirage entre ex aequo." if len(tetes) > 1 else ".")
+    etat["choix"] = None
+    evenements = [_annonce(etat, t, "choix", texte)]
+    evenements += _verifier_jeu(etat, t, rng)
+    evenements += _changer_objets(etat, t, rng)
     return evenements + _ouvrir_mises(etat, t, rng)
+
+
+def _changer_objets(etat, t, rng):
+    """L objet d un jeu qui ne se jouera plus devient un objet qui sert partout."""
+    types = CONFIG["objets"]["types"]
+    perdus = set()
+    for p in etat["j"].values():
+        for i, o in enumerate(p["objets"]):
+            jeu = OBJETS_JEUX[o]["jeu"] if o in OBJETS_JEUX else None
+            if jeu and jeu not in etat["programme"][etat["numero"]:]:
+                p["objets"][i] = rng.choices(list(types), [x["poids"] for x in types.values()])[0]
+                perdus.add(jeu)
+    return [_annonce(etat, t, "echange", f"{titre(j)} ne se jouera plus : ses objets sont échangés contre d'autres.") for j in sorted(perdus)]
+
+
+def _choisir(etat, k, p, m, t, rng):
+    c = etat["choix"]
+    if c["par"] not in (None, k):
+        return _refus(p["nom"], f"C'est à {etat['j'][c['par']]['nom']} de choisir.")
+    if m.get("jeu") not in c["jeux"]:
+        return _refus(p["nom"], "Ce jeu n'est pas dans le choix.")
+    c["votes"][k] = m["jeu"]
+    etat["version"] += 1
+    _prets_choix(etat)
+    return _conclure_choix(etat, t, rng) if c["par"] else _tous_prets(etat, t, rng)
 
 
 def _ouvrir_mises(etat, t, rng):
@@ -417,7 +527,9 @@ def _tous_prets(etat, t, rng):
     if etat["phase"] == "pause" and not etat["attente"]:
         return _vers_lancement(etat, t, rng)
     if etat["phase"] == "vols" and not etat["attente"]:
-        return _ouvrir_mises(etat, t, rng)
+        return _apres_vols(etat, t, rng)
+    if etat["phase"] == "choix" and not etat["attente"]:
+        return _conclure_choix(etat, t, rng)
     if etat["phase"] == "podium":
         return _apres_podium(etat, t, rng)
     return []
@@ -495,7 +607,7 @@ def reprise(etat, t):
         p["present"] = False
     if etat["phase"] in ("lancement", "jeu", "fin_jeu"):
         jeu_perdu(etat, t)
-    elif etat["phase"] in ("vols", "pause"):
+    elif etat["phase"] in ("vols", "choix", "pause"):
         etat.update(attente=True, echeance=t + OUBLI)
     elif etat["phase"] == "podium":
         etat["echeance"] = max(etat["echeance"], t + CONFIG["durees"]["podium"])
@@ -698,12 +810,14 @@ def expirer(etat, t, rng=random):
     if etat["phase"] == "fermee" or t < etat["echeance"]:
         return []
     phase = etat["phase"]
-    if phase in ("attente", "final") or (phase in ("vols", "pause") and etat["attente"]):
+    if phase in ("attente", "final") or (phase in ("vols", "choix", "pause") and etat["attente"]):
         etat["phase"] = "fermee"
         etat["version"] += 1
         return []
     if phase == "vols":
-        return _ouvrir_mises(etat, t, rng)
+        return _apres_vols(etat, t, rng)
+    if phase == "choix":
+        return _conclure_choix(etat, t, rng)
     if phase == "pause":
         if not _humains(etat):
             # Tous les telephones en veille : la soiree les attend.
@@ -769,6 +883,10 @@ def action(etat, nom, m, t, rng=random):
         p["pret"] = m.get("oui") is not False
         etat["version"] += 1
         return _tous_prets(etat, t, rng)
+    if genre == "gs_choisir":
+        if etat["phase"] != "choix":
+            return _refus(nom, "Trop tard, le jeu est choisi.")
+        return _choisir(etat, k, p, m, t, rng)
     if genre not in _ACTIONS_PAUSE:
         return []
     vol = genre == "gs_voler_etoile" or genre == "gs_objet" and m.get("objet") in ("vol_pieces", "vol_etoile")
@@ -780,6 +898,8 @@ def action(etat, nom, m, t, rng=random):
         return evenements + _tous_prets(etat, t, rng)
     if vol:
         return _refus(nom, "Les vols se font au début de la pause, avant les mises.")
+    if etat["phase"] == "choix":
+        return _refus(nom, "D'abord le choix du jeu : tu pourras le faire juste après.")
     if etat["phase"] != "pause":
         return _refus(nom, "Trop tard, le jeu démarre." if etat["phase"] == "lancement" else "Ce sera possible à la prochaine pause.")
     return _ACTIONS_PAUSE[genre](etat, k, p, m, t, rng)
@@ -831,8 +951,10 @@ def _action_hote(etat, nom, genre, m, t, rng):
     if genre == "gs_lancer" and phase == "pause":
         return _vers_lancement(etat, t, rng)
     if genre == "gs_lancer" and phase == "vols":
-        return _ouvrir_mises(etat, t, rng)
-    if genre == "gs_attendre" and phase in ("vols", "pause"):
+        return _apres_vols(etat, t, rng)
+    if genre == "gs_lancer" and phase == "choix":
+        return _conclure_choix(etat, t, rng)
+    if genre == "gs_attendre" and phase in ("vols", "choix", "pause"):
         oui = m.get("oui") is not False
         etat.update(attente=oui, echeance=t + (OUBLI if oui else CONFIG["durees"][phase]))
         etat["version"] += 1
@@ -1004,12 +1126,23 @@ _ACTIONS_PAUSE = {"gs_miser": _miser, "gs_defier": _defier, "gs_acheter_etoile":
 # CE QUE CHACUN VOIT
 # =============================================================
 def _secondes(etat, t):
-    if etat["phase"] in ("attente", "final", "fermee") or (etat["phase"] in ("vols", "pause") and etat["attente"]):
+    if etat["phase"] in ("attente", "final", "fermee") or (etat["phase"] in ("vols", "choix", "pause") and etat["attente"]):
         return None
     if etat["phase"] == "lancement" and etat["fin_a"] == 0:
         return 0
     fin = etat["fin_a"] if etat["phase"] == "jeu" else etat["echeance"]
     return max(0, round(fin - t))
+
+
+def _choix_vu(etat):
+    c = etat.get("choix")
+    if etat["phase"] != "choix" or not c:
+        return None
+    votes = list(c["votes"].values())
+    x = CONFIG["choix"]["types"][c["type"]]
+    return {"type": c["type"], "par": etat["j"][c["par"]]["nom"] if c["par"] else None, "titre": x["titre"], "texte": x["texte"],
+            "jeux": [{"jeu": j, "titre": titre(j), "voix": votes.count(j), "deja_joue": j in etat["programme"][:etat["numero"]]}
+                     for j in c["jeux"]]}
 
 
 def vue_publique(etat, t):
@@ -1029,7 +1162,7 @@ def vue_publique(etat, t):
         "niveau": etat["niveau"], "nb_jeux": etat["nb_jeux"], "numero": etat["numero"] + 1,
         "programme": [{"jeu": j, "titre": titre(j), "etat": etape(i), "equipes": _equipes(j)} for i, j in enumerate(etat["programme"])],
         "avertissement": niveau.get("avertissement") if etat["phase"] == "attente" and etat["nb_jeux"] > niveau.get("nb_jeux_defaut", 99) else None,
-        "secondes": _secondes(etat, t), "attente": etat["phase"] in ("vols", "pause") and etat["attente"],
+        "secondes": _secondes(etat, t), "attente": etat["phase"] in ("vols", "choix", "pause") and etat["attente"],
         "arret_demande": etat["phase"] == "jeu" and etat["arret"] > 0,
         "joueurs": [{"nom": p["nom"], "pieces": p["pieces"], "etoiles": p["etoiles"], "objets": len(p["objets"]) + p["caches"],
                      "present": p["present"], "pret": p["pret"] and etat["phase"] != "vols", "a_mise": bool(p["mise"]), "cran": p["cran"],
@@ -1037,6 +1170,7 @@ def vue_publique(etat, t):
         "etoile_dernier": en_soiree and dernier_jeu(etat) and CONFIG["etoile_dernier_jeu"] > 0,
         "dernier": en_soiree and dernier_jeu(etat), "eau": niveau["eau"] and etat["phase"] in ("pause", "podium"),
         "evenement": {"id": etat["evenement"], "titre": evenement["titre"], "texte": evenement["texte"]} if evenement else None,
+        "choix": _choix_vu(etat),
         "defis": [{"de": p["nom"], "a": etat["j"][p["defi"]]["nom"]} for p in etat["j"].values() if p["defi"]],
         "paris": _options(etat) if pause else [],
         "prix": {"etoile": CONFIG["etoile"]["prix"], "vol_etoile": CONFIG["vol_etoile"]["prix"], "vol_pieces": CONFIG["vol_pieces"],
@@ -1074,6 +1208,7 @@ def vue_privee(etat, nom):
     return {
         "nom": p["nom"], "hote": k == cle(etat["hote"]), "pieces": p["pieces"], "etoiles": p["etoiles"],
         "disponible": p["pieces"] - _montant_mise(p), "place": _rang(etat, k), "cran": p["cran"], "pret": p["pret"],
+        "vote": etat["choix"]["votes"].get(k) if etat["phase"] == "choix" else None,
         "mise": _mise_vue(p["mise"]), "mise_max": haut, "mise_min": min(1, haut), "mise_obligatoire": _niveau(etat)["mise_obligatoire"],
         "objets": [{"id": o, "titre": _type(o)["titre"], "texte": _type(o)["texte"], "cible": bool(_type(o).get("cible")),
                     "soi": bool(_type(o).get("soi")),
