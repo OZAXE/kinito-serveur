@@ -38,6 +38,7 @@ import undercover
 import petitbac
 import scrutin
 import encheres
+import eclair
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -247,6 +248,9 @@ PARTIES = {
     "bombe": lambda: partie(
         "BOMB", "bombe", {"type": "bo_demarrer", "bombes": 10}, 3,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "eclair": lambda: partie(
+        "ECLA", "eclair", {"type": "ec_demarrer", "epreuves": 5}, 3,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
 }
 
 

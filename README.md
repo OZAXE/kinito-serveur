@@ -24,7 +24,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dictionnaire lu par `bombe_mots.py`), `petitbac.py` (Le Petit Bac du
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
-  `pacte_config.json`).
+  `pacte_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -170,6 +171,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | La Bombe | de la bombe (elle explose vite) | les points, puis le moins d'explosions |
 | Les Enchères | du lot | les points, puis le plus d'enchères tenues, puis le moins de ratées |
 | Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
+| Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -190,9 +192,11 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
 | La Bombe | Patate chaude | Refile la bombe à qui on veut, sans écrire de mot | Quand on tient la bombe | non |
 | Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
+| Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
-au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12, ne jamais exploser (ou un mot de 12 lettres) à La Bombe.
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12, ne jamais exploser (ou un mot de 12 lettres) à La Bombe, passer 2 fois de dernier d'une épreuve à premier de la
+suivante aux Épreuves éclair (3 fois à 4 joueurs ou moins).
 
 ## Grande Soirée (préfixe `gs_`)
 
@@ -737,6 +741,22 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Secret : signatures et pari ne partent qu'à leur auteur (`pa_choix`). `a_signe` dit seulement qui a signé.
 - Grande Soirée : objet `pacte_avocat` (trahir ne coûte qu'un cœur, partager en rapporte deux), exploit à 20 points raflés.
 
+## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
+
+- 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
+  des scores et la formation des équipes viennent de `tournee.py` : rien n'est recopié.
+- `ec_demarrer` : `epreuves` (5, 10 ou 15 ; défaut 15, environ 11 min). Un mini-jeu ne sort pas deux fois dans une partie, et ceux
+  de la partie d'avant sont évités.
+- Phases (`ec_etat.phase`) : `presentation` (25 s au plus), `epreuve`, `resultats` (12 s, 18 s en fin de manche), `fin` (`final`).
+  On passe à la suite dès que tous les présents ont touché le bouton (`ec_suivant`).
+- `ec_score` : `score`, `gorgees` (raté payant du mini-jeu, plafonné) et `graine` de l'épreuve ; un score d'une autre épreuve est
+  ignoré. Les scores restent au serveur jusqu'aux résultats. `ec_direct` : où en est chacun (`jeux/direct.py`).
+- Points : 10, 8, 6, 5, 4, 3, 2, 1 selon la place, les mêmes à égalité, 0 sans score. La dernière épreuve compte double.
+- En équipes : seulement `barman_bavard` et `tir_corde`, à 4, 6 ou 8 présents, une fois par manche au plus, jamais en finale ;
+  chaque équipe touche la moyenne de ses places. Le Patron (un contre tous) est exclu : il ne donne pas un classement juste.
+- Gorgées : le dernier de l'épreuve en boit 1, le dernier de chaque manche de cinq en boit 2 de plus.
+- Un retardataire entre entre deux épreuves, avec les points du dernier des présents.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -1040,6 +1060,7 @@ python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
+python tests/eclair_essai.py 300         # Les Épreuves éclair : places et points, équipes égales, finale, coup double, scores secrets, absents
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
 python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
@@ -1090,6 +1111,7 @@ node tests/undercover_navigateur.js [captures]  # Undercover : partie complète 
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
+node tests/eclair_navigateur.js [captures]  # Les Épreuves éclair : 4 puis 5 téléphones, direct, page rechargée, équipes, finale, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
 node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer

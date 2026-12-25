@@ -39,6 +39,8 @@ const JEUX = {
   pichenette: { page: 'pichenette-3d-jeu.html', bots: 3, tours: 2, vue: [-0.9, 0.8, 1.7, 0, 0, 0, 45] },
   baratin: { page: 'baratin-3d-jeu.html', bots: 6, tours: 1, attente: 15000, vue: [0.75, 1.45, 2.9, 0.02, 1.32, -0.6, 45] },
   pacte: { page: 'pacte-3d-jeu.html', bots: 3, tours: 0, attente: 3000, vue: [-0.7, 1.5, 2.9, 0, 0.25, -0.1, 42] },
+  // En partie, le mini-jeu couvre la scène : photo dans la salle d'attente, où les colonnes sont déjà montées.
+  eclair: { page: 'eclair-3d-jeu.html', bots: 3, tours: 0, salle: true, vue: [-0.7, 2.1, 6.0, 0, 2.02, 0, 40] },
 };
 // Les jeux « En parallèle » n'ont pas de table : ils ont leur propre prise de vue (plus bas).
 const PARALLELES = { enquete: photographierEnquete, bingo: photographierBingo, tirage: photographierTirage };
@@ -220,7 +222,7 @@ async function photographier(nav, jeu) {
   await attendre(1500);
   // Un réglage de la salle d'attente (le plateau de La Tournée), choisi avant de lancer.
   if (conf.reglage) await p.evaluate(sel => { const b = document.querySelector(sel); if (b) b.click(); }, conf.reglage);
-  for (let i = 0; i < 20 && !(await etat(code)).en_partie; i++) {
+  for (let i = 0; i < 20 && !conf.salle && !(await etat(code)).en_partie; i++) {
     await p.evaluate(() => {
       const re = /D.marrer la partie|D.marrer le quiz|Ouvrir le casino|Lancer la partie|Coup d.envoi|Allumer la m.che|^Remplacer$/;
       const b = [...document.querySelectorAll('button, [role=button]')].find(x => re.test(x.textContent) && !x.disabled && x.offsetParent !== null);
@@ -228,7 +230,7 @@ async function photographier(nav, jeu) {
     });
     await attendre(1500);
   }
-  if (!(await etat(code)).en_partie) throw new Error('la partie ne démarre pas');
+  if (!conf.salle && !(await etat(code)).en_partie) throw new Error('la partie ne démarre pas');
   for (let i = 0; i < conf.tours; i++) { await fetch(`${API}/test/jouer/${code}/Admin01`); await attendre(2500); }
 
   if (conf.dessin) await dessiner(p);

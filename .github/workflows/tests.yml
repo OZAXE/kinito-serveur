@@ -62,6 +62,7 @@ jobs:
           - chaos_essai.py encheres --g 10 --max 20
           - petitbac_essai.py 300
           - pacte_essai.py 300
+          - eclair_essai.py 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

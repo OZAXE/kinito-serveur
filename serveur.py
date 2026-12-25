@@ -112,6 +112,10 @@ from jeux.quidenous import qn_demarrer, qn_ecrire_cartes, qn_programmer, qn_publ
 from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_rattraper, tr_traiter
 from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.mime import mm_demarrer, mm_programmer, mm_publier, mm_traiter
+from jeux.eclair import (
+    EC_JOUEURS_MAX, EC_JOUEURS_MIN, ec_asseoir, ec_demarrer, ec_etat_public, ec_instantane, ec_parti, ec_programmer,
+    ec_revenu, ec_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -1700,6 +1704,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pa_minuteur",),
         programmer=pa_programmer, etat_public=pa_etat_public,
         min_joueurs=PA_JOUEURS_MIN, max_joueurs=PA_JOUEURS_MAX),
+    "eclair": Jeu(
+        "eclair", "Les Épreuves éclair", "eclair-3d-jeu.html", "ec_demarrer", _prefixe("ec_"),
+        ec_demarrer, ec_traiter, ec_instantane,
+        joueur_parti=ec_parti, joueur_revenu=ec_revenu, arrivee=ec_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ec_minuteur",),
+        programmer=ec_programmer, etat_public=ec_etat_public,
+        min_joueurs=EC_JOUEURS_MIN, max_joueurs=EC_JOUEURS_MAX),
 }
 
 

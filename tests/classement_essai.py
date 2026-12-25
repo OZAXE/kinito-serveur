@@ -23,6 +23,7 @@ import serveur
 import baratin
 import bots
 import encheres
+import eclair
 import justepinte
 import menteur
 import mime
@@ -51,6 +52,7 @@ encheres._D.update({c: 0.1 for c in encheres._D})
 petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1, controle_joueur=0, vote=0.1, resultat=0.1, absent=0.05,
                    retour=0.1, arrivee=0.2, apres_distribution=0.1)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05, bilan=0.1, absent=0.05)
+eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -69,6 +71,7 @@ DEMARRAGES = {
     "encheres": ({"type": "en_demarrer", "lots": 15}, 3, 12),
     "petitbac": ({"type": "pb_demarrer", "manches": 10}, 3, 12),
     "pacte": ({"type": "pa_demarrer", "manches": 14}, 3, 12),
+    "eclair": ({"type": "ec_demarrer"}, 2, 8),
 }
 
 

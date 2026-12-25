@@ -1312,3 +1312,26 @@ def cerveau_pacte(etat, i, mem):
     if etat["manche"] + 1 == etat["nb_manches"]:
         trahir += 0.2
     return lent({"type": "pa_signer", "choix": "trahir" if random.random() < trahir else "partager"}, 6.0, 16.0)
+
+
+# =============================================================
+# LES EPREUVES ECLAIR (mini-jeux de La Tournee)
+# =============================================================
+@jeu("eclair")
+def cerveau_eclair(etat, i, mem):
+    from tournee import _minijeu
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "epreuve" and str(i) not in etat["scores"]:
+        mj = etat["minijeu"]
+        m = _tr_jouer("ec_score", mj, _minijeu(mj["id"])["max"], mem, 0.6, 0.95)
+        pendant = m["_pendant"]
+
+        def en_direct(part):
+            d = pendant(part)
+            return d and dict(d, type="ec_direct")
+        m["_pendant"] = en_direct
+        return m
+    if etat["phase"] in ("presentation", "resultats") and not etat["suivants"][i]:
+        return lent({"type": "ec_suivant"}, 3.0, 7.0)
+    return None

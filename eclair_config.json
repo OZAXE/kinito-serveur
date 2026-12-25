@@ -1,0 +1,15 @@
+{
+  "_note": "Épreuves éclair : les mini-jeux de La Tournée (tournee_minijeux.json) enchaînés, sans plateau. Toutes les valeurs chiffrées du jeu. Durées en secondes.",
+  "joueurs": {"min": 2, "max": 8},
+  "_epreuves": "Nombre d'épreuves d'une partie : des manches de `par_manche`. 15 épreuves : environ 11 minutes.",
+  "epreuves": {"choix": [5, 10, 15], "defaut": 15, "par_manche": 5},
+  "_points": "Points selon la place dans une épreuve. En équipes, chaque équipe reçoit la moyenne des places qu'elle occupe. Pas de score : 0.",
+  "points": [10, 8, 6, 5, 4, 3, 2, 1],
+  "_finale": "La dernière épreuve compte plus : ses points sont multipliés.",
+  "finale": 2,
+  "_ensemble": "Mini-jeux en équipes gardés : seulement ceux où toutes les équipes ont la même taille et le même rôle (à 4, 6 ou 8), au plus un par manche, jamais en finale. Le Patron (un contre tous) en est donc exclu.",
+  "ensemble": {"jeux": ["barman_bavard", "tir_corde"], "proba": 0.15},
+  "delais": {"presentation": 25, "resultats": 12, "manche": 18, "absent": 3, "consignes": 7, "marge": 6},
+  "_gorgees": "dernier : dernier d'une épreuve ; manche : dernier au total d'une manche de cinq.",
+  "gorgees": {"dernier": 1, "manche": 2}
+}
