@@ -32,6 +32,7 @@ import json
 import math
 import os
 import random
+import time
 
 import suivi
 from distribution import dire_distribution, lire_distribution
@@ -385,6 +386,43 @@ def _distribuer(etat, ev, i, message, maintenant):
     # Que chacun ait le temps de voir ce qu il recoit avant la question suivante.
     etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["apres_distribution"])
     return ev
+
+
+def jp_fourchette(q, maintenant):
+    """Deux bornes qui encadrent la reponse, placee au hasard entre elles : le milieu n est pas la solution."""
+    reponse, unite = q[2], q[3]
+    f = JP_CONFIG["fourchette"]
+    entiere = reponse == int(reponse)
+    largeur = f["annees"] if unite == "année" else abs(reponse) * f["part"]
+    if entiere:
+        largeur = max(largeur, f["ecart_min"])
+    pas = 10.0 ** math.floor(math.log10(largeur / 4))      # des bornes rondes
+    if entiere:
+        pas = max(1, int(pas))
+    bas = reponse - largeur * random.uniform(*f["place"])
+    haut = bas + largeur
+    bas, haut = math.floor(bas / pas) * pas, math.ceil(haut / pas) * pas
+    if reponse >= 0:
+        bas = max(0, bas)
+    if unite == "année":
+        haut = max(reponse, min(haut, time.gmtime(maintenant).tm_year))
+    elif unite == "%":
+        haut = min(haut, 100)
+    return [_nombre(round(bas, 6)), _nombre(round(haut, 6))]
+
+
+def jp_objet(etat, i, maintenant):
+    """
+    Grande Soiree, objet « La fourchette » : lui seul recoit deux bornes autour de la
+    reponse. Hors de JP_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "question" or not 0 <= i < etat["nb_joueurs"]:
+        return _erreur(i, "Garde-la pour quand une question est posée.")
+    q = etat["tirage"][etat["manche"]]
+    bas, haut = jp_fourchette(q, maintenant)
+    etat["version"] += 1
+    return [_prive(i, {"type": "jp_fourchette", "index": i, "manche": etat["manche"] + 1,
+                       "bas": bas, "haut": haut, "unite": q[3]})]
 
 
 JP_ACTIONS = {

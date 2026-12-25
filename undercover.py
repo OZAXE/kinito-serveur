@@ -533,6 +533,23 @@ def _pret(etat, ev, i, message, maintenant):
     return ev
 
 
+def uc_objet(etat, i, cible, maintenant):
+    """
+    Grande Soiree, objet « Encore un mot » : la cible redonnera un indice en fin de tour.
+    Ne dit rien des roles. Hors de UC_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "indices" or etat["departage"] or not 0 <= i < etat["nb_joueurs"]:
+        return _erreur(i, "Garde-le pour un tour d'indices, avant le vote.")
+    cible = _entier(cible)
+    if cible is None or cible == i or cible not in _presents_vivants(etat):
+        return _erreur(i, "Choisis un autre joueur en lice et présent.")
+    if etat["ordre"].count(cible) > 1:
+        return _erreur(i, etat["noms"][cible] + " doit déjà redonner un indice.")
+    etat["ordre"].append(cible)
+    etat["version"] += 1
+    return [_tous({"type": "uc_encore", "de": i, "a": cible, "tour": etat["tour"]})]
+
+
 def _fini(etat, ev, i, message, maintenant):
     if etat["phase"] != "indices" or _orateur(etat) != i:
         return _erreur(i, "Ce n'est pas à toi de parler.")

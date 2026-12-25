@@ -387,6 +387,22 @@ def _commencer(etat, ev, i, message, maintenant):
     return ev
 
 
+def mm_objet(etat, i, maintenant):
+    """
+    Grande Soiree, objet « Rallonge » : quelques secondes de plus pour son equipe, une fois par
+    tour. Hors de MM_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "tour" or not 0 <= i < etat["nb_joueurs"] or etat["equipes"][i] != etat["equipe"]:
+        return _erreur(i, "Garde-la pour quand ton équipe fait deviner.")
+    if etat["tour"].get("rallonge"):
+        return _erreur(i, "Ton équipe a déjà eu une rallonge pendant ce tour.")
+    etat["tour"]["rallonge"] = True
+    etat["echeance"] += _D["rallonge"]
+    etat["message"] = f"{etat['noms'][i]} donne {_D['rallonge']} secondes de plus aux {MM_EQUIPES[etat['equipe']]} !"
+    etat["version"] += 1
+    return [_tous({"type": "mm_rallonge", "joueur": i, "equipe": etat["equipe"], "secondes": _D["rallonge"]})]
+
+
 def _mon_mot(etat, i, message):
     """C est bien son tour, et l appui vise bien le mot affiche."""
     return etat["phase"] == "tour" and i == etat["joueur"] and _entier(message.get("numero")) == etat["numero"]
