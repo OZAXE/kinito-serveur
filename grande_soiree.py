@@ -1195,6 +1195,7 @@ def vue_publique(etat, t):
         "podium": etat["podium"] if etat["phase"] in ("podium", "final") else None, "final": etat["final"],
         "bonus_possibles": [{"titre": b["titre"], "texte": b["texte"]} for b in CONFIG["bonus_fin"]["types"].values()],
         "reglages": {"nb_jeux": CONFIG["nb_jeux"], "niveaux": NIVEAUX,
+                     "gorgees_heure": {n: x["gorgees_heure"] for n, x in CONFIG["niveaux"].items()},
                      "jeux": [{"jeu": j, **CATALOGUE[j]} for j in CONFIG["jeux"] if j in CATALOGUE]},
     }
 

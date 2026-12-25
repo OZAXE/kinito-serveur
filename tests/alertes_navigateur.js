@@ -115,7 +115,8 @@ const soiree = (code, nom, page) => new Joueur(`/ws-soiree/${code}/${nom}?page=$
     const propose = await attendreQue(() => lea.evaluate(() => { const l = [...document.querySelectorAll('.grille.vote button')].map((b) => b.dataset.vote); return l.length ? l : null; }), 8000) || [];
     verifier(propose.length === 4 && propose[3] === 'continuer' && !propose.includes('kinito'), 'trois jeux et « On continue » : ' + propose.join(', '));
     await capture(lea, 'vote');
-    const { id } = max.dernier('vote_ouvert');
+    // Le vote peut s'afficher chez Léa un instant avant d'arriver chez Max.
+    const { id } = await attendreQue(() => max.dernier('vote_ouvert'), 5000);
     await cliquer(lea, '.grille.vote [data-vote=continuer]');
     max.envoyer({ type: 'vote_voter', id, choix: 'continuer' }); zoe.envoyer({ type: 'vote_voter', id, choix: propose[0] });
     verifier(!!await attendreQue(() => lea.evaluate(() => /On continue/.test(document.body.innerText) && !document.querySelector('.grille.vote')), 6000), 'deux voix pour continuer : la partie de Kinito continue');

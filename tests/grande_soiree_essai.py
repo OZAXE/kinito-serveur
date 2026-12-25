@@ -512,6 +512,7 @@ async def essai_serveur():
 
     # Redemarrage du serveur au milieu du deuxieme jeu.
     durees["podium"] = 0.1
+    e["pauses_choix"] = {}      # la suite attend un jeu precis
     for n in j:
         await dire(code, j[n], "gs_pret")
     await attendre(lambda: e["phase"] == "pause", "la pause suivante")
