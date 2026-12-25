@@ -71,6 +71,8 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
 
   for (let jeu = 1; jeu <= 4; jeu++) {
     console.log('--- Jeu ' + jeu + ' ---');
+    // Qui a encore de quoi voler (objet tiré au sort, pièces) fait durer les vols : il passe son tour.
+    if (jeu > 1) await Promise.all(tous.map(p => toucher(p, 'Je ne vole pas', 4000)));
     verifier((await Promise.all(tous.map(p => voit(p, 'Jeu ' + jeu + ' sur 4', 40000)))).every(Boolean), 'la pause s\'ouvre chez les trois');
     const obligatoire = await enzo.evaluate(() => document.getElementById('grande-soiree').shadowRoot.querySelectorAll('.paris button').length);
     if (obligatoire) {
