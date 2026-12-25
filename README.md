@@ -977,7 +977,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
-node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60)
+node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur

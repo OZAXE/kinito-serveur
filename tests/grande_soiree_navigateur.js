@@ -69,10 +69,25 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
   const annonce = motif => attendreQue(() => lea.evaluate(m => new RegExp(m, 'i').test([...document.getElementById('grande-soiree').shadowRoot.children]
     .filter(x => x.tagName !== 'STYLE').map(x => x.innerText).join(' ')), motif), 8000);
 
+  let choixVu = false;
   for (let jeu = 1; jeu <= 4; jeu++) {
     console.log('--- Jeu ' + jeu + ' ---');
     // Selon les places du jeu, l'un des trois peut avoir de quoi voler : il passe, sinon on attendrait la fin des vols.
-    await Promise.all(tous.map(async p => { if (await voit(p, 'Le moment des vols|Jeu ' + jeu + ' sur 4', 40000)) await toucher(p, 'Je ne vole pas', 1000); }));
+    // À certaines pauses, le prochain jeu se choisit ensuite entre trois : ceux qui peuvent choisir prennent le deuxième.
+    await Promise.all(tous.map(p => attendreQue(async () => {
+      const t = await texte(p);
+      if (/Je ne vole pas/.test(t)) await toucher(p, 'Je ne vole pas', 500);
+      if (/changer d.avis jusqu.à la fin|Ton choix est définitif|choisit le prochain jeu/.test(t)) {
+        const choix = await p.evaluate(() => {
+          const b = [...document.getElementById('grande-soiree').shadowRoot.querySelectorAll('.coups button')];
+          if (b[1] && !b[1].disabled && b[1].getAttribute('aria-pressed') !== 'true') b[1].click();
+          return b.length;
+        });
+        if (choix === 3 && p === lea) await photo(lea, '7-choix-' + jeu);
+        if (choix === 3) choixVu = true;
+      }
+      return new RegExp('Jeu ' + jeu + ' sur 4').test(t);
+    }, 60000)));
     verifier((await Promise.all(tous.map(p => voit(p, 'Jeu ' + jeu + ' sur 4', 40000)))).every(Boolean), 'la pause s\'ouvre chez les trois');
     const obligatoire = await enzo.evaluate(() => document.getElementById('grande-soiree').shadowRoot.querySelectorAll('.paris button').length);
     if (obligatoire) {
@@ -142,6 +157,10 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
       await photo(lea, '6-volee');
     }
   }
+
+  // Le dernier jeu se choisit toujours ; un ancien site n'a pas cet écran.
+  const connu = /gs_choisir/.test(await (await fetch(SITE + 'commun/grande-soiree.js')).text());
+  if (connu) verifier(choixVu, 'trois jeux au choix avant le dernier jeu');
 
   console.log('--- Couronnement ---');
   // Les bonus d'abord, un par un ; une soirée où personne ne se départage peut n'en donner aucun.
