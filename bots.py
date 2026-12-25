@@ -1149,3 +1149,37 @@ def cerveau_telephone(etat, i, mem):
             a, k = random.choice(cands)
             return lent({"type": "td_voter", "album": a, "cible": k}, 3.0, 8.0)
     return None
+
+
+# =============================================================
+# LE BARATIN (fausses reponses)
+# =============================================================
+# Quand les mensonges de la maison sont tous pris.
+BA_MENSONGES = ("une chaussette", "du camembert", "un trombone", "leur voisin", "un accordéon", "la belle-mère", "du ketchup",
+                "un poney", "trois petits pois", "un tournevis", "la sieste", "une brouette")
+
+
+@jeu("baratin")
+def cerveau_baratin(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, c = etat["phase"], str(i)
+    if phase == "ecriture" and c not in etat["mensonges"]:
+        q = etat["tirage"][etat["manche"]]
+        if i not in etat["trouveurs"] and random.random() < 0.05:
+            texte = q[2]                 # il savait
+        else:
+            pris = {m.lower() for m in etat["mensonges"].values()}
+            texte = random.choice([m for m in q[4] if m.lower() not in pris] or BA_MENSONGES)
+        return lent({"type": "ba_ecrire", "manche": etat["manche"] + 1, "texte": texte}, 5.0, 14.0)
+    if phase == "vote" and c not in etat["votes"] and i not in etat["trouveurs"]:
+        choix = [k for k, r in enumerate(etat["reponses"]) if i not in r["auteurs"]]
+        return lent({"type": "ba_voter", "manche": etat["manche"] + 1, "choix": random.choice(choix)}, 4.0, 10.0)
+    if phase == "revelation":
+        d = etat["resultat"]["distribution"]
+        autres = _presents(etat, sauf=i)
+        if d and d["joueur"] == i and d["pour"] is None and autres:
+            return lent({"type": "ba_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 5.0, 8.0)
+        if not etat["suivants"][i]:
+            return lent({"type": "ba_suivant"}, 6.0, 10.0)
+    return None

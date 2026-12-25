@@ -116,6 +116,10 @@ from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, 
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
+from jeux.baratin import (
+    BA_JOUEURS_MAX, BA_JOUEURS_MIN, ba_asseoir, ba_demarrer, ba_etat_public, ba_instantane, ba_parti, ba_programmer,
+    ba_revenu, ba_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1648,6 +1652,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
         programmer=mm_programmer, etat_public=mm_etat_public,
         min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
+    "baratin": Jeu(
+        "baratin", "Le Baratin", "baratin-3d-jeu.html", "ba_demarrer", _prefixe("ba_"),
+        ba_demarrer, ba_traiter, ba_instantane,
+        joueur_parti=ba_parti, joueur_revenu=ba_revenu, arrivee=ba_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ba_minuteur",),
+        programmer=ba_programmer, etat_public=ba_etat_public,
+        min_joueurs=BA_JOUEURS_MIN, max_joueurs=BA_JOUEURS_MAX),
 }
 
 

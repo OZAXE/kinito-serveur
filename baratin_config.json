@@ -1,0 +1,41 @@
+{
+  "_note": "Le Baratin : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {
+    "min": 3,
+    "max": 12
+  },
+  "manches": {
+    "defaut": 7,
+    "choix": [5, 7, 10, 15],
+    "_note": "15 : assez pour remplir le quart d heure de la Grande Soiree. La page propose 5, 7 et 10."
+  },
+  "delais": {
+    "ecriture": 75,
+    "vote": 25,
+    "vote_par_reponse": 3,
+    "revelation": 25,
+    "revelation_par_reponse": 3,
+    "absent": 3,
+    "retour": 10,
+    "arrivee": 30,
+    "apres_distribution": 8
+  },
+  "envois": 3,
+  "reponses_min": 5,
+  "points": {
+    "_note": "ecrite : écrire soi-même la vraie réponse. trouvee : la reconnaître au vote. piege : par joueur tombé dans ton mensonge.",
+    "ecrite": 3,
+    "trouvee": 2,
+    "piege": 1
+  },
+  "baratineur": 2,
+  "exploit": 3,
+  "tuyau": 2,
+  "gorgees": {
+    "coups": 1,
+    "gorgees": 1,
+    "sans_reponse": 1,
+    "distribue": 2,
+    "fin_dernier": 2
+  }
+}

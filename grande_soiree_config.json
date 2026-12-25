@@ -83,7 +83,8 @@
       "menteur": {"titre": "La gâchette", "texte": "Le plus de duels gagnés à Cal 12"},
       "justepinte": {"titre": "L'œil du patron", "texte": "Le plus de réponses dans le mille au Juste Pinte"},
       "quidenous": {"titre": "Le confident", "texte": "Le plus de bons paris à Qui de nous"},
-      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"}
+      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"},
+      "baratin": {"titre": "Le baratineur", "texte": "Le plus de joueurs piégés au Baratin"}
     }
   },
   "jeux": {
@@ -94,7 +95,8 @@
     "justepinte": {"rythme": "calme", "equipes": false, "finale": true},
     "quidenous": {"rythme": "calme", "equipes": false, "finale": false},
     "undercover": {"rythme": "calme", "equipes": true, "finale": false, "rejouer": true},
-    "mime": {"rythme": "calme", "equipes": true, "finale": false}
+    "mime": {"rythme": "calme", "equipes": true, "finale": false},
+    "baratin": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -128,7 +130,9 @@
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 1, "faute": 1},
         "7": {"manche_max": 1, "faute": 2},
-        "10": {"manche_max": 1, "faute": 3}}}
+        "10": {"manche_max": 1, "faute": 3}}},
+      "baratin": {"manches": 15, "doses": {
+        "3": {"coups": 3, "gorgees": 1, "sans_reponse": 1, "distribue": 0, "fin_dernier": 1}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -173,7 +177,9 @@
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 1, "faute": 2},
         "5": {"manche_max": 2, "faute": 1},
-        "10": {"manche_max": 2, "faute": 2}}}
+        "10": {"manche_max": 2, "faute": 2}}},
+      "baratin": {"manches": 15, "doses": {
+        "3": {"coups": 2, "gorgees": 1, "sans_reponse": 1, "distribue": 0, "fin_dernier": 1}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -228,7 +234,10 @@
         "6": {"manche_max": 5, "faute": 1},
         "7": {"manche_max": 5, "faute": 2},
         "8": {"manche_max": 6, "faute": 2},
-        "10": {"manche_max": 10, "faute": 3}}}
+        "10": {"manche_max": 10, "faute": 3}}},
+      "baratin": {"manches": 15, "doses": {
+        "3": {"coups": 2, "gorgees": 1, "sans_reponse": 1, "distribue": 2, "fin_dernier": 1},
+        "8": {"coups": 2, "gorgees": 1, "sans_reponse": 1, "distribue": 2, "fin_dernier": 2}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -281,7 +290,11 @@
         "8": {"demasque": 6, "civil": 4, "accusateur": 4, "perdant": 6, "white": 7}}},
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 10, "faute": 3},
-        "10": {"manche_max": 10, "faute": 2}}}
+        "10": {"manche_max": 10, "faute": 2}}},
+      "baratin": {"manches": 15, "doses": {
+        "3": {"coups": 1, "gorgees": 1, "sans_reponse": 1, "distribue": 5, "fin_dernier": 2},
+        "8": {"coups": 1, "gorgees": 1, "sans_reponse": 1, "distribue": 6, "fin_dernier": 3},
+        "10": {"coups": 2, "gorgees": 3, "sans_reponse": 1, "distribue": 3, "fin_dernier": 3}}}
     }}
   }
 }

@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import baratin as ba
 import justepinte as jp
 import loupgarou as lg
 import mime as mm
@@ -52,6 +53,15 @@ def essai_votes_secrets():
     va_et_vient("Qui de nous", e, qn.qn_joueur_parti, qn.qn_joueur_revenu, qn.qn_expirer, lambda e: e["phase"], 0, 60)
     e = jp.jp_initialiser(NOMS, 0)
     va_et_vient("Juste Pinte", e, jp.jp_joueur_parti, jp.jp_joueur_revenu, jp.jp_expirer, lambda e: e["phase"], 0, 60)
+
+
+def essai_baratin():
+    va = (ba.ba_joueur_parti, ba.ba_joueur_revenu, ba.ba_expirer)
+    e = ba.ba_initialiser(NOMS, 0)
+    va_et_vient("Le Baratin, ecriture", e, *va, lambda e: e["phase"], 0, 110)
+    ba.ba_expirer(e, 1000)
+    e["echeance"] = 45
+    va_et_vient("Le Baratin, vote", e, *va, lambda e: e["phase"], 0, 80)
 
 
 def essai_undercover():
@@ -96,6 +106,7 @@ if __name__ == "__main__":
     random.seed(1)
     essai_mime()
     essai_votes_secrets()
+    essai_baratin()
     essai_undercover()
     essai_loupgarou()
     reglages_absurdes()

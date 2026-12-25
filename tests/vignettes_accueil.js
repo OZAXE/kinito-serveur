@@ -34,6 +34,7 @@ const JEUX = {
   tournee: { page: 'tournee-3d-jeu.html', bots: 3, tours: 3, reglage: '[data-plateau]', vue: [0, 3.2, 4.2, 0, 0.4, 0, 45] },
   loupgarou: { page: 'loupgarou-3d-jeu.html', bots: 6, tours: 2, vue: [0.5, 0.85, 1.9, 0, 0.3, -0.4, 48] },
   pichenette: { page: 'pichenette-3d-jeu.html', bots: 3, tours: 2, vue: [-0.9, 0.8, 1.7, 0, 0, 0, 45] },
+  baratin: { page: 'baratin-3d-jeu.html', bots: 6, tours: 1, attente: 15000, vue: [0.75, 1.45, 2.9, 0.02, 1.32, -0.6, 45] },
 };
 // Les jeux « En parallèle » n'ont pas de table : ils ont leur propre prise de vue (plus bas).
 const PARALLELES = { enquete: photographierEnquete, bingo: photographierBingo, tirage: photographierTirage };

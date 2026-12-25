@@ -112,6 +112,10 @@ async def etat(code: str):
         # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
         "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
               if salon.get("jeu") == "mime" else None,
+        # Le Baratin : la question et sa reponse, les mensonges et l ordre des propositions.
+        "ba": {**{k: e.get(k) for k in ("manche", "nb_manches", "mensonges", "trouveurs", "reponses", "votes", "points", "gorgees", "resultat")},
+               "vraie": e["tirage"][min(e["manche"], len(e["tirage"]) - 1)][2]}
+              if salon.get("jeu") == "baratin" and e else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
