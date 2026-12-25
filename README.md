@@ -19,7 +19,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
-  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -157,6 +158,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
 | Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+| Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -175,9 +177,11 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
 | BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+| Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
-au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12, passer 2 fois de dernier d'une épreuve à premier de la
+suivante aux Épreuves éclair (3 fois à 4 joueurs ou moins).
 
 ## Grande Soirée (préfixe `gs_`)
 
@@ -615,6 +619,22 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
   lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
+## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
+
+- 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
+  des scores et la formation des équipes viennent de `tournee.py` : rien n'est recopié.
+- `ec_demarrer` : `epreuves` (5, 10 ou 15 ; défaut 15, environ 11 min). Un mini-jeu ne sort pas deux fois dans une partie, et ceux
+  de la partie d'avant sont évités.
+- Phases (`ec_etat.phase`) : `presentation` (25 s au plus), `epreuve`, `resultats` (12 s, 18 s en fin de manche), `fin` (`final`).
+  On passe à la suite dès que tous les présents ont touché le bouton (`ec_suivant`).
+- `ec_score` : `score`, `gorgees` (raté payant du mini-jeu, plafonné) et `graine` de l'épreuve ; un score d'une autre épreuve est
+  ignoré. Les scores restent au serveur jusqu'aux résultats. `ec_direct` : où en est chacun (`jeux/direct.py`).
+- Points : 10, 8, 6, 5, 4, 3, 2, 1 selon la place, les mêmes à égalité, 0 sans score. La dernière épreuve compte double.
+- En équipes : seulement `barman_bavard` et `tir_corde`, à 4, 6 ou 8 présents, une fois par manche au plus, jamais en finale ;
+  chaque équipe touche la moyenne de ses places. Le Patron (un contre tous) est exclu : il ne donne pas un classement juste.
+- Gorgées : le dernier de l'épreuve en boit 1, le dernier de chaque manche de cinq en boit 2 de plus.
+- Un retardataire entre entre deux épreuves, avec les points du dernier des présents.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -918,6 +938,7 @@ python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
+python tests/eclair_essai.py 300         # Les Épreuves éclair : places et points, équipes égales, finale, coup double, scores secrets, absents
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
@@ -963,6 +984,7 @@ node tests/undercover_navigateur.js [captures]  # Undercover : partie complète 
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
+node tests/eclair_navigateur.js [captures]  # Les Épreuves éclair : 4 puis 5 téléphones, direct, page rechargée, équipes, finale, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer

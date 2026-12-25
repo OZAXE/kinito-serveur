@@ -289,7 +289,8 @@ async def tr_minijeu(code: str, jeu: str, equipes: int = 0, duree: int = 0):
 
 @serveur.app.get("/test/ec_minijeu/{code}/{jeu}")
 async def ec_minijeu(code: str, jeu: str, duree: int = 0):
-    """Epreuves eclair : l epreuve suivante, tout de suite, avec ce mini-jeu. duree : en secondes, plus court que le vrai."""
+    """Epreuves eclair : l epreuve suivante, tout de suite, avec ce mini-jeu. duree : en secondes, plus court que le vrai.
+    Ensuite, les resultats attendent les appuis : sur une machine lente, l epreuve suivante partirait toute seule."""
     import time as _t
     import eclair
     from jeux import eclair as eclair_en_ligne
@@ -299,6 +300,7 @@ async def ec_minijeu(code: str, jeu: str, duree: int = 0):
             or e["epreuve"] >= e["nb_epreuves"]:
         return {"ok": False}
     async with serveur.verrou(salon):
+        eclair._D.update(resultats=120, manche=120)
         tirer = eclair._tirer
         eclair._tirer = lambda etat, rng: dict(m := eclair._minijeu(jeu), duree=duree or m["duree"])
         try:
