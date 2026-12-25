@@ -33,6 +33,7 @@ import math
 import os
 import random
 
+import suivi
 from distribution import dire_distribution, lire_distribution
 from doses import lire_doses
 from justepinte_questions import JP_CATEGORIES, questions, cle, famille
@@ -278,6 +279,9 @@ def _reveler(etat, ev, maintenant):
             "egalite": len(premiers) > 1},   # pour = None tant qu il n a pas choisi
     }
     etat["historique"].append({"question": q[1], "reponse": reponse, "unite": q[3], "mille": mille})
+    for j in mille:
+        suivi.noter(etat, "mille", j)
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p])
     etat["phase"] = "revelation"
     etat["suivants"] = [False] * etat["nb_joueurs"]
     noms = etat["noms"]
@@ -305,6 +309,19 @@ def _manche_suivante(etat, ev, maintenant):
     reste = etat["nb_manches"] - etat["manche"]
     etat["message"] = "Dernière question !" if reste == 1 else f"Question {etat['manche'] + 1}."
     _armer(etat, maintenant)
+
+
+def jp_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : la question en cours est la derniere."""
+    ev = []
+    if forcer:
+        _terminer(etat, ev)
+    elif etat["phase"] in ("question", "revelation"):
+        etat["nb_manches"] = etat["manche"] + 1
+        if etat["phase"] == "question":
+            etat["message"] = "Temps écoulé : dernière question !"
+    etat["version"] += 1
+    return ev
 
 
 def _terminer(etat, ev):

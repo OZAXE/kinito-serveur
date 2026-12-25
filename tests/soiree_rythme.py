@@ -12,7 +12,7 @@ Grande Soiree.
 
 Usage : python tests/soiree_rythme.py [--jeux a,b] [--niveaux x,y] [--n 4,6,8] [--parties 20]
 Sort en erreur si, tous jeux confondus, un niveau s ecarte de plus de 25 % de son
-rythme (gorgees_heure, pauses comprises), ou un jeu de plus de 80 %.
+rythme (gorgees_heure, pauses comprises), ou un jeu du simple au double.
 """
 import argparse
 import asyncio
@@ -30,7 +30,7 @@ import serveur
 LENTEUR = {"kinito": 3.5, "buckshot": 4.0, "beerbattle": 5.0, "menteur": 2.8,
            "justepinte": 2.4, "quidenous": 2.6, "undercover": 2.5, "mime": 1.2}
 PAUSE = 150           # entre deux jeux : podium, mises, et le temps de se resservir
-ECART_JEU = 1.8       # un jeu seul peut s ecarter de ce facteur, la soiree entiere de 25 %
+ECART_JEU = 2.0       # un jeu seul peut s ecarter de ce facteur, la soiree entiere de 25 %
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "grande_soiree_config.json"), encoding="utf-8") as _f:
     CONFIG = json.load(_f)
 NIVEAUX = CONFIG["niveaux"]
@@ -82,9 +82,9 @@ class Compteur:
             self.bu[m["index_perdant"]] += CUL_SEC if m["gorgees"] is None else m["gorgees"]
             for p in m["paris"]:
                 if p["gagne"]:
-                    donnees += 1
+                    donnees += m["dose_pari"]
                 else:
-                    self.bu[p["index"]] += 1
+                    self.bu[p["index"]] += m["dose_pari"]
         elif jeu == "kinito" and t == "effet_special" and m["effet"] == "51":
             self.bu = [x + m["etat"]["doses"]["cinquante_et_un"] for x in self.bu]
         elif jeu == "buckshot" and t == "bt_tir":

@@ -44,6 +44,7 @@ import unicodedata
 import paris
 import scrutin
 from doses import lire_doses
+import suivi
 from undercover_mots import UC_FAMILLES, paires
 
 # =============================================================
@@ -437,6 +438,8 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
         "tour": etat["tour"],
     }
     etat["eliminations"].append({"joueur": j, "role": role, "tour": etat["tour"]})
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p],
+                [i for i, v in enumerate(etat["vivants"]) if not v])
     etat["votes"] = {}
     etat["departage"] = None
     nom = etat["noms"][j]
@@ -460,9 +463,36 @@ def _suite(etat, maintenant):
         _terminer(etat, "civils")
     elif len(civils) <= 1:
         _terminer(etat, "infiltres")
+    elif suivi.arret_demande(etat):
+        _temps_ecoule(etat)
     else:
         etat["phase"] = "revelation"
         etat["echeance"] = maintenant + UC_DELAI_REVELATION
+
+
+def _temps_ecoule(etat):
+    """
+    Grande Soiree : on s arrete avant la fin. Le camp qui a perdu la plus petite
+    part des siens gagne (deux Civils sur six, c est moins qu un infiltre sur
+    deux) ; a egalite, les infiltres, que la table n a pas su demasquer.
+    """
+    total, sortis = {True: 0, False: 0}, {True: 0, False: 0}
+    for role, vivant in zip(etat["roles"], etat["vivants"]):
+        total[role == "civil"] += 1
+        sortis[role == "civil"] += not vivant
+    civils = sortis[False] * total[True] > sortis[True] * total[False]
+    _terminer(etat, "civils" if civils else "infiltres")
+    etat["message"] = "Temps écoulé. " + etat["message"]
+
+
+def uc_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : on finit le tour en cours, jusqu a l elimination (voir _suite)."""
+    if forcer or etat["phase"] == "revelation":
+        _temps_ecoule(etat)
+    elif etat["phase"] in ("lecture", "indices", "vote"):
+        etat["message"] = "Temps écoulé : dernier tour ! " + etat["message"]
+    etat["version"] += 1
+    return []
 
 
 def _terminer(etat, vainqueur, devin=None):

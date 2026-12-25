@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import uvicorn
 
+import grande_soiree
 import serveur
 
 serveur.DELAI_SILENCE = float(os.environ.get("DELAI_SILENCE", "12"))
@@ -374,6 +375,14 @@ import enquete  # noqa: E402
 # Mode demo : un PE a chaque tour de bots. Au rythme normal (un tirage a 1 chance sur 6 toutes les
 # 15 s), le test solo echouait par malchance une fois sur vingt.
 enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
+
+# Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM (secondes) raccourcissent une soiree a regarder ou a tester.
+for _nom in ("jeu", "pause", "podium"):
+    if os.environ.get("GS_" + _nom.upper()):
+        grande_soiree.CONFIG["durees"][_nom] = float(os.environ["GS_" + _nom.upper()])
+        if _nom == "jeu":
+            for _jeu in grande_soiree.CONFIG["jeux"].values():
+                _jeu.pop("duree", None)
 
 if os.environ.get("ENQ_RAPIDE"):
     for v in enquete.CONFIG["vitesses"].values():

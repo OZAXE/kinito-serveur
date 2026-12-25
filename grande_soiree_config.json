@@ -25,10 +25,10 @@
   },
   "etoile": {"prix": 20},
   "vol_etoile": {"prix": 25},
-  "vol_pieces": 10,
+  "vol_pieces": 8,
   "objets": {
     "poche": 2,
-    "bu_minimum": 6,
+    "bu_minimum": 4,
     "poids_jeu": 15,
     "types": {
       "assurance": {"titre": "Assurance", "texte": "Ta mise t'est rendue si ton pari rate.", "poids": 30},

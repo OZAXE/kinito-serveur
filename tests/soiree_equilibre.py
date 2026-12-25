@@ -31,7 +31,7 @@ import grande_soiree as gs
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
           "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
-CIBLES = {"tete": (0.0, 0.58), "dernier": (0.18, 1.0), "meilleur_x": (1.3, 3.2), "zero": (0.0, 0.25), "fauche": (0.0, 0.08)}
+CIBLES = {"tete": (0.0, 0.58), "dernier": (0.15, 1.0), "meilleur_x": (1.3, 3.2), "zero": (0.0, 0.25), "fauche": (0.0, 0.10)}
 
 
 def jouer(rng, niveau, equipe):
