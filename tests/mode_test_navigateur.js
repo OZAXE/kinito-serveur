@@ -19,6 +19,7 @@ const PAGES = {
   loupgarou: 'loupgarou-3d-jeu.html', pichenette: 'pichenette-3d-jeu.html', mime: 'mime-3d-jeu.html',
   baratin: 'baratin-3d-jeu.html',
   bombe: 'bombe-3d-jeu.html',
+  encheres: 'encheres-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)

@@ -35,6 +35,7 @@ import casino
 import tournee
 import undercover
 import scrutin
+import encheres
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -180,6 +181,9 @@ PARTIES = {
     "baratin": lambda: partie(
         "BARA", "baratin", {"type": "ba_demarrer", "manches": 5}, 6,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
+    "encheres": lambda: partie(
+        "ENCH", "encheres", {"type": "en_demarrer", "lots": 6}, 4,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),

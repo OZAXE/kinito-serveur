@@ -18,7 +18,8 @@ const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepin
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
   loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3,
   baratin: 3,
-  bombe: 3 };
+  bombe: 3,
+  encheres: 3 };
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));

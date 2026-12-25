@@ -74,6 +74,8 @@ TYPES = [
     "cs_pk_coucher", "cs_pk_suivre", "cs_pk_relancer",
     # La Bombe
     "bo_demarrer", "bo_proposer", "bo_frappe",
+    # Les Encheres
+    "en_demarrer", "en_encherir", "en_defier", "en_changer", "en_compter", "en_abandonner", "en_voter", "en_suivant",
     # Salon et Enquete
     "resync", "retour_salon", "ping", "enq_creer", "enq_config", "enq_lancer", "enq_annuler",
     "enq_portrait", "enq_consulter", "enq_acheter", "enq_accuser", "enq_bu", "enq_expertise",
@@ -90,7 +92,8 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "source", "etapes", "rang", "region", "pions", "fortin", "camp", "gardiens", "emissaire",
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
           "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots",
-          "passe", "texte", "bombes"]
+          "passe", "texte", "bombes",
+          "n", "lots", "compte", "reussi"]
 
 
 def valeur_bizarre(rnd):
@@ -141,6 +144,7 @@ DEMARRER = {
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},
     "bombe": {"type": "bo_demarrer", "bombes": 10},
+    "encheres": {"type": "en_demarrer", "lots": 6},
 }
 
 

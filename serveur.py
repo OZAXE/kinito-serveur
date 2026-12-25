@@ -124,6 +124,7 @@ from jeux.bombe import (
     BO_JOUEURS_MAX, BO_JOUEURS_MIN, bo_arrivee, bo_demarrer, bo_etat_public, bo_instantane, bo_parti, bo_programmer,
     bo_revenu, bo_traiter,
 )
+from jeux import encheres
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1670,6 +1671,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bo_minuteur",),
         programmer=bo_programmer, etat_public=bo_etat_public,
         min_joueurs=BO_JOUEURS_MIN, max_joueurs=BO_JOUEURS_MAX),
+    "encheres": Jeu(
+        "encheres", "Les Enchères", "encheres-3d-jeu.html", "en_demarrer", _prefixe("en_"),
+        encheres.en_demarrer, encheres.en_traiter, encheres.en_instantane,
+        joueur_parti=encheres.en_parti, joueur_revenu=encheres.en_revenu, arrivee=encheres.en_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("en_minuteur",),
+        programmer=encheres.en_programmer, etat_public=encheres.en_etat_public,
+        min_joueurs=encheres.EN_JOUEURS_MIN, max_joueurs=encheres.EN_JOUEURS_MAX),
 }
 
 

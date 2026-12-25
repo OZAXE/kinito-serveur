@@ -85,7 +85,8 @@
       "quidenous": {"titre": "Le confident", "texte": "Le plus de bons paris à Qui de nous"},
       "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"},
       "baratin": {"titre": "Le baratineur", "texte": "Le plus de joueurs piégés au Baratin"},
-      "bombe": {"titre": "Le démineur", "texte": "Le plus de mots trouvés à La Bombe"}
+      "bombe": {"titre": "Le démineur", "texte": "Le plus de mots trouvés à La Bombe"},
+      "encheres": {"titre": "La grande gueule", "texte": "Le plus d'enchères réussies aux Enchères"}
     }
   },
   "jeux": {
@@ -98,7 +99,8 @@
     "undercover": {"rythme": "calme", "equipes": true, "finale": false, "rejouer": true},
     "mime": {"rythme": "calme", "equipes": true, "finale": false},
     "baratin": {"rythme": "calme", "equipes": false, "finale": true},
-    "bombe": {"rythme": "gros", "equipes": false, "finale": true}
+    "bombe": {"rythme": "gros", "equipes": false, "finale": true},
+    "encheres": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -140,7 +142,12 @@
         "4": {"explosion": 1, "toutes": 2, "fin_dernier": 0},
         "6": {"explosion": 1, "toutes": 2, "fin_dernier": 2},
         "8": {"explosion": 1, "toutes": 1, "fin_dernier": 0},
-        "10": {"explosion": 1, "toutes": 1, "fin_dernier": 1}}}
+        "10": {"explosion": 1, "toutes": 1, "fin_dernier": 1}}},
+      "encheres": {"lots": 15, "doses": {
+        "3": {"rate": 1, "defi_perdu": 0, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
+        "4": {"rate": 1, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
+        "5": {"rate": 1, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "10": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -193,7 +200,12 @@
         "4": {"explosion": 1, "toutes": 2, "fin_dernier": 2},
         "5": {"explosion": 1, "toutes": 1, "fin_dernier": 0},
         "8": {"explosion": 1, "toutes": 1, "fin_dernier": 4},
-        "10": {"explosion": 3, "toutes": 2, "fin_dernier": 1}}}
+        "10": {"explosion": 3, "toutes": 2, "fin_dernier": 1}}},
+      "encheres": {"lots": 15, "doses": {
+        "3": {"rate": 1, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
+        "5": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "7": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "10": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -258,7 +270,13 @@
         "5": {"explosion": 1, "toutes": 1, "fin_dernier": 4},
         "6": {"explosion": 3, "toutes": 2, "fin_dernier": 1},
         "8": {"explosion": 2, "toutes": 1, "fin_dernier": 2},
-        "10": {"explosion": 3, "toutes": 1, "fin_dernier": 0}}}
+        "10": {"explosion": 3, "toutes": 1, "fin_dernier": 0}}},
+      "encheres": {"lots": 15, "doses": {
+        "3": {"rate": 2, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
+        "5": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "6": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "8": {"rate": 3, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "10": {"rate": 4, "defi_perdu": 4, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -323,7 +341,14 @@
         "6": {"explosion": 4, "toutes": 1, "fin_dernier": 0},
         "8": {"explosion": 5, "toutes": 1, "fin_dernier": 0},
         "10": {"explosion": 6, "toutes": 1, "fin_dernier": 0},
-        "12": {"explosion": 7, "toutes": 1, "fin_dernier": 0}}}
+        "12": {"explosion": 7, "toutes": 1, "fin_dernier": 0}}},
+      "encheres": {"lots": 15, "doses": {
+        "3": {"rate": 4, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 1},
+        "4": {"rate": 4, "defi_perdu": 4, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 1},
+        "5": {"rate": 5, "defi_perdu": 5, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
+        "6": {"rate": 4, "defi_perdu": 4, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
+        "8": {"rate": 5, "defi_perdu": 4, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
+        "10": {"rate": 5, "defi_perdu": 5, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0}}}
     }}
   }
 }

@@ -163,6 +163,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
 | Le Baratin | de la question | les points, puis les joueurs piégés |
 | La Bombe | de la bombe (elle explose vite) | les points, puis le moins d'explosions |
+| Les Enchères | du lot | les points, puis le plus d'enchères tenues, puis le moins de ratées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -668,6 +669,27 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   **Grammalecte (licence MPL 2.0)** par le paquet npm `dictionary-fr`. Accents, majuscules et tirets ne comptent pas. Il est
   gardé en un seul bloc de 4,8 Mo en mémoire. `python tests/bombe_dictionnaire.py` le refabrique.
 
+## Les Enchères (préfixe `en_`)
+
+- 3 à 12 joueurs, page `encheres-3d-jeu.html`, identifiant `encheres`. Un thème s'affiche, on annonce combien on peut en
+  citer en 30 s, les autres montent ou défient, puis celui qui tient l'enchère cite à voix haute. Règles dans
+  `encheres.py`, chiffres dans `encheres_config.json`, thèmes et mises de départ dans `encheres_themes.py` : le thème
+  est un pluriel, qui se lit après un nombre. Les 6, 10 ou 15 lots durent environ 75 s chacun.
+- `en_demarrer` : `lots` (6, 10 ou 15 ; défaut 10).
+- Phases (`en_etat.phase`) : `enchere` (15 s pour ouvrir, puis 12 s après chaque annonce, 6 s au-delà de 40 s
+  d'enchères), `pret` (5 s), `chrono` (30 s), `jugement` (12 s), `resultat` (12 s ou tout le monde prêt), `fin` (`final`).
+- Actions : `en_encherir` et `en_defier` (avec `n` : un défi vise l'enchère affichée, pas une autre), `en_changer`,
+  `en_compter` (le total, pas un « +1 »), `en_abandonner`, `en_voter`, `en_suivant`.
+- L'ouvreur est le présent qui n'a rien fait depuis le plus longtemps. S'il se tait, il part d'office à la mise de
+  départ et boit 1 : personne ne peut traverser la partie sans jouer.
+- Désaccords : un greffier neutre compte, puis ceux qui ne sont pas dans l'affaire votent. Majorité ; à égalité ou sans
+  vote, le compte fait foi. Un greffier qui se coupe est remplacé, son compte est gardé.
+- Points : tenue +3, ratée -1, défi gagné +2, défi perdu -1. Gorgées : ratée 2, défi perdu 2, tenue sans défi 1 pour
+  chacun des autres, dernier de la partie 2.
+- Celui qui doit citer s'est coupé : on l'attend 10 s, une fois, puis le lot est annulé.
+- Rien n'est secret, sauf les thèmes à venir. Un retardataire a les points du dernier et enchérit aussitôt.
+- Grande Soirée : objet Ristourne (2 réponses de moins quand c'est à soi de citer), exploit : tenir un défi à 10 ou plus.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -974,6 +996,7 @@ python tests/va_et_vient_essai.py        # un téléphone qui part et revient sa
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
 python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
+python tests/encheres_essai.py 300       # Les Enchères : thèmes, enchères, défi, comptage, vote, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1021,6 +1044,7 @@ node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 n
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
 node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer
+node tests/encheres_navigateur.js [captures]  # Les Enchères : 4 puis 5 téléphones, défi, comptage, vote, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
