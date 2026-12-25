@@ -13,7 +13,7 @@
     "rejouer_min": 300
   },
   "pieces_depart": 10,
-  "gains": [10, 8, 6, 5, 4, 3, 2, 1],
+  "gains": [10, 8, 7, 6, 5, 4, 3, 3],
   "gain_dernier_jeu": 2,
   "prime_leader": 3,
   "paris": {
@@ -24,8 +24,8 @@
     "mise_max": 0.5
   },
   "etoile": {"prix": 20},
-  "vol_etoile": {"prix": 35},
-  "vol_pieces": 5,
+  "vol_etoile": {"prix": 25},
+  "vol_pieces": 10,
   "objets": {
     "poche": 2,
     "bu_minimum": 6,
@@ -34,8 +34,8 @@
       "assurance": {"titre": "Assurance", "texte": "Ta mise t'est rendue si ton pari rate.", "poids": 30},
       "double": {"titre": "Double mise", "texte": "Ton pari réussi rapporte deux fois plus.", "poids": 25},
       "espion": {"titre": "Espion", "texte": "Tu vois le pari d'un joueur.", "poids": 20, "cible": true},
-      "vol_pieces": {"titre": "Main dans la poche", "texte": "Tu voles des pièces à un joueur.", "poids": 22, "cible": true},
-      "vol_etoile": {"titre": "Pickpocket", "texte": "Tu peux voler une étoile, au prix du vol.", "poids": 3, "cible": true}
+      "vol_pieces": {"titre": "Main dans la poche", "texte": "Tu voles des pièces à un joueur.", "poids": 30, "cible": true},
+      "vol_etoile": {"titre": "Pickpocket", "texte": "Tu peux voler une étoile, au prix du vol.", "poids": 10, "cible": true}
     }
   },
   "evenements": {
@@ -69,8 +69,8 @@
       "buckshot": {"doses": {"coups": 3, "gorgees": 1}},
       "beerbattle": {"doses": {"coups": 15, "gorgees": 1}},
       "menteur": {"doses": {"clic": 0, "balle": 1}},
-      "justepinte": {"manches": 10, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1}},
-      "quidenous": {"manches": 10, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0}},
       "undercover": {"doses": {"demasque": 1, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1}},
       "mime": {"mots": 20, "doses": {"manche_max": 1, "faute": 1}}
     }},
@@ -79,8 +79,8 @@
       "buckshot": {"doses": {"coups": 2, "gorgees": 1}},
       "beerbattle": {"doses": {"coups": 9, "gorgees": 1}},
       "menteur": {"doses": {"clic": 0, "balle": 2}},
-      "justepinte": {"manches": 10, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 2}},
-      "quidenous": {"manches": 10, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 2}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1}},
       "undercover": {"doses": {"demasque": 1, "civil": 1, "accusateur": 0, "perdant": 1, "white": 2}},
       "mime": {"mots": 20, "doses": {"manche_max": 2, "faute": 1}}
     }},
@@ -89,8 +89,8 @@
       "buckshot": {"doses": {"coups": 1, "gorgees": 1}},
       "beerbattle": {"doses": {"coups": 5, "gorgees": 1}},
       "menteur": {"doses": {"clic": 1, "balle": 2}},
-      "justepinte": {"manches": 10, "doses": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 3}},
-      "quidenous": {"manches": 10, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 3}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3}},
       "undercover": {"doses": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 2, "white": 3}},
       "mime": {"mots": 20, "doses": {"manche_max": 4, "faute": 1}}
     }},
@@ -99,8 +99,8 @@
       "buckshot": {"doses": {"coups": 2, "gorgees": 3}},
       "beerbattle": {"doses": {"coups": 3, "gorgees": 1}},
       "menteur": {"doses": {"clic": 1, "balle": 4}},
-      "justepinte": {"manches": 10, "doses": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 2, "fin_dernier": 4}},
-      "quidenous": {"manches": 10, "doses": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 2, "fin_dernier": 4}},
+      "quidenous": {"manches": 15, "doses": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
       "undercover": {"doses": {"demasque": 3, "civil": 2, "accusateur": 2, "perdant": 3, "white": 5}},
       "mime": {"mots": 20, "doses": {"manche_max": 10, "faute": 2}}
     }}
