@@ -1,0 +1,71 @@
+{
+  "joueurs": {"min": 2, "max": 20},
+  "nb_jeux": [4, 6, 8],
+  "nb_jeux_defaut": 6,
+  "niveau_defaut": "moyenne",
+  "durees": {
+    "jeu": 900,
+    "arret_max": 240,
+    "fin_jeu": 8,
+    "podium": 25,
+    "pause": 60,
+    "lancement": 5,
+    "rejouer_min": 300
+  },
+  "pieces_depart": 10,
+  "gains": [10, 8, 6, 5, 4, 3, 2, 1],
+  "gain_dernier_jeu": 2,
+  "prime_leader": 3,
+  "paris": {
+    "moitie": 2,
+    "quart": 3,
+    "premier": 0.75,
+    "equipe": 2,
+    "mise_max": 0.5
+  },
+  "etoile": {"prix": 20},
+  "vol_etoile": {"prix": 35},
+  "vol_pieces": 5,
+  "objets": {
+    "poche": 2,
+    "bu_minimum": 6,
+    "types": {
+      "assurance": {"titre": "Assurance", "texte": "Ta mise t'est rendue si ton pari rate.", "poids": 30},
+      "double": {"titre": "Double mise", "texte": "Ton pari réussi rapporte deux fois plus.", "poids": 25},
+      "espion": {"titre": "Espion", "texte": "Tu vois le pari d'un joueur.", "poids": 20, "cible": true},
+      "vol_pieces": {"titre": "Main dans la poche", "texte": "Tu voles des pièces à un joueur.", "poids": 22, "cible": true},
+      "vol_etoile": {"titre": "Pickpocket", "texte": "Tu peux voler une étoile, au prix du vol.", "poids": 3, "cible": true}
+    }
+  },
+  "evenements": {
+    "nombre": {"4": 1, "6": 2, "8": 2},
+    "types": {
+      "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Pendant cette pause, les étoiles se volent.", "vol_etoile": true}
+    }
+  },
+  "bonus_fin": {
+    "nombre": 2,
+    "types": {
+      "parieur": {"titre": "Le flambeur", "texte": "Le plus de paris réussis"},
+      "poisse": {"titre": "La poisse", "texte": "Le plus de dernières places"},
+      "voleur": {"titre": "La main leste", "texte": "Le plus de vols"},
+      "duelliste": {"titre": "Le duelliste", "texte": "Le plus de défis gagnés"}
+    }
+  },
+  "jeux": {
+    "kinito": {"rythme": "gros", "equipes": false, "finale": true},
+    "buckshot": {"rythme": "gros", "equipes": false, "finale": true},
+    "beerbattle": {"rythme": "gros", "equipes": false, "finale": true},
+    "menteur": {"rythme": "gros", "equipes": false, "finale": true},
+    "justepinte": {"rythme": "calme", "equipes": false, "finale": true},
+    "quidenous": {"rythme": "calme", "equipes": false, "finale": false},
+    "undercover": {"rythme": "calme", "equipes": true, "finale": false},
+    "mime": {"rythme": "calme", "equipes": true, "finale": false}
+  },
+  "niveaux": {
+    "tranquille": {"titre": "Tranquille", "gorgees_heure": 5, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
+    "facile": {"titre": "Facile", "gorgees_heure": 10, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
+    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 35, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "jeux": {}}
+  }
+}
