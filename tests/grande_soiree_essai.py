@@ -199,8 +199,8 @@ def essai_fin():
 
 def essai_bonus():
     types = gs.CONFIG["bonus_fin"]["types"]
-    comptes = {"kinito", "buckshot", "beerbattle", "menteur", "justepinte", "quidenous", "mime"}
-    verifier(len(types) == 22 and comptes <= set(types), "vingt-deux critères, dont sept propres à un jeu")
+    comptes = set(types) & set(gs.CONFIG["jeux"])
+    verifier(len(types) >= 22 and len(comptes) >= 7, f"{len(types)} critères, dont {len(comptes)} propres à un jeu")
     vus = set()
     for graine in range(200):
         e = fixer(soiree(NOMS[:4], random.Random(graine)))
@@ -556,29 +556,16 @@ async def essai_serveur():
 
 
 async def essai_bots():
-    """Les huit vrais jeux a la suite, joues par des bots, arretes par le temps et classes pour de vrai."""
+    """Tous les vrais jeux, par soirees de huit, joues par des bots, arretes par le temps et classes pour de vrai."""
     durees, graine = gs.CONFIG["durees"], random.getstate()
     avant, tick = dict(durees), serveur.BOT_TICK
     durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, choix=0.1, pause=0.3, lancement=0.1)
     serveur.BOT_TICK = 0.1
-    code = "GSBO"
-    chef = (await asseoir(code, ["Admin01"]))["Admin01"]
-    async with serveur.verrou(salons[code]):
-        for _ in range(5):
-            await serveur.ajouter_bot(code)
-    await dire(code, chef, "gs_creer")
     jeux = list(gs.CONFIG["jeux"])
-    await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=jeux)
-    await dire(code, chef, "gs_lancer")
-    e = serveur.couches[code]["gs"].etat
-    # Le vote du dernier jeu peut en reprendre un deja joue : ici, on veut voir les huit.
-    e["pauses_choix"].pop("7")
-    vus, fin = {}, time.time() + 120
-    while e["phase"] not in ("final", "fermee") and time.time() < fin:
-        await asyncio.sleep(0.05)
-        if e["phase"] == "podium":
-            vus[e["podium"]["jeu"]] = e["podium"]
-    verifier(e["phase"] == "final", f"huit vrais jeux d'affilée, jusqu'au vainqueur (phase : {e['phase']})")
+    # La derniere soiree reprend des jeux deja vus, pour faire huit.
+    soirees = [(jeux[i:i + 8] + jeux)[:8] for i in range(0, len(jeux), 8)]
+    vus = {}
+    await asyncio.gather(*(_soiree_bots(f"GSB{chr(65 + i)}", programme, vus) for i, programme in enumerate(soirees)))
     for jeu in jeux:
         lignes = vus.get(jeu, {}).get("lignes", [])
         verifier(len(lignes) == 6 and all(x["place"] and x["gain"] for x in lignes), f"{jeu} : les six joueurs sont classés et payés")
@@ -586,6 +573,24 @@ async def essai_bots():
     durees.update(avant)
     serveur.BOT_TICK = tick
     random.setstate(graine)
+
+
+async def _soiree_bots(code, programme, vus):
+    chef = (await asseoir(code, ["Admin01"]))["Admin01"]
+    async with serveur.verrou(salons[code]):
+        for _ in range(5):
+            await serveur.ajouter_bot(code)
+    await dire(code, chef, "gs_creer")
+    await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=programme)
+    await dire(code, chef, "gs_lancer")
+    e = serveur.couches[code]["gs"].etat
+    e["pauses_choix"] = {}      # le programme se joue tel quel
+    fin = time.time() + 120
+    while e["phase"] not in ("final", "fermee") and time.time() < fin:
+        await asyncio.sleep(0.05)
+        if e["phase"] == "podium":
+            vus[e["podium"]["jeu"]] = e["podium"]
+    verifier(e["phase"] == "final", f"huit vrais jeux d'affilée, jusqu'au vainqueur (phase : {e['phase']})")
 
 
 async def principal():

@@ -128,7 +128,7 @@ async function tester(nav, jeu) {
 
 (async () => {
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const jeu of JEUX) if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) {
+  for (const jeu of JEUX) {
     if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu);
     else console.log('== ' + jeu + '\n   page pas encore publiée : passé');
   }
