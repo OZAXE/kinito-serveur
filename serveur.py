@@ -126,6 +126,8 @@ from stockage import creer_stockage, Sauvegarde
 from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
 import enquete_couche  # noqa: F401  (enregistre la couche « enq » : l Enquete)
+from jeux import objets, objets_bluff, objets_parole  # noqa: F401  (les objets s inscrivent en etant importes)
+from grande_soiree_couche import Regie, soiree_qui_tient
 import bingo_couche  # noqa: F401  (enregistre la couche « bng » : le Bingo de soiree)
 import recipients_couche  # noqa: F401  (enregistre la couche « rcp » : le tirage des recipients)
 
@@ -486,6 +488,7 @@ async def connexion_table(ws, code_salon, nom_joueur):
                 try:
                     if type_msg == "resync":
                         await envoyer_instantane(code_salon, joueur, complet=False)
+                        await grande_soiree_table(code_salon, joueur)
                     else:
                         await traiter_message(code_salon, joueur, message)
                 except Exception:
@@ -525,7 +528,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
     page = ws.query_params.get("page")
     if page in JEUX and salon.get("etat") is not None and salon.get("jeu") != page:
         actifs = [j for j in salon["joueurs"] if not j.get("parti") and not meme_prenom(j["nom"], nom_joueur)]
-        if not actifs:
+        if not actifs and not _soiree_tient(code_salon):
             await terminer_jeu(code_salon, "abandonne")
     if page in JEUX and salon.get("etat") is None:
         salon["choix"] = page          # le jeu qui attend en salle d attente (affiche sur l accueil)
@@ -607,6 +610,7 @@ async def arrivee(code_salon, salon, ws, nom_joueur):
     await envoyer_indices(code_salon)
     await envoyer_instantane(code_salon, joueur, complet=True, nouveau=not retour)
     await votes.montrer(salon, joueur)
+    await grande_soiree_table(code_salon, joueur)
     return joueur
 
 
@@ -758,6 +762,7 @@ async def revenir(code_salon, salon, joueur, annoncer=True):
             "joueurs": [j["nom"] for j in salon["joueurs"]],
         })
         await envoyer_instantane(code_salon, joueur, complet=True)
+        await grande_soiree_table(code_salon, joueur)
 
 
 async def envoyer_instantane(code_salon, joueur, complet=True, nouveau=False):
@@ -1106,6 +1111,7 @@ async def depart(code_salon, joueur, ws):
             await jeu.joueur_parti(code_salon, index_parti)
         suivre_inactif(code_salon)
     await votes.verifier(code_salon)
+    await grande_soiree_table(code_salon)
 
     # Plus personne de connecte : le salon sera libere s il le reste.
     if personne_a_table(salon):
@@ -1233,6 +1239,9 @@ async def traiter_message(code_salon, joueur, message):
     salon = salons[code_salon]
     if not isinstance(type_msg, str):
         return
+    if type_msg in ("retour_salon", "vote_proposer") and _soiree_tient(code_salon):
+        await envoyer(joueur, {"type": "vote_refus" if type_msg == "vote_proposer" else "erreur", "message": SOIREE_TIENT})
+        return
     if type_msg == "retour_salon":
         if salon.get("etat") is not None:
             await terminer_jeu(code_salon, "retour")
@@ -1240,10 +1249,14 @@ async def traiter_message(code_salon, joueur, message):
                                         "joueurs": [j["nom"] for j in salon["joueurs"]]})
         return
     if type_msg.split("_", 1)[0] in TYPES_COUCHES:
-        await couche_action(soiree_de(code_salon), joueur["nom"], message)
+        await couche_action(soiree_de(code_salon), joueur["nom"], {**message, "_table": code_salon})
         return
     if type_msg in ("vote_proposer", "vote_voter"):
         await votes.traiter(code_salon, joueur, message)
+        return
+    if type_msg == "objet_jeu":
+        await objets.traiter(code_salon, joueur, message)
+        suivre_inactif(code_salon, joueur)
         return
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
@@ -1669,7 +1682,7 @@ async def terminer_jeu(code_salon, raison):
 votes = Votes(JEUX, terminer_jeu)      # le vote pour le jeu suivant (vote.py)
 
 
-async def lancer_jeu(code_salon, nom, message, joueur=None):
+async def lancer_jeu(code_salon, nom, message, joueur=None, grande_soiree=False):
     """
     Regle UNIQUE de lancement, la meme pour tous les jeux :
     - salle d attente : le jeu demarre ;
@@ -1689,6 +1702,11 @@ async def lancer_jeu(code_salon, nom, message, joueur=None):
     salon = salons[code_salon]
     jeu = JEUX[nom]
     etat = salon.get("etat")
+    if not grande_soiree and _soiree_tient(code_salon):
+        # Pendant une Grande Soiree, elle seule lance les jeux de cette table.
+        if joueur is not None:
+            await envoyer(joueur, {"type": "erreur", "message": SOIREE_TIENT})
+        return
     if etat is not None:
         if salon.get("jeu") == nom:
             if not jeu.peut_relancer(etat):
@@ -1871,7 +1889,36 @@ def _contexte(soiree, couche):
         gorgees_ailleurs=lambda nom, t: _gorgees_ailleurs(soiree, couche, nom, t),
         presents=lambda: [p["nom"] for p in presents_soiree(soiree, _tables(soiree))],
         alerter=lambda noms, alerte: alerter_tables(soiree, noms, alerte),
+        regie=regie,
     )
+
+
+# --- Grande Soiree (couche « gs ») : elle tient une table et y lance les jeux ---
+SOIREE_TIENT = "La Grande Soirée est en cours à cette table : c'est elle qui enchaîne les jeux."
+
+
+def _soiree_tient(code_salon):
+    return soiree_qui_tient(couches.get(soiree_de(code_salon), {}), code_salon)
+
+
+async def _dire_grande_soiree(soiree, methode, *args):
+    """Previent la Grande Soiree, s il y en a une (sous le verrou de la table, jamais sous celui de la soiree)."""
+    if "gs" not in couches.get(soiree, {}):
+        return
+    async with verrou_soiree(soiree):
+        couche = couches.get(soiree, {}).get("gs")
+        if couche is not None:
+            await _appeler_couche(soiree, couche, getattr(couche, methode), *args)
+
+
+async def grande_soiree_table(code_salon, joueur=None):
+    """Une arrivee, un retour ou un depart a cette table. joueur : celui qui doit recevoir l etat."""
+    await _dire_grande_soiree(soiree_de(code_salon), "table_change", code_salon, joueur)
+    if joueur is not None and code_salon in salons:
+        await objets.montrer(salons[code_salon], joueur)
+
+
+regie = Regie(JEUX, lancer_jeu, terminer_jeu, _dire_grande_soiree)
 
 
 def _gorgees_ailleurs(soiree, couche, nom, maintenant):
@@ -2238,7 +2285,7 @@ async def connexion_soiree(ws, code, nom_joueur, page=""):
                 continue        # remplacee par une connexion plus recente
             if message["type"].split("_", 1)[0] in TYPES_COUCHES:
                 try:
-                    await couche_action(soiree, nom, message)
+                    await couche_action(soiree, nom, {k: v for k, v in message.items() if k != "_table"})
                 except Exception:
                     journal.exception("Erreur couche %r dans la soiree %s", message["type"], soiree)
             elif message["type"] == "soiree_etat":
@@ -2336,6 +2383,7 @@ async def ajouter_bot(code_salon):
     })
     await envoyer_indices(code_salon)
     await envoyer_instantane(code_salon, joueur, complet=True, nouveau=True)
+    await grande_soiree_table(code_salon, joueur)
     joueur["tache"] = asyncio.ensure_future(vie_bot(code_salon, salon, joueur))
     return joueur
 
@@ -2576,7 +2624,12 @@ async def info_soiree(code: str, nom: str = "", table: str = "", request: Reques
             "couches_finies": _couches_finies(code),
             "presents": presents_soiree(code, tables),
             "jeux": {nom_jeu: [j.min_joueurs, j.max_joueurs] for nom_jeu, j in JEUX.items()},
-            "badges": _badges_soiree(code)}
+            "badges": _badges_soiree(code), "grande_soiree": _resume_grande_soiree(code)}
+
+
+def _resume_grande_soiree(soiree):
+    couche = couches.get(soiree, {}).get("gs")
+    return couche.resume() if couche is not None else None
 
 
 def _badges_soiree(soiree):
