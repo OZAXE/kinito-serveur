@@ -3,6 +3,8 @@ Buckshot en ligne : actions recues, minuteurs et messages. Les regles sont ici a
 """
 import random
 
+import suivi
+from jeux import classement
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler,
 )
@@ -341,6 +343,8 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
         if bt_derniere(etat):
             gorgees *= 2
         etat["gorgees"][cible] += gorgees
+        if not soi:
+            suivi.noter(etat, "servies", etat["courant"], gorgees)
         etat["compteur_reel"] += 1
         etat["dernier_reel"][cible] = etat["compteur_reel"]
 
@@ -369,14 +373,9 @@ async def bt_manche_fin(code_salon, salons, diffuser):
     salon = salons[code_salon]
     etat = salon["etat"]
     etat["chargeur"] = bt_le_plus_vide(etat, bt_absents(salon))
-    finie = bt_derniere(etat)
+    finie = bt_derniere(etat) or suivi.arret_demande(etat)
     if finie:
-        etat["phase"] = "fin"
-        absents = bt_absents(salon)
-        presents = [i for i in range(etat["nb_joueurs"]) if i not in absents]
-        pire = max((etat["gorgees"][i] for i in presents), default=0)
-        etat["perdants"] = [i for i in presents if pire and etat["gorgees"][i] == pire]
-        etat["message"] = "Partie terminée."
+        bt_finir(salon)
     else:
         etat["phase"] = "composition"
         etat["manche"] += 1
@@ -398,11 +397,54 @@ async def bt_manche_fin(code_salon, salons, diffuser):
         if not j.get("parti") and i < etat["nb_joueurs"]:
             manche[j["nom"]] = etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
     etat["gorgees_signalees"] = list(etat["gorgees"])
+    suivi.ronde(etat, bt_absents(salon), pertes={
+        i: g - (avant[i] if i < len(avant) else 0) for i, g in enumerate(etat["gorgees"])})
     await signaler(code_salon, "buckshot", "manche", details={"gorgees": manche})
+    if finie:
+        await classement.cloturer(code_salon)
     # Une place s est liberee pendant la manche : celui qui regardait s assoit.
     if not finie and bt_asseoir(salon):
         await envoyer_indices(code_salon)
         await diffuser(code_salon, bt_etat_public(salon))
+
+
+def bt_finir(salon):
+    """La partie est finie : le plus gros buveur des presents perd."""
+    etat = salon["etat"]
+    etat["phase"] = "fin"
+    absents = bt_absents(salon)
+    presents = [i for i in range(etat["nb_joueurs"]) if i not in absents]
+    pire = max((etat["gorgees"][i] for i in presents), default=0)
+    etat["perdants"] = [i for i in presents if pire and etat["gorgees"][i] == pire]
+    etat["message"] = "Partie terminée."
+
+
+async def bt_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule : la manche en cours est la derniere, sauf si on allait seulement charger la suivante."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if forcer or (etat["phase"] == "composition" and etat["suivi"]["rondes"]):
+        bt_finir(salon)
+        await diffuser(code_salon, bt_etat_public(salon))
+        await classement.cloturer(code_salon)
+
+
+def bt_rangs(etat):
+    """Grande Soiree : le verre le moins rempli, puis celui qui a le plus servi les autres."""
+    rangs = {}
+    for i in range(etat["nb_joueurs"]):
+        servies = suivi.lire(etat, "servies", i)
+        # Arret force : les gorgees de la manche inachevee ne sont pas encore dans le suivi.
+        avant = etat.get("gorgees_signalees") or []
+        prises = suivi.perdu(etat, i) + etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
+        rangs[i] = {
+            "cle": (prises, -servies),
+            "detail": f"{classement.nombre(etat['gorgees'][i], 'gorgée prise', 'gorgées prises')}, "
+                      f"{classement.nombre(servies, 'servie', 'servies')}",
+            "gorgees": etat["gorgees"][i],
+            "exploit": "Pas une seule gorgée" if not prises and etat["suivi"]["rondes"] >= 3 else None,
+        }
+    return rangs
 
 
 async def bt_joueur_parti(code_salon, index):

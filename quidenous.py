@@ -36,6 +36,7 @@ import json
 import os
 import random
 
+import suivi
 from distribution import dire_distribution, lire_distribution
 from quidenous_cartes import QN_PAQUETS, cartes, cle, est_aveu
 from scrutin import rallonge
@@ -244,6 +245,12 @@ def _reveler(etat, ev, maintenant):
                              for k, v in sorted(etat["votes"].items(), key=lambda kv: int(kv[0]))]
     etat["resultat"] = resultat
     etat["historique"].append({"carte": etat["tirage"][etat["manche"]][1], "designes": designes})
+    rates = sum(1 for p in paris if not p["bon"])
+    for p in paris:
+        if p["bon"]:
+            suivi.noter(etat, "rarete", p["joueur"], rates)      # deviner seul contre tous vaut plus
+            suivi.noter(etat, "seul", p["joueur"], int(rates >= 2 and rates == len(paris) - 1))
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p])
     etat["phase"] = "revelation"
     etat["suivants"] = [False] * n
     noms = etat["noms"]
@@ -268,6 +275,19 @@ def _manche_suivante(etat, ev, maintenant):
     reste = etat["nb_manches"] - etat["manche"]
     etat["message"] = "Dernière carte !" if reste == 1 else f"Carte {etat['manche'] + 1}."
     _armer(etat, maintenant)
+
+
+def qn_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : la carte en cours est la derniere."""
+    ev = []
+    if forcer:
+        _terminer(etat, ev)
+    elif etat["phase"] in ("vote", "revelation"):
+        etat["nb_manches"] = etat["manche"] + 1
+        if etat["phase"] == "vote":
+            etat["message"] = "Temps écoulé : dernière carte !"
+    etat["version"] += 1
+    return ev
 
 
 def _terminer(etat, ev):

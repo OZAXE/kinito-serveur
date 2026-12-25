@@ -4,6 +4,8 @@ Kinito en ligne : actions recues, minuteurs et messages. Les regles sont ici aus
 import math
 import random
 
+import suivi
+from jeux import classement
 from jeux.table import diffuser, envoyer, salons, signaler
 
 
@@ -417,6 +419,8 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
     gorgees = appliquer_difficulte(etat, gorgees)
     annonceur = etat["joueur_courant"]
     accusateur = kinito_reacteur(etat)
+    if etat["phase"] == "reaction":       # un duel ; sinon, le lanceur a abandonne
+        suivi.noter(etat, "duels", accusateur if index_perdant == annonceur else annonceur)
 
     # Les paris ne se jugent que si les des sont montres. Bon : on donne une
     # gorgee a qui on veut ; mauvais : on la boit.
@@ -426,6 +430,12 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
         paris = [{"index": i, "nom": salon["joueurs"][i]["nom"], "choix": c, "gagne": c == verite}
                  for i, c in etat["paris"].items() if not etat["partis"][i]]
     etat["paris"] = {}
+    for p in paris:
+        suivi.noter(etat, "paris", p["index"], 1 if p["gagne"] else -1)
+        if not p["gagne"]:
+            suivi.noter(etat, "bues", p["index"])
+    suivi.noter(etat, "bues", index_perdant, classement.CUL_SEC if gorgees is None else gorgees)
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p], pertes={index_perdant: 1})
 
     # Le prochain tour repart du joueur apres le perdant
     etat["joueur_courant"] = joueur_suivant(etat, index_perdant)
@@ -450,6 +460,29 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
     await signaler(code_salon, "kinito", "manche", perdants=[nom_perdant],
                    details={"gorgees": gorgees, "menteur": menteur, "paris": paris,
                             "delai": DELAI_REVELATION if score_reel is not None else None})
+    if suivi.arret_demande(etat):
+        await classement.cloturer(code_salon)
+
+
+async def kinito_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule : la manche en cours est la derniere (kinito_nouvelle_manche refuse ensuite)."""
+    if forcer or salons[code_salon]["etat"]["phase"] in ("resultat", "attente"):
+        await classement.cloturer(code_salon)
+
+
+def kinito_rangs(etat):
+    """Grande Soiree : le moins de manches perdues, puis le plus de duels gagnes, puis les meilleurs paris."""
+    rangs = {}
+    for i in range(etat["nb_joueurs"]):
+        pertes, duels = suivi.perdu(etat, i), suivi.lire(etat, "duels", i)
+        rangs[i] = {
+            "cle": (pertes, -duels, -suivi.lire(etat, "paris", i)),
+            "detail": f"{classement.nombre(pertes, 'manche perdue', 'manches perdues')}, "
+                      f"{classement.nombre(duels, 'duel gagné', 'duels gagnés')}",
+            "gorgees": suivi.lire(etat, "bues", i),
+            "exploit": "Aucune manche perdue" if pertes == 0 and etat["suivi"]["rondes"] >= 5 else None,
+        }
+    return rangs
 
 
 def kinito_reprendre(etat):
@@ -457,7 +490,7 @@ def kinito_reprendre(etat):
     Si la partie s etait mise en attente faute de joueurs, elle repart des
     qu il y a de nouveau deux presents (retour ou nouveau venu).
     """
-    if etat.get("phase") != "attente":
+    if etat.get("phase") != "attente" or suivi.arret_demande(etat):
         return
     presents = [i for i in range(etat["nb_joueurs"]) if not etat["partis"][i]]
     if len(presents) < 2:
@@ -499,6 +532,8 @@ async def kinito_joueur_parti(code_salon, index):
         etat["phase"] = "attente"
         etat["message"] = "Il ne reste plus assez de joueurs."
         await diffuser(code_salon, construire_etat_public(code_salon))
+        if suivi.arret_demande(etat):
+            await classement.cloturer(code_salon)
         return
 
     if attendu:
@@ -551,7 +586,7 @@ async def kinito_nouvelle_manche(code_salon, joueur):
     # Tout le monde a le bouton "Nouvelle manche" : seul le premier appui
     # compte. Un appui tardif (panneau reste ouvert, joueur revenu) remettait
     # a zero la manche suivante en plein milieu d une annonce.
-    if etat["phase"] != "resultat":
+    if etat["phase"] != "resultat" or suivi.arret_demande(etat):
         return
 
     etat["premiere_annonce"] = True

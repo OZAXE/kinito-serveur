@@ -40,6 +40,7 @@ Modes (cartes speciales) :
 import random
 
 import paris
+import suivi
 
 # =============================================================
 # CONSTANTES
@@ -237,6 +238,7 @@ def mt_etat_public(etat, maintenant):
         "paris": etat["paris"],
         "delai": delai,
         "gagnant": etat["gagnant"],
+        "temps_ecoule": etat.get("temps_ecoule", False),
         "message": etat["message"],
     }
 
@@ -358,6 +360,7 @@ def _crier(etat, ev, i, message, maintenant):
         menteur = any(c not in (table, "J") for c in cartes)
         rev["menteur"] = menteur
         perdant = poseur if menteur else i
+        suivi.noter(etat, "duels", i if menteur else poseur)
         victimes = [perdant]
         if menteur:
             etat["message"] = nom_p + " mentait ! " + nom_p + " tire."
@@ -380,6 +383,9 @@ def _apres_tirs(etat, suite, maintenant):
         rev["paris"] = paris.resoudre(etat["paris"], morts)
         for j in (rev["paris"] or {}).get("perdants", []):
             etat["gorgees"][j] += 1
+    suivi.sortir(etat, morts)
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p],
+                [j for j, v in enumerate(etat["vivants"]) if not v])
     etat["cibles"] = None
     etat["pose"] = None
     etat["suite"] = suite
@@ -391,9 +397,44 @@ def _apres_tirs(etat, suite, maintenant):
         if vivants:
             etat["message"] += " " + etat["noms"][vivants[0]] + " gagne la partie !"
         return
+    if suivi.arret_demande(etat):
+        _temps_ecoule(etat)
+        return
     etat["phase"] = "revelation"
     etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"]) \
         + (MT_DELAI_PARIS if rev["paris"] else 0)
+
+
+def _temps_ecoule(etat):
+    """Grande Soiree : on s arrete la. Gagnant : le mieux classe des presents en vie, s il est seul."""
+    vivants = _vivants(etat)
+    en_lice = [i for i in vivants if not etat["partis"][i]] or vivants
+    cles = {i: mt_cle(etat, i) for i in en_lice}
+    mieux = [i for i in en_lice if cles[i] == min(cles.values())]
+    etat["gagnant"] = mieux[0] if len(mieux) == 1 else None
+    etat["temps_ecoule"] = True
+    etat["phase"] = "fin"
+    etat["echeance"] = etat["courant"] = etat["cibles"] = etat["pose"] = None
+    etat["message"] += " Temps écoulé."
+
+
+def mt_cle(etat, i):
+    """
+    Grande Soiree, le plus petit devant : en vie avec le moins de tirs, puis le
+    plus de duels gagnes ; ensuite les elimines, le dernier tombe devant.
+    """
+    k = suivi.ordre_sortie(etat, i)
+    if k is not None:
+        return 1, -k
+    return 0, etat["tirs"][i], -suivi.lire(etat, "duels", i)
+
+
+def mt_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : on finit la manche en cours (voir _apres_tirs)."""
+    if forcer or etat["phase"] == "revelation":
+        _temps_ecoule(etat)
+        etat["version"] += 1
+    return []
 
 
 def _choisir_cible(etat, ev, i, message, maintenant):

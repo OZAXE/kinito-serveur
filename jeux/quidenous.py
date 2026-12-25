@@ -5,10 +5,12 @@ Les regles sont dans quidenous.py, a la racine.
 import asyncio
 import time
 
+import suivi
 from quidenous import (
-    QN_CONFIG, QN_JOUEURS_MAX, QN_JOUEURS_MIN, qn_action, qn_carte_perso, qn_etat_public, qn_expirer, qn_initialiser,
+    QN_CONFIG, QN_JOUEURS_MAX, QN_JOUEURS_MIN, qn_action, qn_arreter as qn_stopper, qn_carte_perso, qn_etat_public, qn_expirer, qn_initialiser,
     qn_prochaine_echeance,
 )
+from jeux import classement
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -105,6 +107,27 @@ async def qn_publier(code_salon, evenements):
                        perdants=[n for n in noms if n not in gagnants],
                        details={"points": dict(zip(noms, etat["points"])), "gorgees": doses,
                                 "titre": [noms[t] for t in final.get("titre", []) if t < len(noms)]})
+        await classement.cloturer(code_salon)
+
+
+async def qn_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, qn_stopper, qn_publier, forcer)
+
+
+def qn_rangs(etat):
+    """
+    Grande Soiree : les points, puis les paris que les autres ont rates (deviner
+    juste quand presque tout le monde se trompe). Jamais les votes : ils sont secrets.
+    """
+    rangs = {}
+    for i, points in enumerate(etat["points"]):
+        seul = suivi.lire(etat, "seul", i)
+        rangs[i] = {"cle": (-points, -suivi.lire(etat, "rarete", i)),
+                    "detail": classement.nombre(points, "bon pari", "bons paris"),
+                    "gorgees": etat["gorgees"][i],
+                    "exploit": "Seul à avoir deviné" if seul else None}
+    return rangs
 
 
 def qn_programmer(code_salon):

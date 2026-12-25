@@ -34,6 +34,7 @@ import json
 import os
 import random
 
+import suivi
 from mime_mots import MM_MOTS
 from scrutin import rallonge
 
@@ -237,10 +238,33 @@ def _preparer_tour(etat, equipe, maintenant):
     else:
         _terminer(etat)
         return
+    if _temps_ecoule(etat, e):
+        _terminer(etat)
+        return
     etat["phase"] = "pret"
     etat["equipe"], etat["joueur"] = e, i
     etat["message"] = f"Au tour de {etat['noms'][i]}, pour les {MM_EQUIPES[e]}."
     etat["echeance"] = maintenant + _D["absent" if etat["partis"][i] else "pret"]
+
+
+def _temps_ecoule(etat, equipe):
+    """
+    Grande Soiree, temps ecoule : on s arrete des que les deux equipes ont eu
+    autant de tours. equipe : celle qui jouerait ; si elle a deja joue plus que
+    l autre (toute partie, par exemple), attendre ne servirait a rien.
+    """
+    a, b = (suivi.lire(etat, "tours", e) for e in (equipe, 1 - equipe))
+    return suivi.arret_demande(etat) and a >= b and a > 0
+
+
+def mm_arreter(etat, forcer=False):
+    """Le bilan d une manche reste a l ecran : _suite arrete ensuite."""
+    if forcer or (etat["phase"] == "pret" and _temps_ecoule(etat, etat["equipe"])):
+        _terminer(etat)
+    elif etat["phase"] in ("equipes", "pret", "tour"):
+        etat["message"] = "Temps écoulé : dernier tour ! " + etat["message"]
+    etat["version"] += 1
+    return []
 
 
 def _commencer_manche(etat, equipe, maintenant):
@@ -264,6 +288,7 @@ def _finir_tour(etat, maintenant):
     """Le chrono sonne : au tour de l autre equipe."""
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p])
     random.shuffle(etat["pile"])          # le mot reste en plan ne sort pas a coup sur en premier
     _preparer_tour(etat, 1 - t["equipe"], maintenant)
 
@@ -271,6 +296,7 @@ def _finir_tour(etat, maintenant):
 def _finir_manche(etat, maintenant):
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p])
     etat["tours_vides"] = 0
     score = etat["scores"][etat["manche"]]
     ecart = abs(score[0] - score[1])
@@ -293,7 +319,7 @@ def _finir_manche(etat, maintenant):
 def _suite(etat, maintenant):
     """Apres le bilan : manche suivante, ou fin de la partie."""
     etat["manche"] += 1
-    if etat["manche"] >= NB_MANCHES:
+    if etat["manche"] >= NB_MANCHES or suivi.arret_demande(etat):
         _terminer(etat)
         return
     _commencer_manche(etat, 1 - etat["tour"]["equipe"], maintenant)
@@ -353,6 +379,7 @@ def _commencer(etat, ev, i, message, maintenant):
     etat["tours_vides"] = 0               # quelqu un joue, meme si aucun mot n est trouve
     etat["tour"] = {"joueur": i, "equipe": etat["equipe"], "manche": etat["manche"] + 1,
                     "trouves": [], "passes": 0, "fautes": 0}
+    suivi.noter(etat, "tours", etat["equipe"])
     etat["numero"] += 1
     etat["echeance"] = maintenant + _D["tour"]
     etat["message"] = f"{etat['noms'][i]} fait deviner aux {MM_EQUIPES[etat['equipe']]}."

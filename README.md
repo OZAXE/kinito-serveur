@@ -141,6 +141,29 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
   cours de partie ; la page lit `chambres` dans `mt_etat`.
 
+## Fin et classement d'un jeu en Grande Soirée (`jeux/classement.py`, `suivi.py`)
+
+`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les huit jeux se comportent comme d'habitude.
+`arreter(code)` (temps écoulé) laisse finir la manche en cours, `forcer(code)` coupe net, et la fonction donnée à
+`brancher_fin` reçoit le classement, une seule fois, même si le jeu finit de lui-même.
+
+| Jeu | On s'arrête à la fin... | Premier |
+|---|---|---|
+| Kinito | de la manche | le moins de manches perdues, puis le plus de duels gagnés, puis les paris |
+| Buckshot | de la manche | le verre le moins rempli, puis le plus de gorgées servies aux autres |
+| BeerBattle | du tour de table | en lice avec le verre le moins rempli, puis les éliminés, dernier sorti devant |
+| Cal 12 | de la manche | en vie avec le moins de tirs, puis duels gagnés, puis les éliminés, dernier tombé devant |
+| Juste Pinte | de la question | les points, puis les réponses dans le mille |
+| Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
+| Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
+| Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+
+- **Égalité** : même place, et la suivante est sautée (1, 1, 3).
+- **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
+- **Manche ratée** (Kinito, Buckshot) : elle compte comme la moyenne de la table. Partir ou arriver tard n'avantage pas.
+- **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
+- Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -860,6 +883,7 @@ python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
+python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
