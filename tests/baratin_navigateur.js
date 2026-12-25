@@ -209,7 +209,7 @@ async function attendreQue(test, delai, quoi) {
   await attendreQue(async () => (await etat(salle)).joueurs?.length === 1, 20000, 'Admin01 dans le salon');
   for (let k = 0; k < 3; k++) await fetch(`${API}/salon/${salle}/bots/ajouter?par=Admin01`);
   const dire = msg => S.evaluate(m => Soiree.envoyerTable(m), msg).catch(() => {});
-  await dire({ type: 'gs_creer' });
+  await dire({ type: 'gs_creer', jeux: ['baratin'] });
   await attendre(500);
   await dire({ type: 'gs_regler', nb_jeux: 4, programme: ['baratin', 'baratin', 'baratin', 'baratin'] });
   await attendreQue(async () => { if ((await etat(salle)).jeu === 'baratin') return true; await dire({ type: 'gs_lancer' }); return false; }, 60000, 'la soirée lance Le Baratin');

@@ -153,7 +153,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 
 ## Fin et classement d'un jeu en Grande Soirée (`jeux/classement.py`, `suivi.py`)
 
-`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les huit jeux se comportent comme d'habitude.
+`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les jeux se comportent comme d'habitude.
 `arreter(code)` (temps écoulé) laisse finir la manche en cours, `forcer(code)` coupe net, et la fonction donnée à
 `brancher_fin` reçoit le classement, une seule fois, même si le jeu finit de lui-même.
 
@@ -207,6 +207,8 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 
 - Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, `vols`, puis `pause` de nouveau, et `final`.
 - Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
+- `gs_creer` porte `jeux`, les jeux que la page de l'hôte sait ouvrir : le programme, les choix et les remplacements restent dedans.
+  Sans ce champ (page d'avant les nouveaux jeux), seuls les huit premiers sortent. Un nouveau jeu peut donc être mis en ligne avant sa page.
 - `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
 - Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
   elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
@@ -1082,9 +1084,9 @@ python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
-python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
-python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
-python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
+python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement de chaque jeu (égalités, absents, retardataires, équipes)
+python tests/doses_essai.py             # gorgées de chaque jeu selon le niveau de la Grande Soirée
+python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (2000 soirées simulées)
 python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
 python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
 python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
