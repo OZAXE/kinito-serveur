@@ -55,6 +55,7 @@ jobs:
           - pichenette_essai.py 300
           - picolopoly_essai.py 300
           - non_fuite_essai.py 300
+          - eclair_essai.py 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -83,7 +83,8 @@
       "menteur": {"titre": "La gâchette", "texte": "Le plus de duels gagnés à Cal 12"},
       "justepinte": {"titre": "L'œil du patron", "texte": "Le plus de réponses dans le mille au Juste Pinte"},
       "quidenous": {"titre": "Le confident", "texte": "Le plus de bons paris à Qui de nous"},
-      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"}
+      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"},
+      "eclair": {"titre": "Le touche-à-tout", "texte": "Le plus d'épreuves gagnées aux Épreuves éclair"}
     }
   },
   "jeux": {
@@ -94,7 +95,8 @@
     "justepinte": {"rythme": "calme", "equipes": false, "finale": true},
     "quidenous": {"rythme": "calme", "equipes": false, "finale": false},
     "undercover": {"rythme": "calme", "equipes": true, "finale": false, "rejouer": true},
-    "mime": {"rythme": "calme", "equipes": true, "finale": false}
+    "mime": {"rythme": "calme", "equipes": true, "finale": false},
+    "eclair": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -128,7 +130,12 @@
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 1, "faute": 1},
         "7": {"manche_max": 1, "faute": 2},
-        "10": {"manche_max": 1, "faute": 3}}}
+        "10": {"manche_max": 1, "faute": 3}}},
+      "eclair": {"epreuves": 15, "doses": {
+        "2": {"dernier": 0, "manche": 1},
+        "4": {"dernier": 0, "manche": 2},
+        "6": {"dernier": 0, "manche": 3},
+        "8": {"dernier": 0, "manche": 4}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -173,7 +180,13 @@
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 1, "faute": 2},
         "5": {"manche_max": 2, "faute": 1},
-        "10": {"manche_max": 2, "faute": 2}}}
+        "10": {"manche_max": 2, "faute": 2}}},
+      "eclair": {"epreuves": 15, "doses": {
+        "2": {"dernier": 0, "manche": 2},
+        "4": {"dernier": 0, "manche": 3},
+        "5": {"dernier": 0, "manche": 4},
+        "7": {"dernier": 1, "manche": 0},
+        "8": {"dernier": 1, "manche": 1}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -228,7 +241,13 @@
         "6": {"manche_max": 5, "faute": 1},
         "7": {"manche_max": 5, "faute": 2},
         "8": {"manche_max": 6, "faute": 2},
-        "10": {"manche_max": 10, "faute": 3}}}
+        "10": {"manche_max": 10, "faute": 3}}},
+      "eclair": {"epreuves": 15, "doses": {
+        "2": {"dernier": 0, "manche": 3},
+        "4": {"dernier": 1, "manche": 0},
+        "5": {"dernier": 1, "manche": 2},
+        "7": {"dernier": 1, "manche": 4},
+        "8": {"dernier": 1, "manche": 5}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -281,7 +300,15 @@
         "8": {"demasque": 6, "civil": 4, "accusateur": 4, "perdant": 6, "white": 7}}},
       "mime": {"mots": 20, "doses": {
         "4": {"manche_max": 10, "faute": 3},
-        "10": {"manche_max": 10, "faute": 2}}}
+        "10": {"manche_max": 10, "faute": 2}}},
+      "eclair": {"epreuves": 15, "doses": {
+        "2": {"dernier": 1, "manche": 1},
+        "3": {"dernier": 1, "manche": 3},
+        "4": {"dernier": 2, "manche": 1},
+        "5": {"dernier": 2, "manche": 4},
+        "6": {"dernier": 3, "manche": 1},
+        "7": {"dernier": 3, "manche": 5},
+        "8": {"dernier": 4, "manche": 1}}}
     }}
   }
 }

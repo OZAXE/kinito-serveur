@@ -27,6 +27,7 @@ JEUX_CLASSES = {
     "quidenous": ("quidenous", "qn", False),
     "undercover": ("undercover", "uc", True),
     "mime": ("mime", "mm", True),
+    "eclair": ("eclair", "ec", False),
 }
 
 _fin = None

@@ -60,6 +60,8 @@ TYPES = [
     # Le Mime du comptoir
     "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_abandonner", "mm_faute",
     "mm_retirer", "mm_suivant",
+    # Les Epreuves eclair
+    "ec_demarrer", "ec_score", "ec_suivant", "ec_direct",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -134,6 +136,7 @@ DEMARRER = {
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},
+    "eclair": {"type": "ec_demarrer", "epreuves": 5},
 }
 
 

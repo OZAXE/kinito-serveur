@@ -34,6 +34,7 @@ import casino
 import tournee
 import undercover
 import scrutin
+import eclair
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -224,6 +225,9 @@ PARTIES = {
     "telephone": lambda: partie(
         "TELE", "telephone", {"type": "td_demarrer", "vitesse": "rapide"}, 3,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=240, extra=hote_telephone),
+    "eclair": lambda: partie(
+        "ECLA", "eclair", {"type": "ec_demarrer", "epreuves": 5}, 3,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
 }
 
 

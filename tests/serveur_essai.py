@@ -112,6 +112,9 @@ async def etat(code: str):
         # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
         "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
               if salon.get("jeu") == "mime" else None,
+        # Epreuves eclair : l epreuve, les points et les scores en cours.
+        "ec": {k: e.get(k) for k in ("epreuve", "nb_epreuves", "points", "gorgees", "minijeu", "scores", "doubles", "resultat", "final")}
+              if salon.get("jeu") == "eclair" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -281,6 +284,29 @@ async def tr_minijeu(code: str, jeu: str, equipes: int = 0, duree: int = 0):
             tournee.TR_MINIJEUX, tournee._M["proba_equipes"] = tous, proba
         e["version"] += 1
         await serveur.tr_publier(code, ev)
+    return {"ok": True, "graine": e["minijeu"]["graine"], "equipes": e["minijeu"]["equipes"]}
+
+
+@serveur.app.get("/test/ec_minijeu/{code}/{jeu}")
+async def ec_minijeu(code: str, jeu: str, duree: int = 0):
+    """Epreuves eclair : l epreuve suivante, tout de suite, avec ce mini-jeu. duree : en secondes, plus court que le vrai."""
+    import time as _t
+    import eclair
+    from jeux import eclair as eclair_en_ligne
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "eclair" or e.get("phase") not in ("presentation", "resultats") \
+            or e["epreuve"] >= e["nb_epreuves"]:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        tirer = eclair._tirer
+        eclair._tirer = lambda etat, rng: dict(m := eclair._minijeu(jeu), duree=duree or m["duree"])
+        try:
+            eclair._lancer_epreuve(e, _t.time())
+        finally:
+            eclair._tirer = tirer
+        e["version"] += 1
+        await eclair_en_ligne.ec_publier(code, [])
     return {"ok": True, "graine": e["minijeu"]["graine"], "equipes": e["minijeu"]["equipes"]}
 
 

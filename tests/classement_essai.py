@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import serveur
 import bots
+import eclair
 import justepinte
 import menteur
 import mime
@@ -39,6 +40,7 @@ scrutin.DELAI_CLOTURE = scrutin.DELAI_ABSENT = 0.05
 mime._D.update(equipes=0.05, absent=0.05, pret=0.5, tour=0.3, manche=0.1)
 justepinte._D.update(revelation=0.1, absent=0.05)
 quidenous._D.update(revelation=0.1, absent=0.05)
+eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -52,6 +54,7 @@ DEMARRAGES = {
     "quidenous": ({"type": "qn_demarrer", "manches": 15}, 3, 12),
     "undercover": ({"type": "uc_demarrer"}, 3, 12),
     "mime": ({"type": "mm_demarrer", "mots": 30}, 4, 12),
+    "eclair": ({"type": "ec_demarrer"}, 2, 8),
 }
 
 
