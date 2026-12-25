@@ -22,6 +22,7 @@ NORMAUX="$NORMAUX suivre_navigateur"
 NORMAUX="$NORMAUX blocages_tables_navigateur"
 NORMAUX="$NORMAUX blocages_navigateur"
 NORMAUX="$NORMAUX direct_navigateur"
+NORMAUX="$NORMAUX objets_parole_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.
 for t in $CHOIX; do
