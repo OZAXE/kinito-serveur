@@ -183,7 +183,7 @@ async def demarrer_kinito(code_salon, message):
     etat["nb_joueurs"] = nb
 
     difficulte = (message or {}).get("difficulte", DIFFICULTE_DEFAUT)
-    if difficulte not in DIFFICULTES:
+    if not isinstance(difficulte, str) or difficulte not in DIFFICULTES:
         difficulte = DIFFICULTE_DEFAUT
     etat["difficulte"] = difficulte
     etat["doses"] = lire_doses(KN_DOSES, message)
