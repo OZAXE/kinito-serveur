@@ -21,6 +21,8 @@ import json
 import os
 import random
 
+from doses import pour_la_table
+
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "grande_soiree_config.json"), encoding="utf-8") as _f:
     CONFIG = json.load(_f)
@@ -562,7 +564,7 @@ def duree_jeu(etat):
 
 def options_lancement(etat):
     """Ce que le niveau ajoute au message de lancement du jeu."""
-    return dict(_niveau(etat)["jeux"].get(_jeu(etat), {}))
+    return pour_la_table(_niveau(etat)["jeux"].get(_jeu(etat), {}), len(presents(etat)))
 
 
 def reglages_table(etat, t):

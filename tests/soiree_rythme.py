@@ -11,8 +11,10 @@ Au bout de DUREE la partie s arrete a la fin de la manche en cours, comme dans l
 Grande Soiree.
 
 Usage : python tests/soiree_rythme.py [--jeux a,b] [--niveaux x,y] [--n 4,6,8] [--parties 20]
-Sort en erreur si, tous jeux confondus, un niveau s ecarte de plus de 25 % de son
-rythme (gorgees_heure, pauses comprises), ou un jeu du simple au double.
+Sort en erreur si, tous jeux confondus, un niveau s ecarte de son rythme (gorgees_heure,
+pauses comprises) de plus de 25 % et de 5 gorgees, en tout ou pour une taille de table,
+ou un jeu du simple au double. En dessous d une gorgee, on ne sait plus reduire : la petite table
+des niveaux doux (Juste Pinte, Qui de nous) boit un peu plus que vise.
 """
 import argparse
 import asyncio
@@ -26,6 +28,7 @@ import chaos_essai as chaos       # pose l horloge virtuelle
 
 import bots
 import serveur
+from doses import pour_la_table
 
 LENTEUR = {"kinito": 3.5, "buckshot": 4.0, "beerbattle": 5.0, "menteur": 2.8,
            "justepinte": 2.4, "quidenous": 2.6, "undercover": 2.5, "mime": 1.2}
@@ -116,7 +119,7 @@ async def une_partie(jeu, n, niveau, graine, reste):
     async with serveur.verrou(salon):
         for _ in range(n):
             (await serveur.ajouter_bot(code))["bot"] = False     # sinon la table passe pour deserte
-        message = {"type": PREFIXE[jeu], **options(niveau, jeu)}
+        message = {"type": PREFIXE[jeu], **options(niveau, jeu, n)}
         await serveur.traiter_message(code, salon["joueurs"][0], message)
     assert salon.get("jeu") == jeu, (jeu, n)
     c = Compteur(n)
@@ -155,8 +158,8 @@ async def une_partie(jeu, n, niveau, graine, reste):
     return c.bu, chaos.H.t - debut
 
 
-def options(niveau, jeu):
-    return NIVEAUX[niveau]["jeux"].get(jeu, {}) if niveau else {}
+def options(niveau, jeu, n):
+    return pour_la_table(NIVEAUX[niveau]["jeux"].get(jeu, {}), n) if niveau else {}
 
 
 def jouer(jeu, n, niveau, graine):
@@ -186,7 +189,7 @@ def principal():
         cible = NIVEAUX[niveau]["gorgees_heure"]
         extra = NIVEAUX[niveau]["gorgees_pari_rate"] * 0.55       # un peu plus d un pari sur deux rate
         print(f"\n{niveau} : {cible} gorgees par personne et par heure visees")
-        bues, heures = [], []
+        bues, heures, tables = [], [], {}
         for jeu in a.jeux.split(","):
             ligne, du_jeu = [], []
             for n in map(int, a.n.split(",")):
@@ -196,6 +199,7 @@ def principal():
                 bues.append(bu)
                 heures.append(h)
                 du_jeu.append(bu / h)
+                tables.setdefault(n, []).append((bu, h))
                 ligne.append(f"a {n} : {bu:4.1f} (le plus {statistics.mean(max(b) for b, _ in r):4.1f}) en {h * 60 - PAUSE / 60:4.1f} min = {bu / h:3.0f}/h")
             print(f"  {jeu:11s}" + "  |  ".join(ligne), flush=True)
             m = statistics.mean(du_jeu)
@@ -203,7 +207,12 @@ def principal():
                 rates.append(f"{niveau}, {jeu} : {m:.0f}/h pour {cible} visees")
         total = sum(bues) / sum(heures)
         print(f"  soiree     {total:.1f}/h")
-        if abs(total - cible) > 0.25 * cible:
+        for n, t in tables.items():
+            a_n = sum(b for b, _ in t) / sum(h for _, h in t)
+            print(f"    a {n} joueurs : {a_n:.1f}/h")
+            if abs(a_n - cible) > max(0.25 * cible, 5):
+                rates.append(f"{niveau} a {n} joueurs : {a_n:.1f}/h pour {cible} visees")
+        if abs(total - cible) > max(0.25 * cible, 5):
             rates.append(f"{niveau} : {total:.1f}/h sur la soiree pour {cible} visees")
     for r in rates:
         print("HORS CIBLE " + r)
