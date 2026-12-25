@@ -445,6 +445,22 @@ async def bots(code: str, tours: int):
     return {"ok": True, "plis": sum(len(enquete._perso(couche.etat, j["nom"])["archive"]) for j in couche.etat["joueurs"] if j.get("bot"))}
 
 
+@serveur.app.get("/test/gs_poche/{code}/{nom}")
+async def gs_poche(code: str, nom: str, objets: str = ""):
+    """Grande Soiree : remplit la poche d un joueur (identifiants separes par des virgules)."""
+    import grande_soiree
+    soiree = serveur.soiree_de(code)
+    couche = serveur.couches.get(soiree, {}).get("gs")
+    if couche is None:
+        return {"ok": False}
+    async with serveur.verrou_soiree(soiree):
+        p = couche.etat["j"][grande_soiree.cle(nom)]
+        p["objets"], p["objet"] = [x for x in objets.split(",") if x], None
+        couche.etat["version"] += 1
+        await couche._montrer(serveur._contexte(soiree, couche))
+    return {"ok": True}
+
+
 @serveur.app.get("/test/solution/{code}")
 async def solution(code: str):
     """Reserve aux tests : la solution secrete de l enquete."""
