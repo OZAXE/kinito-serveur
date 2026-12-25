@@ -9,6 +9,7 @@
     "fin_jeu": 8,
     "podium": 25,
     "vols": 20,
+    "choix": 15,
     "pause": 60,
     "lancement": 5,
     "rejouer_min": 300
@@ -44,6 +45,16 @@
     "nombre": {"4": 1, "6": 2, "8": 2},
     "types": {
       "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Avant les mises, les étoiles se volent.", "vol_etoile": true}
+    }
+  },
+  "choix": {
+    "nombre": {"4": 1, "6": 1, "8": 2},
+    "jeux": 3,
+    "dernier_jeu": "vote",
+    "types": {
+      "vote": {"titre": "La table vote", "texte": "Quel jeu maintenant ? La majorité l'emporte.", "poids": 3},
+      "dernier": {"titre": "Le dernier choisit", "texte": "Le dernier du classement choisit le prochain jeu.", "poids": 3},
+      "premier": {"titre": "Le premier choisit", "texte": "Le premier du classement choisit le prochain jeu.", "poids": 1}
     }
   },
   "bonus_fin": {

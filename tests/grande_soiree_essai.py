@@ -53,9 +53,10 @@ def jouer(e, res, t=0, rng=random):
 
 
 def fixer(e, jeu="kinito"):
-    """Le meme jeu partout, sans evenement : un essai qui ne depend pas du tirage."""
+    """Le meme jeu partout, sans evenement ni choix : un essai qui ne depend pas du tirage."""
     e["programme"] = [jeu] * len(e["programme"])
     e["evenements"] = []
+    e["pauses_choix"] = {}
     return e
 
 
@@ -234,6 +235,72 @@ def essai_bonus():
 OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}
 
 
+def essai_choix():
+    print("--- Choisir le prochain jeu ---")
+    rng = random.Random(5)
+    noms = ["Al", "Bea", "Cyr", "Dan"]
+    for nb in gs.CONFIG["nb_jeux"]:
+        plans = [soiree(noms, random.Random(g), nb)["pauses_choix"] for g in range(60)]
+        verifier(all(p[str(nb - 1)] == "vote" and "0" not in p and len(p) == 1 + gs.CONFIG["choix"]["nombre"][str(nb)] for p in plans)
+                 and len({g for p in plans for g in p.values()}) == 3, f"{nb} jeux : jamais la première pause, toujours la dernière par vote, les trois sortes sortent")
+
+    def ouvrir(genre, objets=()):
+        e = soiree(noms, rng, 4)
+        e.update(evenements=[], pauses_choix={"1": genre})
+        e["programme"] = ["kinito", "buckshot", "mime", "menteur"]
+        jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}))
+        for p in e["j"].values():
+            p["objets"] = []
+        e["j"]["al"]["objets"] = list(objets)
+        gs.expirer(e, e["echeance"], rng)
+        return e
+
+    def choisir(e, nom, jeu):
+        return gs.action(e, nom, {"type": "gs_choisir", "jeu": jeu}, 100, rng)
+
+    e = ouvrir("vote")
+    pub = gs.vue_publique(e, e["echeance"] - 15)
+    jeux = [j["jeu"] for j in pub["choix"]["jeux"]]
+    verifier(e["phase"] == "choix" and len(set(jeux)) == 3 and "buckshot" in jeux and "kinito" not in jeux and pub["choix"]["par"] is None and pub["secondes"] == 15,
+             "vote : le jeu prévu et deux autres, aucun déjà joué, 15 secondes")
+    verifier(gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 1}, 0, rng) and not e["j"]["al"]["mise"],
+             "on ne mise pas avant de connaître le jeu")
+    autre = next(j for j in jeux if j != "buckshot")
+    choisir(e, "Al", "buckshot")
+    choisir(e, "Al", autre)
+    choisir(e, "Bea", autre)
+    choisir(e, "Cyr", "buckshot")
+    verifier(gs.vue_privee(e, "Al")["vote"] == autre and e["phase"] == "choix" and {j["jeu"]: j["voix"] for j in gs.vue_publique(e, 0)["choix"]["jeux"]}[autre] == 2, "on peut changer d'avis, les voix se comptent")
+    choisir(e, "Dan", "pas un jeu")
+    verifier(e["phase"] == "choix", "un jeu hors du choix est refusé")
+    choisir(e, "Dan", autre)
+    verifier(e["phase"] == "pause" and e["programme"][1] == autre and e["choix"] is None, "tous ont voté : la majorité l'emporte et les mises ouvrent")
+
+    e = ouvrir("dernier")
+    c = e["choix"]
+    verifier(gs.vue_publique(e, 0)["choix"]["par"] == "Dan" and gs.vue_privee(e, "Al")["pret"], "le dernier choisit, on n'attend que lui")
+    choisir(e, "Al", c["jeux"][0])
+    verifier(e["phase"] == "choix", "les autres ne choisissent pas à sa place")
+    c["jeux"] = ["buckshot", "mime", "quidenous"]
+    choisir(e, "Dan", "mime")
+    verifier(e["programme"] == ["kinito", "mime", "buckshot", "menteur"], "un jeu avancé échange sa place avec le jeu écarté")
+
+    objet = next(o for o, x in gs.OBJETS_JEUX.items() if x["jeu"] == "buckshot")
+    e = ouvrir("premier", [objet])
+    verifier(gs.vue_publique(e, 0)["choix"]["par"] == "Al", "le premier choisit")
+    e["choix"]["jeux"] = ["buckshot", "quidenous", "justepinte"]
+    choisir(e, "Al", "quidenous")
+    verifier("buckshot" not in e["programme"] and len(e["j"]["al"]["objets"]) == 1 and e["j"]["al"]["objets"][0] in gs.CONFIG["objets"]["types"],
+             "l'objet d'un jeu écarté devient un objet qui sert partout")
+
+    e = ouvrir("vote")
+    gs.expirer(e, e["echeance"], rng)
+    verifier(e["phase"] == "pause" and "hasard" in e["journal"][-1]["texte"], "personne ne vote : le hasard choisit")
+    e = ouvrir("dernier")
+    gs.recevoir_presents(e, [(n, False) for n in noms[:3]], 0, rng)
+    verifier(e["phase"] == "pause", "celui qui devait choisir est parti : la soirée continue")
+
+
 def essai_objets_jeux():
     avant, gs.OBJETS_JEUX = gs.OBJETS_JEUX, {"kinito_essai": OBJET_ESSAI}
     rng = random.Random(3)
@@ -258,10 +325,11 @@ def essai_objets_jeux():
 
 def verifier_etat(e):
     json.dumps(e)
+    assert (e["phase"] == "choix") <= bool(e["choix"]), e
     for k, p in e["j"].items():
         assert p["pieces"] >= 0 and p["etoiles"] >= 0, (k, p)
         assert len(p["objets"]) <= gs.CONFIG["objets"]["poche"], p
-        assert not (p["mise"] and e["phase"] == "vols"), p
+        assert not (p["mise"] and e["phase"] in ("vols", "choix")), p
         if p["mise"]:
             assert 1 <= p["mise"]["montant"] <= p["pieces"], (k, p)
 
@@ -279,7 +347,7 @@ def verifier_secrets(e, t):
 
 def essai_hasard(nb):
     """Des soirees entieres, avec des actions absurdes, des departs, des retardataires et des redemarrages."""
-    genres = list(gs._ACTIONS_PAUSE) + ["gs_pret", "gs_cran", "gs_niveau", "gs_programme", "gs_attendre", "gs_lancer", "gs_finir_jeu", "gs_regler", "gs_bidon"]
+    genres = list(gs._ACTIONS_PAUSE) + ["gs_pret", "gs_cran", "gs_niveau", "gs_programme", "gs_attendre", "gs_lancer", "gs_finir_jeu", "gs_regler", "gs_bidon", "gs_choisir"]
     finies = 0
     for graine in range(nb):
         rng = random.Random(graine)
@@ -292,14 +360,14 @@ def essai_hasard(nb):
                 break
             t += rng.choice([1, 3, 10])
             x = rng.random()
-            if x < 0.6 and e["phase"] in ("vols", "pause"):
+            if x < 0.6 and e["phase"] in ("vols", "choix", "pause"):
                 p = rng.choice(list(e["j"].values()))
                 absurde = rng.choice([None, -3, 10 ** 9, "x", [], True, {}, 2.5])
                 m = {"type": rng.choice(genres), "pari": rng.choice(["top1", "top2", "top4", "camp", absurde]),
                      "montant": rng.choice([1, 2, 5, 9, absurde]), "cible": rng.choice(NOMS + [absurde]),
                      "objet": rng.choice(p["objets"] + ["double", absurde]), "cran": rng.choice([0, 1, "sans", absurde]),
                      "niveau": rng.choice(gs.NIVEAUX + [absurde]), "jeux": rng.choice([absurde, e["programme"][e["numero"]:]]),
-                     "nb_jeux": absurde, "oui": rng.choice([True, False])}
+                     "nb_jeux": absurde, "jeu": rng.choice([absurde] + (e["choix"] or {"jeux": []})["jeux"]), "oui": rng.choice([True, False])}
                 gs.action(e, p["nom"], m, t, rng)
             elif x < 0.63:
                 ici ^= {rng.choice(NOMS)}
@@ -372,7 +440,7 @@ async def dire(code, joueur, genre, **m):
 async def essai_serveur():
     durees = gs.CONFIG["durees"]
     avant = dict(durees)
-    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
+    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, choix=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
     code = "GSOI"
     j = await asseoir(code, NOMS[:4])
     al = j["Al"]
@@ -485,7 +553,7 @@ async def essai_bots():
     """Les huit vrais jeux a la suite, joues par des bots, arretes par le temps et classes pour de vrai."""
     durees, graine = gs.CONFIG["durees"], random.getstate()
     avant, tick = dict(durees), serveur.BOT_TICK
-    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, pause=0.3, lancement=0.1)
+    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, choix=0.1, pause=0.3, lancement=0.1)
     serveur.BOT_TICK = 0.1
     code = "GSBO"
     chef = (await asseoir(code, ["Admin01"]))["Admin01"]
@@ -526,6 +594,7 @@ if __name__ == "__main__":
     essai_fin()
     essai_bonus()
     essai_objets_jeux()
+    essai_choix()
     essai_hasard(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
     asyncio.run(principal())
     print("Tout est bon." if not echecs else f"{echecs} échec(s).")

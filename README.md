@@ -207,6 +207,9 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
   10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
+- Choix du prochain jeu (phase `choix`, entre les vols et les mises, 15 s, config `choix`) : certaines pauses, la table vote, ou le dernier
+  ou le premier choisit entre trois jeux ; jamais à la première, toujours par vote pour le dernier jeu. Sans réponse, le hasard. L'objet
+  d'un jeu qui ne se jouera plus est échangé contre un objet qui sert partout.
 - Étoiles bonus : 2 critères tirés parmi ceux de `bonus_fin` à la fin (`stats` par joueur ; ceux d'un jeu viennent du champ `comptes` de son `X_rangs`) ; à trois ex aequo ou plus, le critère ne sort pas.
 - Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
 
@@ -975,7 +978,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
-node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60)
+node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
