@@ -76,6 +76,13 @@ async function attendreQue(test, delai, quoi) {
     await p.waitForFunction(() => document.querySelector('.rep-ba'));
     await p.evaluate(r => [...document.querySelectorAll('.rep-ba')].find(b => b.querySelector('.texte').textContent === r).click(), reponse);
   };
+  // Fin d'une révélation : on montre tout, on donne ses gorgées si on en a, on passe à la suite.
+  const passer = async (p, suite) => {
+    await lire(p, 'Tout montrer|' + suite, 'révélation');
+    await p.evaluate(() => { const b = [...document.querySelectorAll('#panneau button')].find(x => x.textContent === 'Tout montrer'); if (b) b.click(); });
+    if (await p.evaluate(() => { const t = document.querySelector('.don-tuile'); if (t) { t.click(); t.click(); } return !!t; })) await appuyer(p, '^Donner$');
+    await appuyer(p, suite);
+  };
   const rejoindre = async (p, code, nom) => {
     await p.goto(PAGE + '?salon=' + code);
     await p.fill('#pseudo', nom);
@@ -165,20 +172,21 @@ async function attendreQue(test, delai, quoi) {
   e = await phase('revelation', 1);
   await appuyer(A, 'Tout montrer');
   await A.waitForSelector('.don-tuile');
+  verifier(!/Question suivante/.test(await texte(A)), 'Alice donne ses gorgées avant de passer à la suite');
   await capture(A, '6-distribuer');
   await A.evaluate(() => { const t = [...document.querySelectorAll('.don-tuile')].find(x => /Bruno/.test(x.textContent)); t.click(); t.click(); });
   await appuyer(A, '^Donner$');
   await attendreQue(async () => (await ba()).gorgees[1] === 3, 10000, 'Bruno reçoit les gorgées d’Alice');
   verifier(true, 'le meilleur menteur donne ses 2 gorgées');
   for (let m = 2; m < 5; m++) {
-    await Promise.all(tous.map(async p => { await attendreQue(async () => /Tout montrer|Question suivante/.test(await texte(p)), 20000, 'révélation'); if (/Tout montrer/.test(await texte(p))) await appuyer(p, 'Tout montrer'); await appuyer(p, 'Question suivante'); }));
+    await Promise.all(tous.map(p => passer(p, 'Question suivante')));
     await phase('ecriture', m);
     await Promise.all(tous.map((p, i) => ecrire(p, 'mensonge ' + m + ' de ' + 'abcd'[i].repeat(5))));
     e = await phase('vote', m);
     await Promise.all(tous.map((p, i) => voter(p, i ? 'Mensonge ' + m + ' de aaaaa' : e.reponses.find(r => r.vraie).texte)));
     await phase('revelation', m);
   }
-  await Promise.all(tous.map(async p => { await attendreQue(async () => /Tout montrer|Voir le résultat/.test(await texte(p)), 20000, 'dernière révélation'); if (/Tout montrer/.test(await texte(p))) await appuyer(p, 'Tout montrer'); await appuyer(p, 'Voir le résultat'); }));
+  await Promise.all(tous.map(p => passer(p, 'Voir le résultat')));
   await attendreQue(async () => (await etat(code)).phase === 'fin', 20000, 'fin');
   await fermerResultat(A);
   const fin = await texte(A);
