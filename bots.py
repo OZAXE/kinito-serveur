@@ -1149,3 +1149,33 @@ def cerveau_telephone(etat, i, mem):
             a, k = random.choice(cands)
             return lent({"type": "td_voter", "album": a, "cible": k}, 3.0, 8.0)
     return None
+
+
+# =============================================================
+# LE PACTE (partager ou trahir)
+# Le bot ne lit que l etat public : la confiance, la cagnotte, et ce que
+# l autre lui a fait la derniere fois. Jamais la signature d en face.
+# =============================================================
+@jeu("pacte")
+def cerveau_pacte(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    if etat["phase"] == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "pa_suivant"}, 4.0, 8.0)
+    if etat["phase"] != "nego":
+        return None
+    if etat["indic"] == i:
+        if etat["pari"] is not None:
+            return None
+        return lent({"type": "pa_parier", "paire": random.randrange(len(etat["paires"])),
+                     "issue": random.choices(["partage", "trahison", "double"], [5, 4, 1])[0]}, 5.0, 14.0)
+    paire = next((p for p in etat["paires"] if i in p["joueurs"]), None)
+    if paire is None or str(i) in etat["choix"]:
+        return None
+    autre = next(j for j in paire["joueurs"] if j != i)
+    trahir = 0.25 + (0.3 if etat["confiance"][autre] == 0 else 0) + (0.02 * paire["cagnotte"] if paire["cagnotte"] > 12 else 0)
+    if etat["souvenirs"].get(f"{autre}>{i}") == "trahir":
+        trahir += 0.25
+    if etat["manche"] + 1 == etat["nb_manches"]:
+        trahir += 0.2
+    return lent({"type": "pa_signer", "choix": "trahir" if random.random() < trahir else "partager"}, 6.0, 16.0)

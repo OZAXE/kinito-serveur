@@ -28,6 +28,7 @@ import menteur
 import justepinte
 import quidenous
 import mime
+import pacte
 import loupgarou
 import pichenette
 import casino
@@ -46,6 +47,7 @@ tournee._D.update(deplacement_base=0.05, deplacement_par_joueur=0.01, deplacemen
                   deplacement_par_effet=0.0, duel_fin=0.05, apres_distribution=0.05)
 undercover.UC_DELAI_REVELATION = 0.05
 mime._D.update(equipes=0.05)      # le choix des equipes
+pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05)
 scrutin.DELAI_CLOTURE = 0.05
 casino.CS_DELAI_ROULETTE = 0.1
 casino.CS_DELAI_BJ_FIN = 0.1
@@ -174,6 +176,9 @@ PARTIES = {
     "mime": lambda: partie(
         "MIME", "mime", {"type": "mm_demarrer", "mots": 20}, 4,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "pacte": lambda: partie(
+        "PACT", "pacte", {"type": "pa_demarrer", "manches": 6}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),

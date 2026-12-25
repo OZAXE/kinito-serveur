@@ -1,0 +1,39 @@
+{
+  "_note": "Le Pacte : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/pacte_essai.py, « equilibre »). Durées en secondes.",
+  "joueurs": {"min": 3, "max": 12},
+  "manches": {"defaut": 10, "choix": [6, 10, 14]},
+  "delais": {
+    "nego": 45,
+    "premier": 15,
+    "scelle": 3,
+    "suspense": 3,
+    "decouverte": 5.5,
+    "bilan": 20,
+    "absent": 3,
+    "retour": 10,
+    "arrivee": 15,
+    "attente": 60
+  },
+  "cagnotte": {"base": 2, "par_coeur": 2},
+  "confiance": {"depart": 1, "max": 4, "points_fin": 3},
+  "indic": {"partage": 5, "trahison": 6, "double": 10},
+  "exploit": 20,
+  "clauses": {
+    "tous_les": 3,
+    "fois": 2,
+    "types": [
+      {"id": "gros", "titre": "Gros contrat", "texte": "Du lourd ce soir : négociez bien."},
+      {"id": "muet", "titre": "Sans un mot", "texte": "Interdit de parler : tout passe par les yeux."},
+      {"id": "jure", "titre": "Juré, craché", "texte": "Chacun jure à voix haute ce qu'il va faire. Rien ne l'oblige à tenir parole."},
+      {"id": "main", "titre": "La poignée de main", "texte": "Serrez-vous la main avant de signer."},
+      {"id": "temoins", "titre": "Devant témoins", "texte": "Toute la table a le droit de s'en mêler."}
+    ]
+  },
+  "gorgees": {
+    "trahi": 2,
+    "double": 3,
+    "sans_signature": 2,
+    "indic_rate": 1,
+    "fin_dernier": 3
+  }
+}

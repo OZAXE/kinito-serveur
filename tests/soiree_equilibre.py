@@ -33,7 +33,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import grande_soiree as gs
 
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
-          "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
+          "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20),
+          "pacte": (3, 12)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
 CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.5), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 

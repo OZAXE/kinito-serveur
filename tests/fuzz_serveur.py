@@ -60,6 +60,8 @@ TYPES = [
     # Le Mime du comptoir
     "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_abandonner", "mm_faute",
     "mm_retirer", "mm_suivant",
+    # Le Pacte
+    "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -131,6 +133,7 @@ DEMARRER = {
     "justepinte": {"type": "jp_demarrer", "manches": 5},
     "quidenous": {"type": "qn_demarrer", "manches": 5},
     "mime": {"type": "mm_demarrer", "mots": 20},
+    "pacte": {"type": "pa_demarrer", "manches": 6},
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},

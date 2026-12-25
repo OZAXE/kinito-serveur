@@ -116,6 +116,10 @@ from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, 
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
+from jeux.pacte import (
+    PA_JOUEURS_MAX, PA_JOUEURS_MIN, pa_arrivee, pa_demarrer, pa_etat_public, pa_instantane, pa_parti, pa_programmer,
+    pa_revenu, pa_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1648,6 +1652,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
         programmer=mm_programmer, etat_public=mm_etat_public,
         min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
+    "pacte": Jeu(
+        "pacte", "Le Pacte", "pacte-3d-jeu.html", "pa_demarrer", _prefixe("pa_"),
+        pa_demarrer, pa_traiter, pa_instantane,
+        joueur_parti=pa_parti, joueur_revenu=pa_revenu, arrivee=pa_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pa_minuteur",),
+        programmer=pa_programmer, etat_public=pa_etat_public,
+        min_joueurs=PA_JOUEURS_MIN, max_joueurs=PA_JOUEURS_MAX),
 }
 
 

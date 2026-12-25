@@ -154,7 +154,7 @@ async def essai_changement_de_jeu():
     verifier(info["jeu"] == "kinito" and isinstance(info["depuis"], int) and info["fini"] is False,
              "/salon donne depuis quand le jeu tourne")
 
-    ordre = ["casino", "kinito", "buckshot", "menteur", "undercover", "telephone", "justepinte", "quidenous", "tournee", "loupgarou", "pichenette", "mime", "beerbattle", "picolopoly", "casino"]
+    ordre = ["casino", "kinito", "buckshot", "menteur", "undercover", "telephone", "justepinte", "quidenous", "tournee", "loupgarou", "pichenette", "mime", "pacte", "beerbattle", "picolopoly", "casino"]
     for nom in ordre:
         if nom == "loupgarou":
             ugo = await entrer(code, "Ugo")      # le Loup-Garou se joue a 4 au moins
@@ -672,7 +672,7 @@ async def essai_retours_en_partie():
     print("Retour en partie : les autres le voient, et le minuteur repart toujours")
     await serveur.demarrage(StockageMemoire())
     for jeu, depart in (("undercover", "uc_demarrer"), ("justepinte", "jp_demarrer"), ("quidenous", "qn_demarrer"),
-                        ("telephone", "td_demarrer"), ("mime", "mm_demarrer"), ("loupgarou", "lg_demarrer")):
+                        ("telephone", "td_demarrer"), ("mime", "mm_demarrer"), ("loupgarou", "lg_demarrer"), ("pacte", "pa_demarrer")):
         code = (await serveur.creer_salon())["code"]
         assis = [await entrer(code, n) for n in ("Lea", "Max", "Zoe", "Tom")]
         await envoyer(code, assis[0][0], {"type": depart})

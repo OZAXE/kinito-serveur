@@ -13,6 +13,7 @@ const JEUX = {
   casino: { min: 1, lancer: 'Ouvrir le casino' }, undercover: { min: 3 }, conquete: { min: 2 },
   justepinte: { min: 2, lancer: 'Démarrer le quiz' }, quidenous: { min: 3 }, tournee: { min: 2 },
   mime: { min: 4 }, loupgarou: { min: 4 }, pichenette: { min: 2, lancer: 'Coup d’envoi' },
+  pacte: { min: 3 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps
