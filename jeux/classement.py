@@ -63,7 +63,7 @@ def _exploits(jeu, etat):
         if e.name != "jeux.objets":
             raise
         return {}
-    return objets.exploits(jeu, etat)
+    return objets.exploits(jeu, etat) if hasattr(objets, "exploits") else {}
 
 
 def _etat_suivi(code_salon):

@@ -164,6 +164,23 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
 - Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
 
+## Grande Soirée (préfixe `gs_`)
+
+Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secrets, défis, étoiles, vols, objets, un vainqueur.
+`grande_soiree.py` : les règles (moteur pur, joueurs connus par leur prénom). `grande_soiree_config.json` : tous les chiffres et
+les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegardée comme l'Enquête, mais qui tient UNE table ; sa
+`Regie` lance, arrête et ferme les jeux. `jeux/classement.py` rend le classement, `jeux/objets.py` tient les objets propres aux jeux.
+
+- Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, puis `pause` de nouveau, et `final`.
+- Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
+- `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
+- Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
+  elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
+- Les pièces d'un pari ne bougent qu'au podium, pour que la mise reste secrète. Un vol prend aussi les pièces misées.
+- Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
+  sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Après le dernier jeu, les pièces deviennent des étoiles.
+- Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
