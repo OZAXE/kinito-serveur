@@ -82,7 +82,7 @@ async function tester(nav, jeu) {
   await cliquerTexte(p.mainFrame(), /^Fermer$/);
   const lance = await attendreQue(async () => {
     if ((await etat(code)).en_partie) return true;
-    await cliquerTexte(p.mainFrame(), /D.marrer la partie|D.marrer le quiz|Ouvrir le casino|Lancer la partie|Coup d.envoi/);
+    await cliquerTexte(p.mainFrame(), /D.marrer la partie|D.marrer le quiz|Ouvrir le casino|Lancer la partie|Coup d.envoi|Allumer la m.che/);
     await attendre(1500);
     await cliquerTexte(p.mainFrame(), /^Remplacer$/);
     return false;
