@@ -164,6 +164,26 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
 - Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
 
+## Grande Soirée (préfixe `gs_`)
+
+Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secrets, défis, étoiles, vols, objets, un vainqueur.
+`grande_soiree.py` : les règles (moteur pur, joueurs connus par leur prénom). `grande_soiree_config.json` : tous les chiffres et
+les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegardée comme l'Enquête, mais qui tient UNE table ; sa
+`Regie` lance, arrête et ferme les jeux. `jeux/classement.py` rend le classement, `jeux/objets.py` tient les objets propres aux jeux.
+
+- Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, puis `pause` de nouveau, et `final`.
+- Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
+- `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
+- Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
+  elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
+- Les pièces d'un pari ne bougent qu'au podium, pour que la mise reste secrète. Un vol prend aussi les pièces misées.
+- Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
+  sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Après le dernier jeu, les pièces deviennent des étoiles.
+- Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
+  sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
+  10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
+- Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -884,6 +904,7 @@ python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
 python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
+python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h

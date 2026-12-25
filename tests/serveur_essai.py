@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import uvicorn
 
+import grande_soiree
 import serveur
 
 serveur.DELAI_SILENCE = float(os.environ.get("DELAI_SILENCE", "12"))
@@ -375,12 +376,44 @@ import enquete  # noqa: E402
 # 15 s), le test solo echouait par malchance une fois sur vingt.
 enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
 
+# Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM (secondes) raccourcissent une soiree a regarder ou a tester.
+for _nom in ("jeu", "pause", "podium"):
+    if os.environ.get("GS_" + _nom.upper()):
+        grande_soiree.CONFIG["durees"][_nom] = float(os.environ["GS_" + _nom.upper()])
+        if _nom == "jeu":
+            for _jeu in grande_soiree.CONFIG["jeux"].values():
+                _jeu.pop("duree", None)
+
 if os.environ.get("ENQ_RAPIDE"):
     for v in enquete.CONFIG["vitesses"].values():
         v["timer_consultation"] = 6
         v["delai_sabotage"] = 3
     enquete.CONFIG["sabotage"]["delai_annonce"] = [1, 2]
     enquete.CONFIG["sabotage"]["delai_publication"] = [1, 2]
+
+
+@serveur.app.get("/test/gs_objet/{code}/{nom}/{objet}")
+async def gs_objet(code: str, nom: str, objet: str):
+    """Grande Soiree : met cet objet, et lui seul, dans la poche du joueur."""
+    couche = serveur.couches.get(serveur.soiree_de(code), {}).get("gs")
+    joueur = next((j for j in (serveur.salons.get(code) or {}).get("joueurs", []) if j["nom"] == nom), None)
+    if couche is None or joueur is None:
+        return {"ok": False}
+    async with serveur.verrou_soiree(serveur.soiree_de(code)):
+        for p in couche.etat["j"].values():
+            if p["nom"] == nom:
+                p["objets"], p["objet"] = [objet], None
+        await couche._montrer(serveur._contexte(serveur.soiree_de(code), couche), nom)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/gs_finir/{code}")
+async def gs_finir(code: str):
+    """Grande Soiree : le jeu en cours s arrete et se classe tout de suite."""
+    from jeux import classement
+    async with serveur.verrou(serveur.salons[code]):
+        await classement.forcer(code)
+    return {"ok": True}
 
 
 @serveur.app.get("/test/pe/{code}/{nom}/{n}")
