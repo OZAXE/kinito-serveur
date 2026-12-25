@@ -1428,3 +1428,49 @@ def cerveau_poste(etat, i, mem):
     if phase == "vengeance" and i in _attendus(etat):
         return dire("accuser", 3.0, 8.0, cible=random.choice([j for j in autres if j not in s["arretes"]]))
     return None
+
+
+# =============================================================
+# LE CASSE (braquer ensemble, puis se partager le butin)
+# Le bot lit ce qu il verrait a l ecran : les postes, les roles, SES reperages, SON
+# objectif. Il se sert parfois, et vise un lot qu il a une chance d avoir.
+# =============================================================
+@jeu("casse")
+def cerveau_casse(etat, i, mem):
+    from casse import _attendus, ca_etat_public, ca_prive
+    phase = etat["phase"]
+    if i >= etat["nb_joueurs"]:
+        return None
+    if phase == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "ca_suivant"}, 4.0, 9.0)
+    if i not in _attendus(etat):
+        return None
+    prive, public = ca_prive(etat, i), ca_etat_public(etat, 0)
+    objectif = prive["objectif"] or {"id": None, "joueur": None, "genre": None}
+    if phase == "salle":
+        if etat["postes"][i] is None:
+            return lent({"type": "ca_placer", "obstacle": _ca_poste(public, prive, i)}, 4.0, 12.0)
+        p = {"klepto": 0.8, "martyr": 0, "taupe": 0.5}.get(objectif["id"], 0.25)
+        return lent({"type": "ca_choisir", "choix": "servir" if random.random() < p else "bosser"}, 3.0, 8.0)
+    if phase == "fouille":
+        doutes = {j: random.uniform(0, 0.3) for j in range(etat["nb_joueurs"]) if j != i and etat["dedans"][j]}
+        for o in (o for t in etat["traces"] for o in t["obstacles"]):
+            for j in o["qui"]:
+                if j in doutes:
+                    doutes[j] += o["voleurs"] / len(o["qui"])
+        return lent({"type": "ca_montrer", "cible": max(doutes, key=doutes.get, default=-1)}, 6.0, 14.0)
+    if objectif["id"] == "calme" and etat["sacs"][i]:
+        return lent({"type": "ca_montrer", "cible": -1}, 3.0, 9.0)
+    voulus = {x["id"]: x["valeur"] * random.uniform(0.5, 1.5) + 4 * (x["genre"] == objectif["genre"]) for x in etat["table"]}
+    return lent({"type": "ca_montrer", "cible": max(voulus, key=voulus.get, default=-1)}, 4.0, 11.0)
+
+
+def _ca_poste(public, prive, i):
+    """L obstacle ou il manque le plus de monde, sa specialite d abord."""
+    notes = []
+    besoins = {x["obstacle"]: x["besoin"] for x in prive["indices"]}
+    for k, o in enumerate(public["obstacles"]):
+        la = sum(2 if public["roles"][j]["type"] == o["type"] else 1 for j, p in enumerate(public["postes"]) if p == k)
+        voulu = besoins.get(k, len(public["joueurs"]) / len(public["obstacles"]))
+        notes.append((voulu - la + 1.5 * (public["roles"][i]["type"] == o["type"]) + random.uniform(0, 0.8), k))
+    return max(notes)[1]

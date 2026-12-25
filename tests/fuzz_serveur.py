@@ -64,6 +64,8 @@ TYPES = [
     "ba_demarrer", "ba_ecrire", "ba_voter", "ba_suivant", "ba_distribuer",
     # Le Pacte
     "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
+    # Le Casse
+    "ca_demarrer", "ca_placer", "ca_choisir", "ca_montrer", "ca_suivant",
     # Le Poste-frontiere
     "po_demarrer", "po_pret", "po_au_suivant", "po_verifier", "po_denoncer", "po_cocher", "po_juger", "po_accuser", "po_suivant",
     # Les Epreuves eclair
@@ -161,6 +163,7 @@ DEMARRER = {
     "eclair": {"type": "ec_demarrer", "epreuves": 5},
     "bourse": {"type": "br_demarrer", "seances": 8},
     "poste": {"type": "po_demarrer", "mode": "court"},
+    "casse": {"type": "ca_demarrer", "coups": 3},
 }
 
 
