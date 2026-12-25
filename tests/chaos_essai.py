@@ -103,6 +103,7 @@ DEM = {
     "petitbac": [{"type": "pb_demarrer", "manches": 4}],
     "eclair": [{"type": "ec_demarrer", "epreuves": 5}],
     "bourse": [{"type": "br_demarrer", "seances": 8}],
+    "poste": [{"type": "po_demarrer", "mode": m} for m in ("court", "tous")],
 }
 PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur": "mt_", "casino": "cs_", "undercover": "uc_", "telephone": "td_",
            "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_", "mime": "mm_",
@@ -112,7 +113,8 @@ PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur
            "petitbac": "pb_",
            "pacte": "pa_",
            "eclair": "ec_",
-           "bourse": "br_"}
+           "bourse": "br_",
+           "poste": "po_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter", "tr_distribuer", "tr_duel"], "pichenette": ["pf_objet"]}
 
 

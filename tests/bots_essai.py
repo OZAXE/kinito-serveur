@@ -38,6 +38,7 @@ import undercover
 import petitbac
 import scrutin
 import encheres
+import poste
 import eclair
 import bourse
 
@@ -57,6 +58,7 @@ bombe._M.update(min=0.3, mode=0.6, max=1, grace=[0.05, 0.1], rab=0.2)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05)
 bourse._D.update(scelle=0.05, cloture=0.05)
 scrutin.DELAI_CLOTURE = 0.05
+poste._D.update(guichet_minimum=0)
 petitbac._D.update(lettre=0.05, ecriture=3, bac=0.5, reseau=0.05, vote=2)
 casino.CS_DELAI_ROULETTE = 0.1
 casino.CS_DELAI_BJ_FIN = 0.1
@@ -255,6 +257,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
     "bourse": lambda: partie(
         "BOUR", "bourse", {"type": "br_demarrer", "seances": 8}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "poste": lambda: partie(
+        "POST", "poste", {"type": "po_demarrer", "mode": "court"}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 

@@ -783,6 +783,30 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Gorgées : le dernier de l'épreuve en boit 1, le dernier de chaque manche de cinq en boit 2 de plus.
 - Un retardataire entre entre deux épreuves, avec les points du dernier des présents.
 
+## Le Poste-frontière (un Douanier contre toute la file, préfixe `po_`)
+
+- 4 à 10 joueurs, page `poste-3d-jeu.html`, identifiant `poste`. Règles dans `poste.py`, chiffres dans `poste_config.json`, identités
+  inventées dans `poste_passeports.py`. Chacun est Douanier à son tour, les autres passent au guichet et répondent à voix haute.
+- `po_demarrer` : `mode` = `tous` (une fois chacun, défaut), `court` (4 Douaniers tirés au sort), `double`, ou `soiree` (nombre de
+  services selon la table, pour un quart d'heure de Grande Soirée). Un service dure environ 3 min à 8.
+- File de 3 à 9 personnes (`roles` dans la config) : contrebandiers (3 lignes sur 6 illisibles, ils inventent), complice (connaît les
+  contrebandiers, veut être arrêté), indic à partir de 7 joueurs (connaît un contrebandier), et des voyageurs. Autant
+  d'arrestations au plus que de contrebandiers.
+- Phases (`po_etat.phase`) : `papiers` (25 s, 45 au premier service), `guichet` (20 s par personne), `courrier` (10 s), `verdict` (35 s),
+  `vengeance` (15 s, seulement si un contrebandier est arrêté et l'indic libre), `bilan` (25 s), `fin` ; `attente` à moins de 4 présents.
+- Actions, toutes avec `service` : `po_pret`, `po_au_suivant` (`joueur`), `po_verifier` (`joueur`, `champ`), `po_denoncer` (`cible` ou
+  `null`), `po_cocher` et `po_juger` (`cibles`), `po_accuser` (`cible`), `po_suivant`.
+- Le registre (`po_verifier`) donne la vraie valeur à toute la table. Une réponse fausse ne prouve rien : un voyageur a le droit de
+  mentir, il gagne 2 points s'il est arrêté.
+- Lettre anonyme : chaque personne de la file peut en écrire une. Le Douanier n'en voit que le nombre, au verdict. Contre un
+  contrebandier : 1 point (sauf pour le complice) ; contre un innocent : 1 gorgée.
+- Points : contrebandier passé 3, complice arrêté 3, voyageur arrêté 2, indic 2 si son contrebandier est pris sans que lui soit arrêté ni
+  démasqué. Douanier : 2 à 4 par contrebandier arrêté selon la table, -1 par innocent. `poste_essai.py` affiche l'équilibre des rôles.
+- Secrets : `po_etat` ne contient ni rôle, ni ligne de passeport, ni auteur de lettre. Chacun reçoit sa part dans `po_prive`. Écrire une
+  lettre ne prévient personne d'autre, sinon la table verrait qui vient d'écrire.
+- Douanier absent : on l'attend 10 s, puis un autre prend sa place et il passera plus tard. Un absent est rappelé une fois, en dernier.
+- Grande Soirée : objet `poste_papier` (secret : sa lettre compte triple), exploits : service sans erreur, ou deux passages en contrebande.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -1091,6 +1115,7 @@ python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes,
 python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
 python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
 python tests/encheres_essai.py 300       # Les Enchères : thèmes, enchères, défi, comptage, vote, gorgées, absents
+python tests/poste_essai.py 150           # Le Poste-frontière : rôles, secrets, guichet, lettres, verdict, absents, équilibre
 python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
 python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
 python tests/bourse_essai.py 300         # La Bourse du comptoir : ordres, rumeurs, krach, non-fuite des tuyaux, et l'équilibre (personne ne s'envole, mentir se dose)
@@ -1143,6 +1168,7 @@ node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 tél�
 node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
 node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer
 node tests/encheres_navigateur.js [captures]  # Les Enchères : 4 puis 5 téléphones, défi, comptage, vote, retardataire, Rejouer
+node tests/poste_navigateur.js [captures]  # Le Poste-frontière : 7 téléphones, secrets à l'écran, registre, lettres, verdict
 node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
 node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
 node tests/bourse_navigateur.js [captures] # La Bourse du comptoir : 4 puis 5 téléphones, tuyaux secrets, ordres, rumeur, krach annoncé, Rejouer

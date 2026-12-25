@@ -1384,3 +1384,47 @@ def _br_cave(etat, i, tuyaux):
             cave[b] += 1
             argent -= prix[b]
     return cave
+
+
+# LE POSTE-FRONTIERE (un Douanier contre toute la file)
+# Un bot ne parle pas : Douanier, il laisse a chacun le temps de repondre et
+# suit surtout les lettres. Dans la file, il ne lit que son propre secret.
+# =============================================================
+@jeu("poste")
+def cerveau_poste(etat, i, mem):
+    from poste import CHAMPS, _attendus, _compter_lettres, po_prive
+    s, phase = etat["s"], etat["phase"]
+    if i >= etat["nb_joueurs"] or s is None:
+        return None
+    service = etat["service"] + 1
+
+    def dire(quoi, mini, maxi, **m):
+        return lent({"type": "po_" + quoi, "service": service, **m}, mini, maxi)
+    if phase == "papiers" and i in _attendus(etat):
+        return dire("pret", 4.0, 9.0)
+    if phase == "bilan" and not etat["suivants"][i]:
+        return dire("suivant", 6.0, 10.0)
+    if i == s["douanier"]:
+        if phase == "guichet":
+            j = s["au_guichet"]
+            if s["verifications"] and random.random() < 0.25 and not any(v["joueur"] == j for v in s["verifiees"]):
+                return dire("verifier", 6.0, 10.0, joueur=j, champ=random.choice(list(CHAMPS)))
+            return dire("au_suivant", 14.0, 19.0, joueur=j)
+        if phase == "verdict":
+            lettres = _compter_lettres(s)
+            suspects = sorted(s["file"], key=lambda j: -lettres.get(str(j), 0) - random.random() * 2)
+            return dire("juger", 8.0, 16.0, cibles=suspects[:s["arrestations"]])
+        return None
+    if i not in s["file"]:
+        return None
+    autres = [j for j in s["file"] if j != i]
+    if phase in ("guichet", "courrier") and str(i) not in s["lettres"]:
+        if phase == "guichet" and i not in s["vus"]:
+            return None
+        prive = po_prive(etat, i)
+        if prive["role"] == "indic":
+            return dire("denoncer", 1.0, 5.0, cible=prive["sait"][0])
+        return dire("denoncer", 1.0, 5.0, cible=random.choice(autres) if random.random() < 0.6 else None)
+    if phase == "vengeance" and i in _attendus(etat):
+        return dire("accuser", 3.0, 8.0, cible=random.choice([j for j in autres if j not in s["arretes"]]))
+    return None

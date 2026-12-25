@@ -20,6 +20,7 @@ const JEUX = {
   pacte: { min: 3 },
   eclair: { min: 2 },
   bourse: { min: 3 },
+  poste: { min: 4 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps
