@@ -8,6 +8,7 @@
     "arret_max": 240,
     "fin_jeu": 8,
     "podium": 25,
+    "vols": 20,
     "pause": 60,
     "lancement": 5,
     "rejouer_min": 300
@@ -15,6 +16,7 @@
   "pieces_depart": 10,
   "gains": [10, 8, 6, 5, 4, 3, 2, 1],
   "gain_dernier_jeu": 2,
+  "etoile_dernier_jeu": 1,
   "prime_leader": 3,
   "paris": {
     "moitie": 2,
@@ -41,7 +43,7 @@
   "evenements": {
     "nombre": {"4": 1, "6": 2, "8": 2},
     "types": {
-      "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Pendant cette pause, les étoiles se volent.", "vol_etoile": true}
+      "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Avant les mises, les étoiles se volent.", "vol_etoile": true}
     }
   },
   "bonus_fin": {
