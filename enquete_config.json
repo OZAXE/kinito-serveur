@@ -35,7 +35,8 @@
     "encheres":   {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
     "petitbac":   {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
     "pacte":      {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
-    "eclair":     {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1}
+    "eclair":     {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
+    "poste":      {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1}
   },
   "indices_par_heure_max": 2,
   "bonus_alea": 0.25,

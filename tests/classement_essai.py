@@ -24,6 +24,7 @@ import baratin
 import bots
 import encheres
 import eclair
+import poste
 import justepinte
 import menteur
 import mime
@@ -52,6 +53,7 @@ encheres._D.update({c: 0.1 for c in encheres._D})
 petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1, controle_joueur=0, vote=0.1, resultat=0.1, absent=0.05,
                    retour=0.1, arrivee=0.2, apres_distribution=0.1)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05, bilan=0.1, absent=0.05)
+poste._D.update({c: 0.05 for c in poste._D})
 eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 
 ECHECS = []
@@ -72,6 +74,7 @@ DEMARRAGES = {
     "petitbac": ({"type": "pb_demarrer", "manches": 10}, 3, 12),
     "pacte": ({"type": "pa_demarrer", "manches": 14}, 3, 12),
     "eclair": ({"type": "ec_demarrer"}, 2, 8),
+    "poste": ({"type": "po_demarrer"}, 4, 10),
 }
 
 
@@ -491,6 +494,23 @@ async def essai_encheres():
     verifier(r["classement"][3]["detail"] == "-1 point, 0 enchère réussie", "un score negatif se lit bien")
 
 
+async def essai_poste():
+    print("Le Poste-frontiere")
+    salon = await lancer("POS1", "poste", 7)
+    etat = salon["etat"]
+    etat.update(points=[4, 4, -1, 4, 0, 0, 0], passages=[1, 2, 0, 1, 0, 0, 0], parfaits=[0, 0, 0, 1, 0, 0, 0], phase="bilan",
+                suivants=[False] * 7, echeance=time.time() + 100)
+    await arreter("POS1")
+    verifier("POS1" not in RESULTATS and len(etat["ordre"]) == 1, "le service en cours devient le dernier")
+    for i in range(7):
+        await agir("POS1", i, {"type": "po_suivant", "service": 1})
+    lignes = {x["nom"]: x for x in RESULTATS["POS1"][0]["classement"]}
+    verifier([lignes[f"J{i}"]["place"] for i in range(4)] == [2, 1, 7, 2], "a egalite de points, le plus de coups reussis devant")
+    verifier(lignes["J1"]["exploit"] == "Passé 2 fois en contrebande" and "sans une erreur" in lignes["J3"]["exploit"]
+             and lignes["J0"]["exploit"] is None, "exploits : passer deux fois, ou un service sans erreur")
+    verifier(lignes["J2"]["detail"] == "-1 point" and lignes["J1"]["comptes"] == {"poste": 2}, "detail et critere bonus")
+
+
 async def essai_sans_suivi():
     print("Hors Grande Soiree")
     for jeu in DEMARRAGES:
@@ -504,7 +524,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste):
         await essai()
     essai_cumul()
     await essai_force()

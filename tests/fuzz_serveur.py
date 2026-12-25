@@ -65,6 +65,7 @@ TYPES = [
     # Le Pacte
     "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
     # Les Epreuves eclair
+    "po_demarrer", "po_pret", "po_au_suivant", "po_verifier", "po_denoncer", "po_cocher", "po_juger", "po_accuser", "po_suivant",
     "ec_demarrer", "ec_score", "ec_suivant", "ec_direct",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
@@ -154,6 +155,7 @@ DEMARRER = {
     "bombe": {"type": "bo_demarrer", "bombes": 10},
     "encheres": {"type": "en_demarrer", "lots": 6},
     "eclair": {"type": "ec_demarrer", "epreuves": 5},
+    "poste": {"type": "po_demarrer", "mode": "court"},
 }
 
 

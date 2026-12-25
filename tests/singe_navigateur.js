@@ -23,7 +23,8 @@ const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2
   encheres: 3,
   petitbac: 3,
   pacte: 3,
-  eclair: 3 };
+  eclair: 3,
+  poste: 4 };
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));

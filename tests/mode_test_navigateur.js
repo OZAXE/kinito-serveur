@@ -23,6 +23,7 @@ const PAGES = {
   petitbac: 'petitbac-3d-jeu.html',
   pacte: 'pacte-3d-jeu.html',
   eclair: 'eclair-3d-jeu.html',
+  poste: 'poste-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)
