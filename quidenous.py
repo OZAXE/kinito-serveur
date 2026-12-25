@@ -198,8 +198,10 @@ def qn_vote(etat, i):
     v = etat["votes"].get(str(i))
     if v is None:
         return None
-    return {"type": "qn_vote", "index": i, "cible": v["cible"], "pari": v["pari"],
-            "secours": etat["secours"].get(str(i))}
+    vote = {"type": "qn_vote", "index": i, "cible": v["cible"], "pari": v["pari"]}
+    if str(i) in etat["secours"]:
+        vote["secours"] = etat["secours"][str(i)]
+    return vote
 
 
 # =============================================================
