@@ -41,6 +41,7 @@ const JEUX = {
   pacte: { page: 'pacte-3d-jeu.html', bots: 3, tours: 0, attente: 3000, vue: [-0.7, 1.5, 2.9, 0, 0.25, -0.1, 42] },
   // En partie, le mini-jeu couvre la scène : photo dans la salle d'attente, où les colonnes sont déjà montées.
   eclair: { page: 'eclair-3d-jeu.html', bots: 3, tours: 0, salle: true, vue: [-0.7, 2.1, 6.0, 0, 2.02, 0, 40] },
+  bourse: { page: 'bourse-3d-jeu.html', bots: 4, tours: 0, attente: 3000, vue: [-1.5, 1.3, 3.1, -0.1, 0.85, 0, 46] },
 };
 // Les jeux « En parallèle » n'ont pas de table : ils ont leur propre prise de vue (plus bas).
 const PARALLELES = { enquete: photographierEnquete, bingo: photographierBingo, tirage: photographierTirage };
