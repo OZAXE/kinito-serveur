@@ -94,6 +94,7 @@ DEM = {
     "justepinte": [{"type": "jp_demarrer", "manches": 5}], "quidenous": [{"type": "qn_demarrer", "manches": 5}],
     "mime": [{"type": "mm_demarrer", "mots": 20}],
     "baratin": [{"type": "ba_demarrer", "manches": 5}],
+    "pacte": [{"type": "pa_demarrer", "manches": 6}],
     "tournee": [{"type": "tr_demarrer", "tours": 5}],
     "loupgarou": [{"type": "lg_demarrer"}, {"type": "lg_demarrer", "capitaine": True, "speciaux": "TOUS"}, {"type": "lg_demarrer", "capitaine": True, "speciaux": "HASARD"}],
     "pichenette": [{"type": "pf_demarrer", "buts": 3, "mode": m} for m in ("classique", "objets")],
@@ -106,7 +107,8 @@ PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur
            "baratin": "ba_",
            "bombe": "bo_",
            "encheres": "en_",
-           "petitbac": "pb_"}
+           "petitbac": "pb_",
+           "pacte": "pa_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter", "tr_distribuer", "tr_duel"], "pichenette": ["pf_objet"]}
 
 

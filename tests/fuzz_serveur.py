@@ -62,6 +62,8 @@ TYPES = [
     "mm_retirer", "mm_suivant",
     # Le Baratin
     "ba_demarrer", "ba_ecrire", "ba_voter", "ba_suivant", "ba_distribuer",
+    # Le Pacte
+    "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -143,6 +145,7 @@ DEMARRER = {
     "mime": {"type": "mm_demarrer", "mots": 20},
     "baratin": {"type": "ba_demarrer", "manches": 5},
     "petitbac": {"type": "pb_demarrer", "manches": 4},
+    "pacte": {"type": "pa_demarrer", "manches": 6},
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},

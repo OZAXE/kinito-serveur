@@ -87,7 +87,8 @@
       "baratin": {"titre": "Le baratineur", "texte": "Le plus de joueurs piégés au Baratin"},
       "bombe": {"titre": "Le démineur", "texte": "Le plus de mots trouvés à La Bombe"},
       "encheres": {"titre": "La grande gueule", "texte": "Le plus d'enchères réussies aux Enchères"},
-      "petitbac": {"titre": "L'original", "texte": "Le plus de réponses uniques au Petit Bac"}
+      "petitbac": {"titre": "L'original", "texte": "Le plus de réponses uniques au Petit Bac"},
+      "pacte": {"titre": "Le Judas", "texte": "Le plus de trahisons réussies au Pacte"}
     }
   },
   "jeux": {
@@ -102,7 +103,8 @@
     "baratin": {"rythme": "calme", "equipes": false, "finale": true},
     "bombe": {"rythme": "gros", "equipes": false, "finale": true},
     "encheres": {"rythme": "calme", "equipes": false, "finale": true},
-    "petitbac": {"rythme": "calme", "equipes": false, "finale": true}
+    "petitbac": {"rythme": "calme", "equipes": false, "finale": true},
+    "pacte": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -155,7 +157,9 @@
         "4": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
         "6": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 3},
         "8": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
-        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 1}}}
+        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 1}}},
+      "pacte": {"manches": 14, "doses": {
+        "3": {"trahi": 0, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 0}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -220,7 +224,11 @@
         "5": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 1, "fin_dernier": 2},
         "6": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 0, "fin_dernier": 3},
         "8": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
-        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 2, "fin_dernier": 1}}}
+        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 2, "fin_dernier": 1}}},
+      "pacte": {"manches": 14, "doses": {
+        "3": {"trahi": 0, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 1},
+        "8": {"trahi": 0, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 2},
+        "10": {"trahi": 0, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 3}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -296,7 +304,10 @@
         "3": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 1, "fin_dernier": 3},
         "4": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 2, "fin_dernier": 1},
         "5": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 2, "fin_dernier": 3},
-        "6": {"refusee": 1, "fausse_alerte": 0, "dernier": 1, "bac_distribue": 1, "fin_dernier": 1}}}
+        "6": {"refusee": 1, "fausse_alerte": 0, "dernier": 1, "bac_distribue": 1, "fin_dernier": 1}}},
+      "pacte": {"manches": 14, "doses": {
+        "3": {"trahi": 1, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 0},
+        "10": {"trahi": 1, "double": 1, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 2}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -374,7 +385,14 @@
         "4": {"refusee": 2, "fausse_alerte": 2, "dernier": 1, "bac_distribue": 3, "fin_dernier": 1},
         "5": {"refusee": 2, "fausse_alerte": 2, "dernier": 2, "bac_distribue": 1, "fin_dernier": 2},
         "6": {"refusee": 3, "fausse_alerte": 1, "dernier": 2, "bac_distribue": 1, "fin_dernier": 2},
-        "8": {"refusee": 2, "fausse_alerte": 2, "dernier": 2, "bac_distribue": 1, "fin_dernier": 3}}}
+        "8": {"refusee": 2, "fausse_alerte": 2, "dernier": 2, "bac_distribue": 1, "fin_dernier": 3}}},
+      "pacte": {"manches": 14, "doses": {
+        "3": {"trahi": 1, "double": 2, "sans_signature": 1, "indic_rate": 1, "fin_dernier": 2},
+        "4": {"trahi": 1, "double": 2, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 2},
+        "5": {"trahi": 2, "double": 2, "sans_signature": 2, "indic_rate": 1, "fin_dernier": 2},
+        "6": {"trahi": 2, "double": 2, "sans_signature": 2, "indic_rate": 0, "fin_dernier": 2},
+        "8": {"trahi": 1, "double": 3, "sans_signature": 1, "indic_rate": 0, "fin_dernier": 2},
+        "10": {"trahi": 2, "double": 3, "sans_signature": 2, "indic_rate": 0, "fin_dernier": 2}}}
     }}
   }
 }

@@ -34,7 +34,8 @@ jobs:
                alertes_navigateur, beerbattle_navigateur, kinito_buckshot_navigateur,
                bombe_navigateur,
                encheres_navigateur,
-               petitbac_navigateur]
+               petitbac_navigateur,
+               pacte_navigateur]
     steps:
       - uses: actions/checkout@v5
       - name: Site publié (table-de-jeu, main)

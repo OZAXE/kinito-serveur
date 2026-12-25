@@ -129,6 +129,10 @@ from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
 )
+from jeux.pacte import (
+    PA_JOUEURS_MAX, PA_JOUEURS_MIN, pa_arrivee, pa_demarrer, pa_etat_public, pa_instantane, pa_parti, pa_programmer,
+    pa_revenu, pa_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1689,6 +1693,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pb_minuteur",),
         programmer=pb_programmer, etat_public=pb_etat_public,
         min_joueurs=PB_JOUEURS_MIN, max_joueurs=PB_JOUEURS_MAX),
+    "pacte": Jeu(
+        "pacte", "Le Pacte", "pacte-3d-jeu.html", "pa_demarrer", _prefixe("pa_"),
+        pa_demarrer, pa_traiter, pa_instantane,
+        joueur_parti=pa_parti, joueur_revenu=pa_revenu, arrivee=pa_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pa_minuteur",),
+        programmer=pa_programmer, etat_public=pa_etat_public,
+        min_joueurs=PA_JOUEURS_MIN, max_joueurs=PA_JOUEURS_MAX),
 }
 
 

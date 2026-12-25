@@ -35,7 +35,8 @@ LENTEUR = {"kinito": 3.5, "buckshot": 4.0, "beerbattle": 5.0, "menteur": 2.8,
            "baratin": 2.6,
            "bombe": 1.0,
            "encheres": 1.0,
-           "petitbac": 1.1}
+           "petitbac": 1.1,
+           "pacte": 2.2}
 PAUSE = 150           # entre deux jeux : podium, mises, et le temps de se resservir
 ECART_JEU = 2.0       # un jeu seul peut s ecarter de ce facteur, la soiree entiere de 25 %
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "grande_soiree_config.json"), encoding="utf-8") as _f:
@@ -49,7 +50,8 @@ PREFIXE = {"kinito": "demarrer", "buckshot": "bt_demarrer", "beerbattle": "bb_de
            "baratin": "ba_demarrer",
            "bombe": "bo_demarrer",
            "encheres": "en_demarrer",
-           "petitbac": "pb_demarrer"}
+           "petitbac": "pb_demarrer",
+           "pacte": "pa_demarrer"}
 
 
 def fin_de_manche(jeu, e):
@@ -61,7 +63,8 @@ def fin_de_manche(jeu, e):
             "baratin": e["phase"] == "revelation",
             "bombe": e["phase"] == "explosion",
             "encheres": e["phase"] == "resultat",
-            "petitbac": e["phase"] in ("resultat", "lettre")}[jeu]
+            "petitbac": e["phase"] in ("resultat", "lettre"),
+            "pacte": e["phase"] == "bilan"}[jeu]
 
 
 _voter = bots.CERVEAUX["quidenous"]
@@ -163,7 +166,7 @@ async def une_partie(jeu, n, niveau, graine, reste):
         await asyncio.sleep(0.2)
     if jeu == "beerbattle":
         c.bu = [a + b for a, b in zip(c.bu, e["bues"])]
-    if jeu in ("menteur", "justepinte", "quidenous", "undercover", "mime", "baratin", "bombe", "encheres", "petitbac"):
+    if jeu in ("menteur", "justepinte", "quidenous", "undercover", "mime", "baratin", "bombe", "encheres", "petitbac", "pacte"):
         c.bu = [a + b for a, b in zip(c.bu, e["gorgees"])]
     if jeu == "menteur" and not e["doses"]["balle"]:
         c.bu = [b + (0 if v else CUL_SEC) for b, v in zip(c.bu, e["vivants"])]

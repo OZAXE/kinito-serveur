@@ -127,6 +127,10 @@ async def etat(code: str):
         "pb": {k: e.get(k) for k in ("manche", "tirage", "reponses", "groupes", "rejets", "votes", "points", "gorgees",
                                      "uniques", "secours", "resultat", "final", "echeance", "bac", "nb_manches")}
               if salon.get("jeu") == "petitbac" else None,
+        # Le Pacte : paires, signatures et comptes, pour jouer depuis les pages.
+        "pa": {k: e.get(k) for k in ("manche", "nb_manches", "paires", "devoiles", "choix", "indic", "pari", "points",
+                                     "confiance", "gorgees", "clause", "suivants")}
+              if salon.get("jeu") == "pacte" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),

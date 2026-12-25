@@ -37,7 +37,8 @@ BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur"
           "baratin": (3, 12),
           "bombe": (3, 12),
           "encheres": (3, 12),
-          "petitbac": (3, 12)}
+          "petitbac": (3, 12),
+          "pacte": (3, 12)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
 CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.5), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 
