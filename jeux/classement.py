@@ -55,17 +55,6 @@ def _fonction(jeu, nom):
     return getattr(importlib.import_module("jeux." + module), prefixe + "_" + nom)
 
 
-def _exploits(jeu, etat):
-    """Les exploits notes par les objets (jeux/objets.py) : {index: phrase}. Le jeu a les siens sinon."""
-    try:
-        objets = importlib.import_module("jeux.objets")
-    except ModuleNotFoundError as e:
-        if e.name != "jeux.objets":
-            raise
-        return {}
-    return objets.exploits(jeu, etat)
-
-
 def _etat_suivi(code_salon):
     """L etat de la partie en cours si elle est suivie et pas encore classee, sinon None."""
     etat = (salons.get(code_salon) or {}).get("etat")
@@ -125,7 +114,6 @@ def classer(salon):
     """
     etat, jeu = salon["etat"], salon["jeu"]
     rangs = _fonction(jeu, "rangs")(etat)
-    exploits = _exploits(jeu, etat)
     lignes, spectateurs = [], []
     for j in salon["joueurs"]:
         i = j["index"]
@@ -137,7 +125,7 @@ def classer(salon):
             continue
         r = rangs[i]
         ligne.update(statut="joue", equipe=r.get("equipe"), detail=r["detail"], gorgees=r["gorgees"],
-                     exploit=exploits.get(i) or r["exploit"])
+                     exploit=r["exploit"])
         cle = (0, *r["cle"])
         if j.get("parti") and suivi.deserteur(etat, i):
             ligne.update(statut="parti", detail="Parti en cours de jeu", exploit=None)
