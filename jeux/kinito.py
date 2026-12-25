@@ -4,6 +4,7 @@ Kinito en ligne : actions recues, minuteurs et messages. Les regles sont ici aus
 import math
 import random
 
+from doses import lire_doses
 from jeux.table import diffuser, envoyer, salons, signaler
 
 
@@ -28,6 +29,7 @@ def construire_etat_public(code_salon):
         "message": etat.get("message", ""),
         "partis": etat.get("partis", []),
         "difficulte": etat.get("difficulte", DIFFICULTE_DEFAUT),
+        "doses": etat["doses"],
     }
 # =============================================================
 # LOGIQUE DU KINITO
@@ -66,6 +68,9 @@ SCORES_ANNONCABLES = [s for s in ECHELLE if s != SCORE_CHANGE_SENS]
 # (la version 2D) gardent exactement le comportement d avant.
 DIFFICULTES = {"facile": 0.5, "normal": 0.75, "difficile": 1.0}
 DIFFICULTE_DEFAUT = "difficile"
+# pourcent : part du tableau que l on boit (0 = celle de la difficulte) ; cul_sec : ce que coute
+# le 21 (0 = un vrai cul sec) ; cinquante_et_un : pour toute la table ; pari : 0 = pas de paris.
+KN_DOSES = {"pourcent": 0, "cul_sec": 0, "cinquante_et_un": 1, "pari": 1}
 
 # Apres un « Menteur ! », la page montre les des avant l ecran de resultat (ms).
 DELAI_REVELATION = 5500
@@ -73,8 +78,10 @@ DELAI_REVELATION = 5500
 
 def appliquer_difficulte(etat, gorgees):
     """Ajuste le nombre de gorgees selon la difficulte du salon."""
-    if gorgees is None or gorgees <= 0:
-        return gorgees          # None = cul sec, 0 = pas de penalite
+    if gorgees is None:
+        return etat["doses"]["cul_sec"] or None      # None = cul sec
+    if gorgees <= 0:
+        return gorgees          # pas de penalite
     mult = etat.get("multiplicateur", 1.0)
     return max(1, math.floor(gorgees * mult + 0.5))
 
@@ -108,6 +115,7 @@ def initialiser_etat_kinito(nb_joueurs):
         "premiere_annonce": True,
         "message": "",
         "revelation": False,        # faut-il montrer le vrai score ?
+        "doses": dict(KN_DOSES),
         "paris": {},                # index -> "ment" ou "vrai" : secret jusqu a la revelation
         "partis": [False] * nb_joueurs,   # places laissees vides en cours de partie
     }
@@ -176,7 +184,8 @@ async def demarrer_kinito(code_salon, message):
     if difficulte not in DIFFICULTES:
         difficulte = DIFFICULTE_DEFAUT
     etat["difficulte"] = difficulte
-    etat["multiplicateur"] = DIFFICULTES[difficulte]
+    etat["doses"] = lire_doses(KN_DOSES, message)
+    etat["multiplicateur"] = etat["doses"]["pourcent"] / 100 or DIFFICULTES[difficulte]
     salon["etat"] = etat
     salon["jeu"] = "kinito"
 
@@ -208,7 +217,9 @@ async def kinito_lancer(code_salon, joueur):
         etat["premiere_annonce"] = True
         etat["annonce_precedente"] = 0
         etat["joueur_courant"] = joueur_suivant(etat, etat["joueur_courant"])
-        etat["message"] = "51 : tout le monde boit 1 gorgée, on repart de zéro !"
+        dose = etat["doses"]["cinquante_et_un"]
+        etat["message"] = ("51 : " + (f"tout le monde boit {dose} gorgée{'s' if dose > 1 else ''}, " if dose else "")
+                           + "on repart de zéro !")
         etat["phase"] = "lancer"
         await diffuser(code_salon, {
             "type": "effet_special",
@@ -313,7 +324,7 @@ async def kinito_parier(code_salon, joueur, choix):
     """
     etat = salons[code_salon]["etat"]
     i = joueur["index"]
-    if etat["phase"] != "reaction" or choix not in ("ment", "vrai") or i >= etat["nb_joueurs"]:
+    if etat["phase"] != "reaction" or choix not in ("ment", "vrai") or i >= etat["nb_joueurs"] or not etat["doses"]["pari"]:
         return
     if i in (etat["joueur_courant"], kinito_reacteur(etat)) or i in etat["paris"]:
         return
@@ -443,6 +454,7 @@ async def fin_manche(code_salon, index_perdant, menteur, message, gorgees, score
         "index_annonceur": annonceur,
         "index_accusateur": accusateur,
         "paris": paris,
+        "dose_pari": etat["doses"]["pari"],
     }
     # Garde pour un joueur qui revient pendant l ecran de resultat.
     etat["dernier_resultat"] = resultat

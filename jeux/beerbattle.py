@@ -5,6 +5,7 @@ import asyncio
 import random
 
 import paris
+from doses import gorgees_dues, lire_doses
 from jeux.table import (
     asseoir_spectateurs, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -23,6 +24,7 @@ BB_VERRE_MAX = 20       # gorgees pour etre elimine
 # durait une demi-heure, dont l essentiel a regarder pour le premier elimine.
 BB_TOURS_AVANT_TOURNEE = 4
 BB_GORGEES_TOURNEE = 2
+BB_DOSES = {"coups": 1, "gorgees": 1}      # on boit `gorgees` tous les `coups` crans du verre ; les degats ne changent pas
 BB_GROS_COUP = 8        # a partir de la, l attaque est annoncee en grand
 
 
@@ -97,6 +99,9 @@ def bb_initialiser(nb_joueurs):
         "mains": mains,
         "armes": [[] for _ in range(nb_joueurs)],
         "verres": [0] * nb_joueurs,
+        "doses": dict(BB_DOSES),
+        "recus": [0] * nb_joueurs,          # crans pris depuis le debut : une Dame vide le verre, pas ce compte
+        "bues": [0] * nb_joueurs,           # ce que chacun a vraiment bu
         "elimine": [False] * nb_joueurs,
         "positions": [None] * nb_joueurs,   # rempli au placement
         "joueur_courant": 0,
@@ -120,6 +125,8 @@ def bb_ajouter_joueur(etat, nom):
     etat["mains"].append(random.sample(bb_creer_paquet(), etat["max_cartes"]))
     etat["armes"].append([])
     etat["verres"].append(sum(etat["verres"]) // n)
+    etat["recus"].append(0)
+    etat["bues"].append(0)
     etat["elimine"].append(False)
     etat["positions"].append(None)
     if "tours" in etat:
@@ -185,6 +192,9 @@ def bb_plateau_vide(etat):
  
 def bb_appliquer_gorgees(etat, cible, nombre):
     """Ajoute des gorgees a un joueur, l elimine si 20 atteint."""
+    avant = etat["recus"][cible]
+    etat["recus"][cible] += min(nombre, BB_VERRE_MAX - etat["verres"][cible])
+    etat["bues"][cible] += gorgees_dues(etat["doses"], avant, etat["recus"][cible])
     etat["verres"][cible] += nombre
     if etat["verres"][cible] >= BB_VERRE_MAX:
         etat["verres"][cible] = BB_VERRE_MAX
@@ -256,6 +266,8 @@ def bb_etat_public(salon):
         "plateau": plateau_masque,
         "positions": etat["positions"],
         "verres": etat["verres"],
+        "doses": etat["doses"],
+        "bues": etat["bues"],
         "elimine": etat["elimine"],
         "armes": [[a["type"] for a in armes_j] for armes_j in etat["armes"]],
         "joueur_courant": etat["joueur_courant"],
@@ -281,7 +293,7 @@ def bb_etat_public(salon):
 # Le serveur appelant doit ensuite diffuser le nouvel etat.
 # =============================================================
  
-async def bb_demarrer(code_salon, salons, diffuser):
+async def bb_demarrer(code_salon, salons, diffuser, message=None):
     """
     Demarre (ou relance) une partie BeerBattle.
 
@@ -316,6 +328,7 @@ async def bb_demarrer(code_salon, salons, diffuser):
             j["index"] = i
         await envoyer_indices(code_salon)
     salon["etat"] = bb_initialiser(nb)
+    salon["etat"]["doses"] = lire_doses(BB_DOSES, message)
     salon["jeu"] = "beerbattle"
     await diffuser(code_salon, {"type": "bb_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await diffuser(code_salon, bb_etat_public(salon))

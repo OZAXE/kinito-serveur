@@ -1540,13 +1540,13 @@ JEUX = {
         min_joueurs=2, max_joueurs=KN_JOUEURS_MAX),
     "beerbattle": Jeu(
         "beerbattle", "BeerBattle", "beerbattle-3d-jeu.html", "bb_demarrer", _prefixe("bb_"),
-        lambda code, m: bb_demarrer(code, salons, diffuser), _bb_traiter, _beerbattle_instantane,
+        lambda code, m: bb_demarrer(code, salons, diffuser, m), _bb_traiter, _beerbattle_instantane,
         joueur_parti=bb_joueur_parti, joueur_revenu=_bb_revenu, arrivee=_bb_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fini", minuteurs=("bb_seul", "inactif"),
         min_joueurs=3, max_joueurs=BB_JOUEURS_MAX),
     "buckshot": Jeu(
         "buckshot", "Buckshot", "buckshot-3d-jeu.html", "bt_demarrer", _prefixe("bt_"),
-        lambda code, m: bt_demarrer(code, salons, diffuser), _bt_traiter, _buckshot_instantane,
+        lambda code, m: bt_demarrer(code, salons, diffuser, m), _bt_traiter, _buckshot_instantane,
         joueur_parti=bt_joueur_parti, joueur_revenu=_bt_revenu, arrivee=_buckshot_arrivee,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("inactif",),
         min_joueurs=2, max_joueurs=BT_JOUEURS_MAX),
@@ -1559,7 +1559,7 @@ JEUX = {
         min_joueurs=PP_JOUEURS_MIN, max_joueurs=PP_JOUEURS_MAX),
     "menteur": Jeu(
         "menteur", "Cal 12", "menteur-3d-jeu.html", "mt_demarrer", _prefixe("mt_"),
-        lambda code, m: mt_demarrer(code, m.get("mode")), mt_traiter, _menteur_instantane,
+        lambda code, m: mt_demarrer(code, m.get("mode"), m.get("doses")), mt_traiter, _menteur_instantane,
         joueur_parti=_mt_parti, joueur_revenu=_mt_revenu,
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mt_minuteur",),
         programmer=mt_programmer, etat_public=mt_etat_public,

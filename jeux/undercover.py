@@ -42,7 +42,7 @@ async def uc_demarrer(code_salon, message):
     salon["etat"] = uc_initialiser(
         [j["nom"] for j in salon["joueurs"]], time.time(),
         message.get("famille"), message.get("undercover"), message.get("white"),
-        points=(precedent or {}).get("points"), deja=(precedent or {}).get("deja"))
+        points=(precedent or {}).get("points"), deja=(precedent or {}).get("deja"), doses=message.get("doses"))
     salon["jeu"] = "undercover"
     salon["uc_memoire"] = {"points": salon["etat"]["points"], "deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "uc_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})

@@ -45,7 +45,8 @@ async def jp_demarrer(code_salon, message):
         [j["nom"] for j in salon["joueurs"]], time.time(),
         manches=message.get("manches"),
         categories=categories if isinstance(categories, list) else None,
-        deja=(precedent or {}).get("deja"))
+        deja=(precedent or {}).get("deja"),
+        doses=message.get("doses"))
     salon["jeu"] = "justepinte"
     salon["jp_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "jp_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})

@@ -46,7 +46,8 @@ async def qn_demarrer(code_salon, message):
         paquet=message.get("paquet"),
         anonyme=message.get("anonyme") is not False,
         deja=(precedent or {}).get("deja"),
-        perso=[t for textes in salon.pop("qn_cartes", {}).values() for t in textes])
+        perso=[t for textes in salon.pop("qn_cartes", {}).values() for t in textes],
+        doses=message.get("doses"))
     salon["jeu"] = "quidenous"
     salon["qn_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "qn_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})

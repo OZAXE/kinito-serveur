@@ -42,7 +42,8 @@ async def mm_demarrer(code_salon, message):
     salon["etat"] = mm_initialiser(
         [j["nom"] for j in salon["joueurs"]], time.time(),
         mots=message.get("mots"),
-        deja=(precedent or {}).get("deja"))
+        deja=(precedent or {}).get("deja"),
+        doses=message.get("doses"))
     salon["jeu"] = "mime"
     salon["mm_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "mm_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})

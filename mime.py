@@ -34,6 +34,7 @@ import json
 import os
 import random
 
+from doses import lire_doses
 from mime_mots import MM_MOTS
 from scrutin import rallonge
 
@@ -103,7 +104,7 @@ def _repartir(etat):
         etat["equipes"][i] = (k + premier) % 2
 
 
-def mm_initialiser(noms, maintenant, mots=None, deja=None):
+def mm_initialiser(noms, maintenant, mots=None, deja=None, doses=None):
     n = len(noms)
     c = MM_CONFIG["mots"]
     mots = _entier(mots)
@@ -132,6 +133,7 @@ def mm_initialiser(noms, maintenant, mots=None, deja=None):
         "scores": [[0, 0] for _ in range(NB_MANCHES)],
         "trouves": [0] * n,         # mots que chacun a fait deviner
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "suivants": [False] * n,
         "bilan": None,
         "final": None,
@@ -204,6 +206,7 @@ def mm_etat_public(etat, maintenant):
         "totaux": _totaux(etat),
         "trouves": etat["trouves"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "suivants": etat["suivants"],
         "bilan": etat["bilan"] if phase in ("manche", "fin") else None,
         "final": etat["final"],
@@ -275,7 +278,7 @@ def _finir_manche(etat, maintenant):
     score = etat["scores"][etat["manche"]]
     ecart = abs(score[0] - score[1])
     perdante = None if ecart == 0 else (0 if score[0] < score[1] else 1)
-    dose = min(ecart, _G["manche_max"])
+    dose = min(ecart, etat["doses"]["manche_max"])
     boivent = [] if perdante is None else _membres(etat, perdante)
     for i in boivent:
         etat["gorgees"][i] += dose
@@ -395,9 +398,9 @@ def _faute(etat, ev, i, message, maintenant):
     if not _mon_mot(etat, i, message):
         return []
     etat["tour"]["fautes"] += 1
-    etat["gorgees"][i] += _G["faute"]
+    etat["gorgees"][i] += etat["doses"]["faute"]
     etat["pile"].append(etat["pile"].pop(0))
-    etat["message"] = f"Faute ! {etat['noms'][i]} boit {_G['faute']} gorgée{'s' if _G['faute'] > 1 else ''}."
+    etat["message"] = f"Faute ! {etat['noms'][i]} boit {etat['doses']['faute']} gorgée{'s' if etat['doses']['faute'] > 1 else ''}."
     return _mot_suivant(etat, ev, i, maintenant)
 
 

@@ -37,6 +37,7 @@ import os
 import random
 
 from distribution import dire_distribution, lire_distribution
+from doses import lire_doses
 from quidenous_cartes import QN_PAQUETS, cartes, cle, est_aveu
 from scrutin import rallonge
 
@@ -97,7 +98,7 @@ def qn_carte_perso(texte):
     return t if c["longueur_min"] <= len(t) <= c["longueur_max"] else None
 
 
-def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None, perso=None):
+def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None, perso=None, doses=None):
     n = len(noms)
     choix = QN_CONFIG["manches"]["choix"]
     try:
@@ -142,6 +143,7 @@ def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, de
         "suivants": [False] * n,
         "points": [0] * n,
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "designations": [0] * n,     # total des votes recus dans la partie
         "resultat": None,
         "historique": [],            # [{carte, designes: [joueurs]}]
@@ -180,6 +182,7 @@ def qn_etat_public(etat, maintenant):
         "suivants": etat["suivants"],
         "points": etat["points"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "designations": etat["designations"],
         # Les votes ne sont publics qu une fois la manche revelee.
         "resultat": etat["resultat"] if phase in ("revelation", "fin") else None,
@@ -212,7 +215,7 @@ def _reveler(etat, ev, maintenant):
     designes = [j for j in range(n) if haut > 0 and compte[j] == haut]
     boit = [0] * n
     for j in designes:
-        boit[j] += _G["designe"]
+        boit[j] += etat["doses"]["designe"]
     paris = []
     for cle_j, v in sorted(etat["votes"].items(), key=lambda kv: int(kv[0])):
         j = int(cle_j)
@@ -220,11 +223,11 @@ def _reveler(etat, ev, maintenant):
         if bon:
             etat["points"][j] += QN_CONFIG["points"]["bon_pari"]
         else:
-            boit[j] += _G["mauvais_pari"]
+            boit[j] += etat["doses"]["mauvais_pari"]
         paris.append({"joueur": j, "pari": v["pari"], "bon": bon})
     sans = [j for j in _presents(etat) if str(j) not in etat["votes"]]
     for j in sans:
-        boit[j] += _G["sans_vote"]
+        boit[j] += etat["doses"]["sans_vote"]
     for j in range(n):
         etat["gorgees"][j] += boit[j]
         etat["designations"][j] += compte[j]
@@ -236,7 +239,7 @@ def _reveler(etat, ev, maintenant):
         "sans_vote": sans,
         "boit": boit,
         # Carte « a deja... » : ce que chaque designe a repondu (None = pas encore).
-        "aveux": [{"joueur": j, "avoue": None, "distribue": _G["jamais_distribue"], "pour": []}
+        "aveux": [{"joueur": j, "avoue": None, "distribue": etat["doses"]["jamais_distribue"], "pour": []}
                   for j in designes] if est_aveu(etat["tirage"][etat["manche"]][1]) else [],
     }
     if not etat["anonyme"]:
@@ -279,13 +282,13 @@ def _terminer(etat, ev):
     pire = min(pts) if n else 0
     derniers = [j for j in range(n) if pts[j] == pire and pts[j] != meilleur]
     for j in derniers:
-        etat["gorgees"][j] += _G["fin_dernier"]
+        etat["gorgees"][j] += etat["doses"]["fin_dernier"]
     haut = max(etat["designations"]) if n else 0
     titre = [j for j in range(n) if haut > 0 and etat["designations"][j] == haut]
     etat["final"] = {
         "classement": classement,
         "gagnants": gagnants,
-        "derniers": [{"joueur": j, "boit": _G["fin_dernier"]} for j in derniers],
+        "derniers": [{"joueur": j, "boit": etat["doses"]["fin_dernier"]} for j in derniers],
         "titre": titre,
     }
     # Les cartes des joueurs s effacent avec la partie.
@@ -347,8 +350,8 @@ def _avouer(etat, ev, i, message, maintenant):
         if pour is None:
             return _erreur(i, f"Choisis à qui tu donnes tes {aveu['distribue']} gorgées.")
         aveu["pour"] = pour
-        etat["resultat"]["boit"][i] -= _G["designe"]
-        etat["gorgees"][i] -= _G["designe"]
+        etat["resultat"]["boit"][i] -= etat["doses"]["designe"]
+        etat["gorgees"][i] -= etat["doses"]["designe"]
         for j in pour:
             etat["resultat"]["boit"][j] += 1
             etat["gorgees"][j] += 1
