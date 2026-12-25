@@ -67,6 +67,7 @@
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 5, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
     "facile": {"titre": "Facile", "gorgees_heure": 10, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {}},
-    "hardcore": {"titre": "Hardcore", "gorgees_heure": 35, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "jeux": {}}
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 35, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
+                 "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {}}
   }
 }

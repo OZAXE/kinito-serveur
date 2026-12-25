@@ -85,6 +85,15 @@ def essai_chiffres():
     verifier(True, "programmes de 2 à 20 joueurs : que des jeux possibles, sans doublon quand il y a le choix")
 
 
+def essai_hardcore():
+    e = gs.nouvelle("ABCD", "ABCD", "Al", 0)
+    gs.recevoir_presents(e, [(n, False) for n in NOMS[:4]], 0)
+    gs.action(e, "Al", {"type": "gs_regler", "niveau": "hardcore"}, 0)
+    verifier(e["nb_jeux"] == len(e["programme"]) == 4 and not gs.vue_publique(e, 0)["avertissement"], "hardcore : quatre jeux par défaut")
+    gs.action(e, "Al", {"type": "gs_regler", "nb_jeux": 8}, 0)
+    verifier(e["nb_jeux"] == len(e["programme"]) == 8 and gs.vue_publique(e, 0)["avertissement"], "huit si l'hôte y tient, avec un avertissement")
+
+
 def essai_podium():
     rng = random.Random(1)
     e = fixer(soiree(NOMS[:4], rng))
@@ -440,6 +449,7 @@ async def principal():
 
 if __name__ == "__main__":
     essai_chiffres()
+    essai_hardcore()
     essai_podium()
     essai_vols()
     essai_objets_jeux()
