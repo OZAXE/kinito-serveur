@@ -112,6 +112,9 @@ async def etat(code: str):
         # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
         "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
               if salon.get("jeu") == "mime" else None,
+        # La Bombe : qui la tient et ce qu il doit ecrire.
+        "bo": {k: e.get(k) for k in ("joueur", "syllabe", "passe", "bombe", "nb_bombes", "points", "explosions", "gorgees", "dits")}
+              if salon.get("jeu") == "bombe" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -193,6 +196,32 @@ async def mm_sonner(code: str):
         e["echeance"] = time.time()
         serveur.mm_programmer(code)
     return {"ok": True}
+
+
+@serveur.app.get("/test/bo_meche/{code}/{secondes}")
+async def bo_meche(code: str, secondes: float):
+    """La Bombe : explose dans tant de secondes (ou passe a la suite, entre deux bombes)."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "bombe" or e["phase"] == "fin":
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        if e["phase"] == "meche":
+            e["explose_a"] = time.time() + secondes
+            e["limite"] = e["explose_a"] + 8
+        else:
+            e["echeance"] = time.time() + secondes
+        serveur.bo_programmer(code)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/bo_mot/{code}")
+async def bo_mot(code: str):
+    """La Bombe : un mot qui irait."""
+    from bombe_mots import un_mot
+    e = serveur.salons[code]["etat"]
+    return {"mot": un_mot(e["syllabe"], e["dits"]) if e["syllabe"] else None}
 
 
 @serveur.app.get("/test/cs_avancer/{code}/{secondes}")
