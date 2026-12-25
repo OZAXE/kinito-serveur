@@ -19,7 +19,9 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
-  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `petitbac.py` (Le Petit Bac du
+  comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
+  identiques dans `petitbac_mots.py`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -96,6 +98,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
 | Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
+| Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
 | Loup-Garou | avant la première nuit : tous les rôles sont redistribués | ensuite il suit avec les fantômes : un rôle ajouté se devinerait, ou fausserait le compte des loups |
 | Enquête | jusqu'à la fin, en choisissant un portrait (`renfort`) | jamais tueur, ni accusable ; copies de plis déjà distribués, autant que le joueur qui en a le moins |
@@ -615,6 +618,27 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
   lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
+## Le Petit Bac du comptoir (une lettre, cinq catégories, préfixe `pb_`)
+
+- 3 à 12 joueurs, page `petitbac-3d-jeu.html`, identifiant `petitbac`. Valeurs dans `petitbac_config.json`, 159 catégories dans
+  `petitbac_categories.py` : chacune a ses lettres à éviter, et une manche en tire cinq de cinq thèmes différents. K, Q, U, W, X,
+  Y et Z ne sortent jamais ; H, I, J et O, une fois au plus par partie. Rien ne revient dans la soirée tant qu'il en reste.
+- `pb_demarrer` : `manches` (4, 6, 8 ou 10 lettres, défaut 6).
+- Phases (`pb_etat.phase`) : `lettre` (5 s, les catégories sans la lettre), `ecriture` (60 s), `controle` (feuilles dévoilées, 22 à
+  36 s selon la table), `vote` (20 s, seulement si une réponse est contestée), `resultat` (20 s), `fin` (`final`).
+- Actions : `pb_ecrire` (`manche`, `reponses`, au fil de la frappe), `pb_bac` (feuille pleine : les autres n'ont plus que 10 s),
+  `pb_contester` (`groupe`, `oui` ; 2 au plus par joueur, 6 pour la table), `pb_voter` (`groupe`, `valable` ; l'auteur ne vote pas,
+  celui qui conteste a déjà voté contre, une égalité garde la réponse), `pb_suivant` (`phase`), `pb_distribuer` (`pour`).
+- Les feuilles restent au serveur jusqu'au contrôle : la table ne voit que le nombre de cases remplies (`remplis`). `pb_feuille`
+  (privé) rend la sienne à une page rechargée.
+- Deux réponses sont la même (`petitbac_mots.py`) à un article, un accent, un pluriel, une orthographe qui se prononce pareil ou
+  une faute de frappe près (5 lettres au moins, sinon Mule et Moule se confondraient). Elles valent 1 point, une réponse unique 2.
+- Gorgées : réponse refusée 1, contestation perdue 1, plus petite feuille 1, premier « Bac ! » avec cinq réponses valables 2 à
+  distribuer, dernier de la partie 3.
+- Grande Soirée : objet « Lettre de secours » (`petitbac_secours`, secret : une deuxième lettre vaut pour lui sur cette feuille),
+  exploit « Carton plein » (cinq réponses uniques), étoile bonus « L'original ».
+- Un retardataire part avec les points du dernier et joue dès la lettre en cours.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -919,6 +943,7 @@ python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, no
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
+python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -964,6 +989,7 @@ node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 n
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
+node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

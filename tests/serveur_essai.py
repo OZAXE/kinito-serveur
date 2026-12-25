@@ -114,7 +114,7 @@ async def etat(code: str):
               if salon.get("jeu") == "mime" else None,
         # Le Petit Bac : la feuille de chacun et le tirage, pour remplir de bonnes reponses depuis les pages.
         "pb": {k: e.get(k) for k in ("manche", "tirage", "reponses", "groupes", "rejets", "votes", "points", "gorgees",
-                                     "uniques", "secours", "resultat", "final", "echeance")}
+                                     "uniques", "secours", "resultat", "final", "echeance", "bac", "nb_manches")}
               if salon.get("jeu") == "petitbac" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
