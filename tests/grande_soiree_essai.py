@@ -152,49 +152,29 @@ def essai_vols():
              "une étoile ne se paie pas avec les pièces misées")
 
 
+OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}
+
+
 def essai_objets_jeux():
-    types = gs.CONFIG["objets"]["types"]
-    types["essai_kn"] = {"titre": "Essai", "texte": "", "poids": 1000, "jeu": "kinito", "cible": True}
-    try:
-        rng = random.Random(3)
-        e = fixer(soiree(NOMS[:4], rng), "buckshot")
-        p = e["j"]["al"]
-        verifier("essai_kn" not in {gs._tirer_objet(e, rng) for _ in range(50)}, "un objet du Kinito ne se gagne pas si le Kinito n'est plus au programme")
-        p["objets"] = ["essai_kn"]
-        utiliser = {"type": "gs_objet", "objet": "essai_kn", "cible": "Bea"}
-        verifier(gs.action(e, "Al", utiliser, 0)[0]["msg"]["type"] == "gs_refus" and p["objets"], "avant un autre jeu, il reste en poche")
-        e["programme"][0] = "kinito"
-        gs.action(e, "Al", utiliser, 0)
-        o = gs.reglages_table(e, 0)["objets"]
-        verifier(list(o) == ["al"] and o["al"]["id"] == "essai_kn" and o["al"]["cible"] == "bea", "activé, il part dans la partie avec sa cible")
-        gs.action(e, "Al", {"type": "gs_programme", "jeux": ["buckshot"] * 4}, 0)
-        verifier(p["objets"] == ["essai_kn"] and p["objet"] is None, "le jeu change : il retourne en poche")
-        jouer(e, resultat({"Bea": 1, "Cyr": 2, "Dan": 3, "Al": 4}, Bea={"exploit": "ouf", "objet": "espion"}))
-        verifier(e["j"]["bea"]["objets"] == ["espion"], "un exploit donne l'objet demandé par le jeu")
-    finally:
-        del types["essai_kn"]
-
-
-async def essai_bouton():
-    """Le bouton d un objet dans la partie : refus, usage, puis plus rien."""
-    from jeux import objets
-    code = "GSOB"
-    j = await asseoir(code, NOMS[:2])
-    await dire(code, j["Al"], "demarrer")
-    salons[code]["gs"] = {"objets": {"al": {"id": "essai", "cible": "bea", "utilise": False, "titre": "E", "texte": "", "bouton": True}}}
-    reponses = ["Attends ton tour.", True]
-
-    async def effet(c, joueur, m):
-        return reponses.pop(0)
-    objets.ACTIONS["essai"] = effet
-    verifier(objets.cible(salons[code], 0) == 1 and objets.objet(salons[code], 1) is None, "chacun son objet et sa cible")
-    await dire(code, j["Al"], "objet_jeu")
-    verifier(j["Al"]["ws"].dernier("gs_refus")["message"] == "Attends ton tour." and objets.objet(salons[code], 0), "refusé : l'objet reste")
-    await dire(code, j["Bea"], "objet_jeu")
-    await dire(code, j["Al"], "objet_jeu")
-    await dire(code, j["Al"], "objet_jeu")
-    verifier(j["Al"]["ws"].dernier("objet_jeu")["utilise"] and not reponses, "un objet ne sert qu'une fois")
-    del objets.ACTIONS["essai"]
+    avant, gs.OBJETS_JEUX = gs.OBJETS_JEUX, {"kinito_essai": OBJET_ESSAI}
+    rng = random.Random(3)
+    e = fixer(soiree(NOMS[:4], rng), "buckshot")
+    verifier("kinito_essai" not in {gs._tirer_objet(e, rng) for _ in range(300)}, "un objet du Kinito ne se gagne pas si le Kinito n'est plus au programme")
+    fixer(e)
+    verifier("kinito_essai" in {gs._tirer_objet(e, rng) for _ in range(300)}, "sinon, oui")
+    p = e["j"]["al"]
+    p["objets"] = ["kinito_essai"]
+    verifier(gs.action(e, "Al", {"type": "gs_objet", "objet": "kinito_essai", "cible": "Bea"}, 0)[0]["msg"]["type"] == "gs_refus" and p["objets"],
+             "pas pendant la pause")
+    gs._vers_lancement(e, 0, rng)
+    gs.jeu_lance(e, 0)
+    verifier(gs.vue_privee(e, "Al")["objets"][0]["possible"], "jouable pendant son jeu")
+    gs.objet_servi(e, "Al", "kinito_essai", 0)
+    pub = {j["nom"]: j["objets"] for j in gs.vue_publique(e, 0)["joueurs"]}
+    verifier(not p["objets"] and pub["Al"] == 1 and not e["journal"], "secret : la table ne voit pas qu'il a servi")
+    p["objets"] = ["kinito_essai"]
+    verifier(gs.objet_jouable(e, "Al", "kinito_essai") == "Un seul objet par jeu.", "un seul par jeu")
+    gs.OBJETS_JEUX = avant
 
 
 def verifier_etat(e):
@@ -324,6 +304,15 @@ async def essai_serveur():
     await dire(code, al, "gs_regler", nb_jeux=4, programme=["kinito", "justepinte", "quidenous", "buckshot"])
     await dire(code, al, "gs_lancer")
     couche = serveur.couches[code]["gs"]
+    recu = []
+
+    class Objets:
+        @staticmethod
+        async def jouer(c, index, ident, cible):
+            recu.append((index, ident, cible))
+            return "Attends ton tour." if len(recu) == 1 else None
+    avant_objets = couche_gs.objets, gs.OBJETS_JEUX
+    couche_gs.objets, gs.OBJETS_JEUX = Objets, {"kinito_essai": OBJET_ESSAI}
     e = couche.etat
     e["evenements"] = []
     verifier(e["phase"] == "pause", "la soirée commence par une pause")
@@ -338,6 +327,13 @@ async def essai_serveur():
         await dire(code, j[n], "gs_pret")
     await attendre(lambda: e["phase"] == "jeu", "le premier jeu démarre")
     verifier(salons[code]["jeu"] == "kinito" and salons[code]["gs"]["niveau"] == "moyenne", "tout le monde est prêt : le Kinito démarre seul, avec les réglages")
+    e["j"]["al"]["objets"] = ["kinito_essai"]
+    await dire(code, al, "gs_objet", objet="kinito_essai", cible="Bea")
+    verifier(al["ws"].dernier("gs_refus")["message"] == "Attends ton tour." and e["j"]["al"]["objets"], "objet refusé par le jeu : il reste en poche")
+    await dire(code, al, "gs_objet", objet="kinito_essai", cible="Bea")
+    await dire(code, al, "gs_objet", objet="kinito_essai", cible="Bea")
+    verifier(recu == [(0, "kinito_essai", 1)] * 2 and e["j"]["al"]["objet"] == "kinito_essai", "accepté : il sert une seule fois, sur la bonne cible")
+    couche_gs.objets, gs.OBJETS_JEUX = avant_objets
     await dire(code, al, "retour_salon")
     verifier(salons[code]["etat"] is not None, "« Quitter le jeu » ne ferme pas la partie")
 
@@ -410,7 +406,6 @@ async def principal():
     # Les vrais classements ont leurs propres essais : ici, c est l essai qui rend le resultat.
     couche_gs.classement = None
     await essai_serveur()
-    await essai_bouton()
 
 
 if __name__ == "__main__":

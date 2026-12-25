@@ -29,6 +29,7 @@
   "objets": {
     "poche": 2,
     "bu_minimum": 6,
+    "poids_jeu": 15,
     "types": {
       "assurance": {"titre": "Assurance", "texte": "Ta mise t'est rendue si ton pari rate.", "poids": 30},
       "double": {"titre": "Double mise", "texte": "Ton pari réussi rapporte deux fois plus.", "poids": 25},

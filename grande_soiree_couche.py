@@ -16,13 +16,17 @@ import time
 
 import grande_soiree as moteur
 from couches import Couche, enregistrer
-from jeux import objets
 from jeux.table import envoyer, meme_prenom, salons, verrou
 
 try:
     from jeux import classement
 except ImportError:
     classement = None
+try:
+    from jeux import objets
+    moteur.OBJETS_JEUX = objets.CATALOGUE
+except ImportError:
+    objets = None
 
 journal = logging.getLogger("grande_soiree")
 
@@ -102,11 +106,25 @@ class Regie:
         if classement is not None:
             classement.ouvrir(table)
         await self.dire(soiree, "jeu_lance")
-        for j in list(salon["joueurs"]):
-            await objets.montrer(salon, j)
         if etat["phase"] != "jeu":
             salon.pop("gs", None)
             await self.terminer_jeu(table, "grande_soiree")
+
+    async def jouer_objet(self, soiree, etat, table, joueur, message):
+        """Un objet propre au jeu en cours. A appeler sous le verrou de la table : c est le jeu qui l applique."""
+        ident, vise = message.get("objet"), message.get("cible")
+        refus = moteur.objet_jouable(etat, joueur["nom"], ident)
+        if refus is None:
+            cible = next((j["index"] for j in salons[table]["joueurs"] if isinstance(vise, str) and j is not joueur
+                          and not j.get("parti") and meme_prenom(j["nom"], vise)), None)
+            if moteur.OBJETS_JEUX[ident].get("cible") and cible is None:
+                refus = "Choisis un joueur présent."
+            else:
+                refus = await objets.jouer(table, joueur["index"], ident, cible)
+        if refus is not None:
+            await envoyer(joueur, {"type": "gs_refus", "message": refus})
+            return
+        await self.dire(soiree, "objet_servi", joueur["nom"], ident)
 
     async def jeu_fini(self, table, resultat):
         """Appele par le jeu, sous le verrou de la table."""
@@ -223,6 +241,10 @@ class GrandeSoiree(Couche):
     async def jeu_lance(self, ctx):
         version = self.etat["version"]
         await self._suite(ctx, moteur.jeu_lance(self.etat, ctx.maintenant()), version)
+
+    async def objet_servi(self, ctx, nom, ident):
+        version = self.etat["version"]
+        await self._suite(ctx, moteur.objet_servi(self.etat, nom, ident, ctx.maintenant()), version)
 
     async def lancement_rate(self, ctx):
         version = self.etat["version"]

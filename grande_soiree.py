@@ -32,6 +32,9 @@ JOURNAL_MAX = 12
 
 # jeu -> {"titre", "min", "max"} : rempli par le serveur depuis son registre.
 CATALOGUE = {}
+# Objets propres a un jeu : id -> {"jeu", "titre", "texte", "cible", "secret"} (jeux/objets.py).
+# Ils se jouent pendant la partie, les autres (configuration) pendant la pause.
+OBJETS_JEUX = {}
 
 
 # =============================================================
@@ -102,6 +105,15 @@ def _equipes(jeu):
 def jouables(n):
     """Les jeux de la soiree qui vont a n joueurs."""
     return [j for j in CONFIG["jeux"] if j in CATALOGUE and CATALOGUE[j]["min"] <= n <= CATALOGUE[j]["max"]]
+
+
+def _connu(objet):
+    """Un objet retire du jeu par une mise a jour reste en poche sans rien casser."""
+    return objet in CONFIG["objets"]["types"] or objet in OBJETS_JEUX
+
+
+def _type(objet):
+    return CONFIG["objets"]["types"].get(objet) or OBJETS_JEUX[objet]
 
 
 # =============================================================
@@ -235,7 +247,7 @@ def nouvelle(code, table, hote, t):
 
 def _nouveau_joueur(nom, bot, pieces, etoiles):
     return {"nom": nom, "bot": bot, "pieces": pieces, "etoiles": etoiles, "objets": [], "pret": False, "mise": None,
-            "defi": None, "objet": None, "cible": None, "espion": None, "cran": 0, "present": True,
+            "defi": None, "objet": None, "caches": 0, "espion": None, "cran": 0, "present": True,
             "stats": {"parieur": 0, "poisse": 0, "voleur": 0, "duelliste": 0}}
 
 
@@ -311,7 +323,7 @@ def _ouvrir_pause(etat, t, rng, garder=False):
     for p in etat["j"].values():
         p["pret"] = False
         if not garder:
-            p.update(mise=None, defi=None, objet=None, cible=None, espion=None)
+            p.update(mise=None, defi=None, objet=None, caches=0, espion=None)
     evenements = []
     if not garder:
         etat["evenement"] = None
@@ -331,18 +343,6 @@ def _ouvrir_pause(etat, t, rng, garder=False):
     return evenements
 
 
-def _jeu_objet(objet):
-    return CONFIG["objets"]["types"][objet].get("jeu")
-
-
-def _rendre_objets(etat):
-    """Le jeu de cette pause a change : l objet active pour l ancien retourne en poche."""
-    for p in etat["j"].values():
-        if p["objet"] and _jeu_objet(p["objet"]) not in (None, _jeu(etat)):
-            p["objets"].append(p["objet"])
-            p.update(objet=None, cible=None)
-
-
 def _verifier_jeu(etat, t, rng):
     """Le jeu prevu ne va plus au nombre de presents : un autre prend sa place."""
     n = len(presents(etat))
@@ -357,7 +357,6 @@ def _verifier_jeu(etat, t, rng):
     etat["programme"][etat["numero"]] = (neuf or [j for j in possibles if not joues or j != joues[-1]] or possibles)[0]
     etat["version"] += 1
     _revoir_paris(etat)
-    _rendre_objets(etat)
     return [_annonce(etat, t, "remplace", f"{titre(jeu)} ne se joue pas à {n} : place à {titre(_jeu(etat))}.")]
 
 
@@ -423,13 +422,8 @@ def options_lancement(etat):
 def reglages_table(etat, t):
     """salon["gs"] : ce qu un jeu peut lire pendant la partie."""
     duree = duree_jeu(etat)
-    types = CONFIG["objets"]["types"]
     return {"niveau": etat["niveau"], "duree": duree, "fin_a": etat["fin_a"] or t + duree,
-            "crans": {p["nom"]: p["cran"] for p in etat["j"].values() if p["cran"]},
-            # Les objets propres a ce jeu, actives pendant la pause (voir jeux/objets.py).
-            "objets": {k: {"id": p["objet"], "cible": p["cible"], "utilise": False, "titre": types[p["objet"]]["titre"],
-                           "texte": types[p["objet"]]["texte"], "bouton": types[p["objet"]].get("bouton", True)}
-                       for k, p in etat["j"].items() if p["objet"] and _jeu_objet(p["objet"])}}
+            "crans": {p["nom"]: p["cran"] for p in etat["j"].values() if p["cran"]}}
 
 
 def jeu_lance(etat, t):
@@ -493,9 +487,11 @@ def jeu_fini(etat, resultat, t, cumuler=None):
 # =============================================================
 def _tirer_objet(etat, rng):
     """Un objet au hasard ; propre a un jeu, seulement si ce jeu reste a jouer."""
+    c = CONFIG["objets"]
     a_venir = etat["programme"][etat["numero"] + 1:]
-    types = {i: o for i, o in CONFIG["objets"]["types"].items() if o.get("jeu") is None or o["jeu"] in a_venir}
-    return rng.choices(list(types), [types[i]["poids"] for i in types])[0]
+    poids = {i: o["poids"] for i, o in c["types"].items()}
+    poids.update({i: c["poids_jeu"] for i, o in OBJETS_JEUX.items() if o["jeu"] in a_venir})
+    return rng.choices(list(poids), list(poids.values()))[0]
 
 
 def _podium(etat, resultat, t, rng):
@@ -562,7 +558,7 @@ def _podium(etat, resultat, t, rng):
 
     for k, ligne in lignes.items():
         ligne["total"] = etat["j"][k]["pieces"]
-        etat["j"][k].update(mise=None, defi=None, objet=None, cible=None, espion=None, pret=etat["j"][k]["bot"])
+        etat["j"][k].update(mise=None, defi=None, objet=None, caches=0, espion=None, pret=etat["j"][k]["bot"])
     ordre = sorted(etat["ordre"], key=lambda k: (places.get(k, 99), etat["ordre"].index(k)))
     etat["podium"] = {"jeu": jeu, "titre": titre(jeu), "equipes": _equipes(jeu), "nul": nul, "dernier": dernier,
                       "lignes": [lignes[k] for k in ordre]}
@@ -589,13 +585,9 @@ def _donner_objets(etat, places, fond, lignes_jeu, lignes, rng):
         if len(etat["j"][k]["objets"]) >= c["poche"]:
             lignes[k]["poche_pleine"] = True
             continue
-        # Un exploit peut donner un objet precis, si son jeu reste a jouer.
-        voulu = lignes_jeu[k].get("objet") if raison == "exploit" else None
-        if voulu not in c["types"] or _jeu_objet(voulu) not in [None] + etat["programme"][etat["numero"] + 1:]:
-            voulu = None
-        objet = voulu or _tirer_objet(etat, rng)
+        objet = _tirer_objet(etat, rng)
         etat["j"][k]["objets"].append(objet)
-        lignes[k]["objet"] = {"id": objet, "titre": c["types"][objet]["titre"], "jeu": _jeu_objet(objet)}
+        lignes[k]["objet"] = {"id": objet, "titre": _type(objet)["titre"], "jeu": _type(objet).get("jeu")}
 
 
 def _apres_podium(etat, t, rng):
@@ -747,7 +739,6 @@ def _action_hote(etat, nom, genre, m, t, rng):
         etat["version"] += 1
         evenements = _verifier_jeu(etat, t, rng)
         _revoir_paris(etat)
-        _rendre_objets(etat)
         return evenements
     if genre == "gs_niveau" and phase == "pause":
         if isinstance(m.get("niveau"), str) and m["niveau"] in NIVEAUX and m["niveau"] != etat["niveau"]:
@@ -869,19 +860,19 @@ def _utiliser_objet(etat, k, p, m, t, rng):
         return _refus(p["nom"], "Tu n'as pas cet objet.")
     if p["objet"]:
         return _refus(p["nom"], "Un seul objet par jeu.")
-    if _jeu_objet(o) not in (None, _jeu(etat)):
-        return _refus(p["nom"], f"Cet objet sert à {titre(_jeu_objet(o))}.")
+    if not _connu(o):
+        return _refus(p["nom"], "Cet objet n'existe plus.")
+    if o in OBJETS_JEUX:
+        return _refus(p["nom"], f"Cet objet se joue pendant {titre(_type(o)['jeu'])}.")
     evenements = []
-    if CONFIG["objets"]["types"][o].get("cible"):
-        if _cible(etat, k, m) is None:
-            return _refus(p["nom"], "Choisis un joueur présent.")
-        p["cible"] = _cible(etat, k, m)
     if o == "vol_etoile":
         evenements, reussi = _prendre_etoile(etat, k, p, m, t)
         if not reussi:
             return evenements
     elif o in ("vol_pieces", "espion"):
-        c = p["cible"]
+        c = _cible(etat, k, m)
+        if c is None:
+            return _refus(p["nom"], "Choisis un joueur présent.")
         victime = etat["j"][c]
         if o == "espion":
             p["espion"] = c
@@ -900,6 +891,32 @@ def _utiliser_objet(etat, k, p, m, t, rng):
     p["objet"] = o
     etat["version"] += 1
     return evenements
+
+
+def objet_jouable(etat, nom, objet):
+    """Un objet propre au jeu en cours, pendant la partie : None s il peut servir, sinon le refus."""
+    p = etat["j"].get(cle(nom))
+    if p is None or not isinstance(objet, str) or objet not in p["objets"]:
+        return "Tu n'as pas cet objet."
+    if etat["phase"] != "jeu" or objet not in OBJETS_JEUX or OBJETS_JEUX[objet]["jeu"] != _jeu(etat):
+        return "Cet objet ne sert pas maintenant."
+    if p["objet"]:
+        return "Un seul objet par jeu."
+    return None
+
+
+def objet_servi(etat, nom, objet, t):
+    """Le jeu a applique l objet. Secret : la table ne voit rien, pas meme une poche qui se vide."""
+    p = etat["j"].get(cle(nom))
+    if p is None or objet not in p["objets"]:
+        return []
+    p["objets"].remove(objet)
+    p["objet"] = objet
+    etat["version"] += 1
+    if _type(objet).get("secret"):
+        p["caches"] = 1
+        return []
+    return [_annonce(etat, t, "objet", f"{p['nom']} utilise « {_type(objet)['titre']} ».", de=p["nom"])]
 
 
 _ACTIONS_PAUSE = {"gs_miser": _miser, "gs_defier": _defier, "gs_acheter_etoile": _acheter_etoile,
@@ -936,7 +953,7 @@ def vue_publique(etat, t):
         "programme": [{"jeu": j, "titre": titre(j), "etat": etape(i), "equipes": _equipes(j)} for i, j in enumerate(etat["programme"])],
         "secondes": _secondes(etat, t), "attente": etat["phase"] == "pause" and etat["attente"],
         "arret_demande": etat["phase"] == "jeu" and etat["arret"] > 0,
-        "joueurs": [{"nom": p["nom"], "pieces": p["pieces"], "etoiles": p["etoiles"], "objets": len(p["objets"]),
+        "joueurs": [{"nom": p["nom"], "pieces": p["pieces"], "etoiles": p["etoiles"], "objets": len(p["objets"]) + p["caches"],
                      "present": p["present"], "pret": p["pret"], "a_mise": bool(p["mise"]), "cran": p["cran"],
                      "rang": _rang(etat, k)} for k in classes(etat) for p in [etat["j"][k]]],
         "dernier": en_soiree and dernier_jeu(etat), "eau": niveau["eau"] and etat["phase"] in ("pause", "podium"),
@@ -966,15 +983,15 @@ def vue_privee(etat, nom):
     prix_vol = CONFIG["vol_etoile"]["prix"]
     voler = pause and _peut_payer(etat, p, prix_vol) and any(
         etat["j"][a]["etoiles"] and etat["j"][a]["present"] for a in etat["ordre"] if a != k)
-    types = CONFIG["objets"]["types"]
     espionne = etat["j"].get(p["espion"]) if p["espion"] else None
     haut = mise_max(etat, p["pieces"]) if pause else 0
     return {
         "nom": p["nom"], "hote": k == cle(etat["hote"]), "pieces": p["pieces"], "etoiles": p["etoiles"],
         "disponible": p["pieces"] - _montant_mise(p), "place": _rang(etat, k), "cran": p["cran"], "pret": p["pret"],
         "mise": _mise_vue(p["mise"]), "mise_max": haut, "mise_min": min(1, haut), "mise_obligatoire": _niveau(etat)["mise_obligatoire"],
-        "objets": [{"id": o, "titre": types[o]["titre"], "texte": types[o]["texte"], "cible": bool(types[o].get("cible")),
-                    "jeu": _jeu_objet(o), "possible": pause and not p["objet"] and _jeu_objet(o) in (None, _jeu(etat)) and (o != "vol_etoile" or voler)} for o in p["objets"]],
+        "objets": [{"id": o, "titre": _type(o)["titre"], "texte": _type(o)["texte"], "cible": bool(_type(o).get("cible")),
+                    "jeu": _type(o).get("jeu"), "possible": objet_jouable(etat, nom, o) is None if o in OBJETS_JEUX
+                    else pause and not p["objet"] and (o != "vol_etoile" or voler)} for o in p["objets"] if _connu(o)],
         "objet_utilise": p["objet"],
         "espion": {"nom": espionne["nom"], "pari": _mise_vue(espionne["mise"])} if espionne else None,
         "defi": etat["j"][p["defi"]]["nom"] if p["defi"] else None,

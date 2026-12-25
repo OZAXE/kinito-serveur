@@ -126,7 +126,6 @@ from stockage import creer_stockage, Sauvegarde
 from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
 import enquete_couche  # noqa: F401  (enregistre la couche « enq » : l Enquete)
-from jeux import objets, objets_bluff, objets_parole  # noqa: F401  (les objets s inscrivent en etant importes)
 from grande_soiree_couche import Regie, soiree_qui_tient
 import bingo_couche  # noqa: F401  (enregistre la couche « bng » : le Bingo de soiree)
 import recipients_couche  # noqa: F401  (enregistre la couche « rcp » : le tirage des recipients)
@@ -1248,15 +1247,16 @@ async def traiter_message(code_salon, joueur, message):
             await diffuser(code_salon, {"type": "salon_retour",
                                         "joueurs": [j["nom"] for j in salon["joueurs"]]})
         return
+    if type_msg == "gs_objet" and salon.get("etat") is not None and _soiree_tient(code_salon):
+        # Un objet propre au jeu, en pleine partie : il agit sur la table, dont on tient le verrou.
+        await regie.jouer_objet(soiree_de(code_salon), couches[soiree_de(code_salon)]["gs"].etat, code_salon, joueur, message)
+        suivre_inactif(code_salon, joueur)
+        return
     if type_msg.split("_", 1)[0] in TYPES_COUCHES:
         await couche_action(soiree_de(code_salon), joueur["nom"], {**message, "_table": code_salon})
         return
     if type_msg in ("vote_proposer", "vote_voter"):
         await votes.traiter(code_salon, joueur, message)
-        return
-    if type_msg == "objet_jeu":
-        await objets.traiter(code_salon, joueur, message)
-        suivre_inactif(code_salon, joueur)
         return
     for nom, jeu in JEUX.items():
         if type_msg == jeu.demarrage:
@@ -1914,8 +1914,6 @@ async def _dire_grande_soiree(soiree, methode, *args):
 async def grande_soiree_table(code_salon, joueur=None):
     """Une arrivee, un retour ou un depart a cette table. joueur : celui qui doit recevoir l etat."""
     await _dire_grande_soiree(soiree_de(code_salon), "table_change", code_salon, joueur)
-    if joueur is not None and code_salon in salons:
-        await objets.montrer(salons[code_salon], joueur)
 
 
 regie = Regie(JEUX, lancer_jeu, terminer_jeu, _dire_grande_soiree)
