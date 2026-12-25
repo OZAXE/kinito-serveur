@@ -32,7 +32,7 @@ JOURNAL_MAX = 12
 
 # jeu -> {"titre", "min", "max"} : rempli par le serveur depuis son registre.
 CATALOGUE = {}
-# Objets propres a un jeu : id -> {"jeu", "titre", "texte", "cible", "secret"} (jeux/objets.py).
+# Objets propres a un jeu : id -> {"jeu", "titre", "texte", "cible", "soi", "secret"} (jeux/objets.py).
 # Ils se jouent pendant la partie, les autres (configuration) pendant la pause.
 OBJETS_JEUX = {}
 
@@ -508,7 +508,7 @@ def _podium(etat, resultat, t, rng):
     touche = gains_places(places, double=dernier)
     lignes = {k: {"nom": etat["j"][k]["nom"], "place": places.get(k), "gain": touche.get(k, 0), "pari": None, "defis": [],
                   "prime": 0, "objet": None, "raison_objet": None, "poche_pleine": False, "gorgees": 0,
-                  "detail": lignes_jeu.get(k, {}).get("detail")} for k in etat["ordre"]}
+                  "detail": lignes_jeu.get(k, {}).get("detail"), "exploit": lignes_jeu.get(k, {}).get("exploit")} for k in etat["ordre"]}
     for k, gain in touche.items():
         etat["j"][k]["pieces"] += gain
 
@@ -990,6 +990,7 @@ def vue_privee(etat, nom):
         "disponible": p["pieces"] - _montant_mise(p), "place": _rang(etat, k), "cran": p["cran"], "pret": p["pret"],
         "mise": _mise_vue(p["mise"]), "mise_max": haut, "mise_min": min(1, haut), "mise_obligatoire": _niveau(etat)["mise_obligatoire"],
         "objets": [{"id": o, "titre": _type(o)["titre"], "texte": _type(o)["texte"], "cible": bool(_type(o).get("cible")),
+                    "soi": bool(_type(o).get("soi")),
                     "jeu": _type(o).get("jeu"), "possible": objet_jouable(etat, nom, o) is None if o in OBJETS_JEUX
                     else pause and not p["objet"] and (o != "vol_etoile" or voler)} for o in p["objets"] if _connu(o)],
         "objet_utilise": p["objet"],
