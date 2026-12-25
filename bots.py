@@ -1149,3 +1149,36 @@ def cerveau_telephone(etat, i, mem):
             a, k = random.choice(cands)
             return lent({"type": "td_voter", "album": a, "cible": k}, 3.0, 8.0)
     return None
+
+
+# =============================================================
+# LES ENCHERES (annoncer, monter, defier)
+# Chaque bot se croit capable d un certain nombre, tire une fois par lot.
+# Greffier, il coche des reponses au rythme d un joueur qui parle.
+# =============================================================
+@jeu("encheres")
+def cerveau_encheres(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, e = etat["phase"], etat["enchere"]
+    mise = etat["tirage"][min(etat["lot"], len(etat["tirage"]) - 1)][0]
+    if phase == "enchere":
+        cle = (etat["lot"], etat["theme_change"])
+        if mem.get("en_lot") != cle:
+            mem["en_lot"], mem["en_cap"] = cle, mise + random.randint(1, 8)
+        if e is None:
+            return lent({"type": "en_encherir", "n": mise + random.randint(0, 2)}, 3.0, 8.0) if i == etat["ouvreur"] else None
+        if e["joueur"] == i:
+            return None
+        if e["n"] < mem["en_cap"]:
+            return lent({"type": "en_encherir", "n": e["n"] + random.choice([1, 1, 2])}, 3.0, 9.0)
+        if e["n"] > mem["en_cap"] + 1:
+            return lent({"type": "en_defier", "n": e["n"]}, 3.0, 9.0)
+        return None
+    if phase == "chrono" and i == etat["greffier"]:
+        return lent({"type": "en_compter", "compte": etat["compte"] + 1}, 1.5, 5.0)
+    if phase == "jugement" and str(i) not in etat["votes"] and i not in (e["joueur"], etat["challenger"]):
+        return lent({"type": "en_voter", "reussi": etat["compte"] >= etat["objectif"]}, 1.5, 4.0)
+    if phase == "resultat" and not etat["suivants"][i]:
+        return lent({"type": "en_suivant"}, 4.0, 8.0)
+    return None

@@ -1,0 +1,27 @@
+{
+  "_note": "Les Enchères : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {"min": 3, "max": 12},
+  "lots": {"defaut": 10, "choix": [6, 10, 15]},
+  "enchere": {
+    "_note": "maximum : on ne monte pas plus haut. saut : le plus grand saut d'un coup. nerveux : passé ce temps d'enchères, chaque annonce ne laisse plus que delais.nerveux.",
+    "maximum": 40,
+    "saut": 10,
+    "nerveux_apres": 40
+  },
+  "delais": {
+    "ouverture": 15,
+    "enchere": 12,
+    "nerveux": 6,
+    "pret": 5,
+    "attendre_crieur": 10,
+    "chrono": 30,
+    "jugement": 12,
+    "resultat": 12,
+    "absent": 3
+  },
+  "points": {"reussi": 3, "rate": -1, "defi_gagne": 2, "defi_perdu": -1},
+  "_gorgees": "adjuge : chacun des autres, si l'enchère est tenue et que personne n'avait défié. table : pareil, mais malgré un défi (0 hors Grande Soirée).",
+  "gorgees": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 2},
+  "ristourne": 2,
+  "exploit_defi": 10
+}

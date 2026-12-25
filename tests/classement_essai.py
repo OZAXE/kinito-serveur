@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import serveur
 import bots
+import encheres
 import justepinte
 import menteur
 import mime
@@ -39,6 +40,7 @@ scrutin.DELAI_CLOTURE = scrutin.DELAI_ABSENT = 0.05
 mime._D.update(equipes=0.05, absent=0.05, pret=0.5, tour=0.3, manche=0.1)
 justepinte._D.update(revelation=0.1, absent=0.05)
 quidenous._D.update(revelation=0.1, absent=0.05)
+encheres._D.update({c: 0.1 for c in encheres._D})
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -52,6 +54,7 @@ DEMARRAGES = {
     "quidenous": ({"type": "qn_demarrer", "manches": 15}, 3, 12),
     "undercover": ({"type": "uc_demarrer"}, 3, 12),
     "mime": ({"type": "mm_demarrer", "mots": 30}, 4, 12),
+    "encheres": ({"type": "en_demarrer", "lots": 15}, 3, 12),
 }
 
 
@@ -454,6 +457,23 @@ async def essai_force():
         ranger(code)
 
 
+async def essai_encheres():
+    print("Les Encheres")
+    salon = await lancer("ENC1", "encheres", 4)
+    etat = salon["etat"]
+    etat.update(points=[4, 4, -1, 4], reussis=[1, 2, 0, 1], rates=[0, 1, 1, 0], defi_max=[0, 12, 0, 0])
+    etat["echeance"] = time.time() + 100
+    await arreter("ENC1")
+    verifier("ENC1" not in RESULTATS and etat["nb_lots"] == 1, "le lot en cours devient le dernier")
+    etat.update(phase="resultat", suivants=[False] * 4)
+    for i in range(4):
+        await agir("ENC1", i, {"type": "en_suivant"})
+    r = RESULTATS["ENC1"][0]
+    verifier(places(r) == {"J1": 1, "J0": 2, "J3": 2, "J2": 4}, "a egalite de points, le plus d encheres reussies devant")
+    verifier(r["classement"][0]["exploit"] == "Mis au défi, 12 réponses en 30 secondes", "exploit : un gros defi tenu")
+    verifier(r["classement"][3]["detail"] == "-1 point, 0 enchère réussie", "un score negatif se lit bien")
+
+
 async def essai_sans_suivi():
     print("Hors Grande Soiree")
     for jeu in DEMARRAGES:
@@ -467,7 +487,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres):
         await essai()
     essai_cumul()
     await essai_force()

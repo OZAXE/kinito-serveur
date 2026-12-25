@@ -29,7 +29,8 @@
     "justepinte": {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
     "mime":       {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
     "quidenous":  {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1},
-    "telephone":  {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1, "_regle": "bonus a l auteur du meilleur dessin de la partie"}
+    "telephone":  {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1, "_regle": "bonus a l auteur du meilleur dessin de la partie"},
+    "encheres":   {"type": "palier", "pe": 1, "palier": 900, "bonus_victoire": 1}
   },
   "indices_par_heure_max": 2,
   "bonus_alea": 0.25,

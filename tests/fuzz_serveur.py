@@ -70,6 +70,8 @@ TYPES = [
     "cs_demarrer", "cs_choisir", "cs_hall", "cs_pret", "cs_rl_miser", "cs_rl_annuler", "cs_bj_miser",
     "cs_bj_annuler", "cs_bj_tirer", "cs_bj_rester", "cs_bj_doubler", "cs_bj_splitter",
     "cs_pk_coucher", "cs_pk_suivre", "cs_pk_relancer",
+    # Les Encheres
+    "en_demarrer", "en_encherir", "en_defier", "en_changer", "en_compter", "en_abandonner", "en_voter", "en_suivant",
     # Salon et Enquete
     "resync", "retour_salon", "ping", "enq_creer", "enq_config", "enq_lancer", "enq_annuler",
     "enq_portrait", "enq_consulter", "enq_acheter", "enq_accuser", "enq_bu", "enq_expertise",
@@ -85,7 +87,8 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "famille", "undercover", "white", "mot", "contenu", "auto", "actif", "emoji", "album",
           "source", "etapes", "rang", "region", "pions", "fortin", "camp", "gardiens", "emissaire",
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
-          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots"]
+          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots",
+          "n", "lots", "compte", "reussi"]
 
 
 def valeur_bizarre(rnd):
@@ -134,6 +137,7 @@ DEMARRER = {
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},
+    "encheres": {"type": "en_demarrer", "lots": 6},
 }
 
 
