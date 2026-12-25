@@ -203,6 +203,8 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) , de 4 à 8
   joueurs : 9 à 12 / 11 à 15 / 19 à 22 / 44 à 50. `doses` est rangé par taille de table (la plus grande qui ne dépasse pas le
   nombre de présents, `pour_la_table`) : à 4, chacun est servi deux fois plus souvent qu'à 8, donc par plus petites doses. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+- Pièces : tout est multiple de `pas` (5), prix, gains, défis et mises. Un ex aequo touche la moyenne arrondie, une mise de 7 devient 5.
+  Pour changer un chiffre, garder un multiple de `pas`.
 - `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,

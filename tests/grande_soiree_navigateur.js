@@ -137,13 +137,13 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
       verifier(/Défi (gagné|perdu)|défis annulés/.test(await texte(enzo)), '  avec le sort du défi');
       await photo(enzo, '4-podium');
     }
-    if (jeu === 2) await poche(code, 'Léa', { pieces: 12, etoiles: 1 });
-    if (jeu === 2) await poche(code, 'Enzo', { pieces: 200, etoiles: 0, objets: 'vol_pieces' });
+    if (jeu === 2) await poche(code, 'Léa', { pieces: 60, etoiles: 1 });
+    if (jeu === 2) await poche(code, 'Enzo', { pieces: 600, etoiles: 0, objets: 'vol_pieces' });
     for (const p of tous) await toucher(p, 'Continuer', 5000);
     if (jeu === 2) {
       verifier(!!await voit(enzo, 'Le moment des vols') && !!await voit(lea, 'Gare à tes pièces'), 'les vols passent avant les mises');
       verifier(!/Tu finis où|Ton camp va gagner/.test(await texte(lea)), '  et personne ne peut encore miser');
-      await poche(code, 'Enzo', { pieces: 200, objets: 'vol_pieces', evenement: 'pickpockets' });
+      await poche(code, 'Enzo', { pieces: 600, objets: 'vol_pieces', evenement: 'pickpockets' });
       await photo(enzo, '5-voleur');
       await toucher(enzo, 'Voler une étoile');
       await attendre(450);

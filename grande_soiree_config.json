@@ -14,11 +14,12 @@
     "lancement": 5,
     "rejouer_min": 300
   },
-  "pieces_depart": 10,
-  "gains": [10, 8, 7, 6, 5, 4, 3, 3],
+  "pas": 5,
+  "pieces_depart": 55,
+  "gains": [55, 45, 40, 35, 30, 20, 15, 15],
   "gain_dernier_jeu": 2,
   "etoile_dernier_jeu": 1,
-  "prime_leader": 3,
+  "prime_leader": 15,
   "paris": {
     "moitie": 2,
     "quart": 3,
@@ -26,9 +27,9 @@
     "equipe": 2,
     "mise_max": 0.5
   },
-  "etoile": {"prix": 18},
-  "vol_etoile": {"prix": 23},
-  "vol_pieces": 8,
+  "etoile": {"prix": 100},
+  "vol_etoile": {"prix": 130},
+  "vol_pieces": 45,
   "objets": {
     "poche": 2,
     "bu_minimum": 4,
@@ -96,7 +97,7 @@
     "mime": {"rythme": "calme", "equipes": true, "finale": false}
   },
   "niveaux": {
-    "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+    "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
         "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
         "7": {"pourcent": 5, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
@@ -129,7 +130,7 @@
         "7": {"manche_max": 1, "faute": 2},
         "10": {"manche_max": 1, "faute": 3}}}
     }},
-    "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+    "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
         "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
         "5": {"pourcent": 6, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
@@ -174,7 +175,7 @@
         "5": {"manche_max": 2, "faute": 1},
         "10": {"manche_max": 2, "faute": 2}}}
     }},
-    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
         "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
         "3": {"pourcent": 5, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
@@ -229,7 +230,7 @@
         "8": {"manche_max": 6, "faute": 2},
         "10": {"manche_max": 10, "faute": 3}}}
     }},
-    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
       "kinito": {"doses": {
         "2": {"pourcent": 12, "cul_sec": 4, "cinquante_et_un": 0, "pari": 0},
