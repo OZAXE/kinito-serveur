@@ -221,7 +221,7 @@ async function attendreQue(test, delai, quoi) {
     const salle = await X.evaluate(() => JSON.parse(localStorage.getItem('shield.soiree')).table);
     for (let k = 1; k < 3; k++) await rejoindre(S[k], salle, noms[k]);
     await attendreQue(async () => (await etat(salle)).joueurs?.length === 3, 20000, 'trois joueurs pour la soirée');
-    await dire(X, { type: 'gs_creer' });
+    await dire(X, { type: 'gs_creer', jeux: ['petitbac', 'justepinte', 'quidenous', 'buckshot'] });
     await attendre(500);
     await dire(X, { type: 'gs_regler', nb_jeux: 4, programme: ['petitbac', 'justepinte', 'quidenous', 'buckshot'] });
     await attendreQue(async () => {
