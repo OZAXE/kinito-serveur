@@ -135,7 +135,7 @@
         "3": {"rate": 1, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
         "5": {"rate": 1, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "7": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}}
+        "10": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -187,7 +187,7 @@
         "5": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "7": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 1},
         "8": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 3, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}}
+        "10": {"rate": 3, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -250,7 +250,7 @@
         "6": {"rate": 3, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "7": {"rate": 4, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 1},
         "8": {"rate": 4, "defi_perdu": 4, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 5, "defi_perdu": 5, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}}
+        "10": {"rate": 5, "defi_perdu": 5, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -310,7 +310,7 @@
         "5": {"rate": 6, "defi_perdu": 5, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 2},
         "6": {"rate": 5, "defi_perdu": 5, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
         "8": {"rate": 6, "defi_perdu": 5, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 6, "defi_perdu": 6, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0}}}}
+        "10": {"rate": 6, "defi_perdu": 6, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0}}}
     }}
   }
 }
