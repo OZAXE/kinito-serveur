@@ -32,6 +32,7 @@ jobs:
           - recipients_essai.py
           - vote_essai.py
           - classement_essai.py
+          - grande_soiree_essai.py
           - casino_essai.py
           - undercover_essai.py
           - beerbattle_kinito_essai.py

@@ -30,7 +30,7 @@ class Contexte:
     """Ce que le serveur met a disposition d une couche (reseau, horloge, sauvegarde)."""
 
     def __init__(self, code, diffuser, envoyer_nom, noms_presents, abonnes, tables,
-                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None, presents=None, alerter=None):
+                 sauvegarder, maintenant, couche=None, gorgees_ailleurs=None, presents=None, alerter=None, regie=None):
         self.code = code                    # code de la SOIREE (toutes tables)
         # Les couches parlent aux joueurs par leur connexion « soiree »
         # (/ws-soiree), pas par leur place a une table.
@@ -43,6 +43,7 @@ class Contexte:
         self.maintenant = maintenant        # () -> horodatage (secondes)
         self.presents = presents            # () -> [noms de tous ceux qui sont la : table, page de soiree ou accueil]
         self.alerter = alerter              # async (noms, alerte) -> a leur place a table, par-dessus le jeu (voir alerte())
+        self.regie = regie                  # la table de la Grande Soiree (voir grande_soiree_couche.py)
         # Ce que les couches partagent entre elles (Enquete, Bingo...) :
         self.couche = couche                # (prefixe) -> autre couche de la soiree, ou None
         self.gorgees_ailleurs = gorgees_ailleurs  # (nom, maintenant) -> gorgees bues dans l heure dans les AUTRES couches
