@@ -16,17 +16,10 @@ import time
 
 import grande_soiree as moteur
 from couches import Couche, enregistrer
+from jeux import classement, objets
 from jeux.table import envoyer, meme_prenom, salons, verrou
 
-try:
-    from jeux import classement
-except ImportError:
-    classement = None
-try:
-    from jeux import objets
-    moteur.OBJETS_JEUX = objets.CATALOGUE
-except ImportError:
-    objets = None
+moteur.OBJETS_JEUX = objets.CATALOGUE       # se remplit quand les jeux sont importes
 
 journal = logging.getLogger("grande_soiree")
 
@@ -44,8 +37,7 @@ class Regie:
         self.jeux, self.lancer_jeu, self.terminer_jeu, self.dire = jeux, lancer, terminer, dire
         self._taches = set()        # gardees en vie jusqu a leur fin
         moteur.CATALOGUE.update({n: {"titre": j.titre, "min": j.min_joueurs, "max": j.max_joueurs} for n, j in jeux.items()})
-        if classement is not None:
-            classement.brancher_fin(self.jeu_fini)
+        classement.brancher_fin(self.jeu_fini)
 
     def presents(self, table):
         salon = salons.get(table)
@@ -83,7 +75,7 @@ class Regie:
                     await self.terminer_jeu(table, "grande_soiree")
                 elif salon.get("etat") is None:
                     await self.dire(soiree, "table_perdue")
-                elif classement is not None:
+                else:
                     await (classement.arreter if ordre == "arreter" else classement.forcer)(table)
             except Exception:
                 journal.exception("Grande Soiree : %s dans %s", ordre, table)
@@ -103,8 +95,7 @@ class Regie:
             salon.pop("gs", None)
             await self.dire(soiree, "lancement_rate")
             return
-        if classement is not None:
-            classement.ouvrir(table)
+        classement.ouvrir(table)
         await self.dire(soiree, "jeu_lance")
         if etat["phase"] != "jeu":
             salon.pop("gs", None)
@@ -112,15 +103,10 @@ class Regie:
 
     async def jouer_objet(self, soiree, etat, table, joueur, message):
         """Un objet propre au jeu en cours. A appeler sous le verrou de la table : c est le jeu qui l applique."""
-        ident, vise = message.get("objet"), message.get("cible")
+        ident = message.get("objet")
         refus = moteur.objet_jouable(etat, joueur["nom"], ident)
         if refus is None:
-            cible = next((j["index"] for j in salons[table]["joueurs"] if isinstance(vise, str) and j is not joueur
-                          and not j.get("parti") and meme_prenom(j["nom"], vise)), None)
-            if moteur.OBJETS_JEUX[ident].get("cible") and cible is None:
-                refus = "Choisis un joueur présent."
-            else:
-                refus = await objets.jouer(table, joueur["index"], ident, cible)
+            refus = await objets.jouer(table, joueur["index"], ident, message.get("cible"))
         if refus is not None:
             await envoyer(joueur, {"type": "gs_refus", "message": refus})
             return
@@ -258,5 +244,4 @@ class GrandeSoiree(Couche):
         if table != self.etat["table"]:
             return
         version = self.etat["version"]
-        cumuler = classement.cumuler if classement is not None else None
-        await self._suite(ctx, moteur.jeu_fini(self.etat, resultat, ctx.maintenant(), cumuler), version)
+        await self._suite(ctx, moteur.jeu_fini(self.etat, resultat, ctx.maintenant(), classement.cumuler), version)

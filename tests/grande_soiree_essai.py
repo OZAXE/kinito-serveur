@@ -332,7 +332,7 @@ async def essai_serveur():
     verifier(al["ws"].dernier("gs_refus")["message"] == "Attends ton tour." and e["j"]["al"]["objets"], "objet refusé par le jeu : il reste en poche")
     await dire(code, al, "gs_objet", objet="kinito_essai", cible="Bea")
     await dire(code, al, "gs_objet", objet="kinito_essai", cible="Bea")
-    verifier(recu == [(0, "kinito_essai", 1)] * 2 and e["j"]["al"]["objet"] == "kinito_essai", "accepté : il sert une seule fois, sur la bonne cible")
+    verifier(recu == [(0, "kinito_essai", "Bea")] * 2 and e["j"]["al"]["objet"] == "kinito_essai", "accepté : il sert une seule fois, sur la bonne cible")
     couche_gs.objets, gs.OBJETS_JEUX = avant_objets
     await dire(code, al, "retour_salon")
     verifier(salons[code]["etat"] is not None, "« Quitter le jeu » ne ferme pas la partie")
@@ -401,11 +401,41 @@ async def essai_serveur():
     durees.update(avant)
 
 
+async def essai_bots():
+    """Les huit vrais jeux a la suite, joues par des bots, arretes par le temps et classes pour de vrai."""
+    durees, graine = gs.CONFIG["durees"], random.getstate()
+    avant, tick = dict(durees), serveur.BOT_TICK
+    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, pause=0.3, lancement=0.1)
+    serveur.BOT_TICK = 0.1
+    code = "GSBO"
+    chef = (await asseoir(code, ["Admin01"]))["Admin01"]
+    async with serveur.verrou(salons[code]):
+        for _ in range(5):
+            await serveur.ajouter_bot(code)
+    await dire(code, chef, "gs_creer")
+    jeux = list(gs.CONFIG["jeux"])
+    await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=jeux)
+    await dire(code, chef, "gs_lancer")
+    e = serveur.couches[code]["gs"].etat
+    vus, fin = {}, time.time() + 120
+    while e["phase"] not in ("final", "fermee") and time.time() < fin:
+        await asyncio.sleep(0.05)
+        if e["phase"] == "podium":
+            vus[e["podium"]["jeu"]] = e["podium"]
+    verifier(e["phase"] == "final", f"huit vrais jeux d'affilée, jusqu'au vainqueur (phase : {e['phase']})")
+    for jeu in jeux:
+        lignes = vus.get(jeu, {}).get("lignes", [])
+        verifier(len(lignes) == 6 and all(x["place"] and x["gain"] for x in lignes), f"{jeu} : les six joueurs sont classés et payés")
+    durees.clear()
+    durees.update(avant)
+    serveur.BOT_TICK = tick
+    random.setstate(graine)
+
+
 async def principal():
     await serveur.demarrage()
-    # Les vrais classements ont leurs propres essais : ici, c est l essai qui rend le resultat.
-    couche_gs.classement = None
     await essai_serveur()
+    await essai_bots()
 
 
 if __name__ == "__main__":
