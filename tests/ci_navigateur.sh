@@ -23,6 +23,7 @@ NORMAUX="$NORMAUX blocages_tables_navigateur"
 NORMAUX="$NORMAUX blocages_navigateur"
 NORMAUX="$NORMAUX direct_navigateur"
 NORMAUX="$NORMAUX objets_parole_navigateur"
+NORMAUX="$NORMAUX doses_navigateur"
 NORMAUX="$NORMAUX objets_jeu_navigateur"
 GS_LENT="grande_soiree_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi

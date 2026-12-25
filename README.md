@@ -198,8 +198,8 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
   Kinito : `pourcent` du tableau (0 = la difficulté), `cul_sec` et Cal 12 `balle` : 0 = un vrai cul sec.
-  Mesuré par bots (8 / 12 / 20 / 35 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 40, davantage à
-  4 joueurs qu'à 8. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+  Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 53, davantage à
+  4 joueurs qu'à 8. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
 - `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
