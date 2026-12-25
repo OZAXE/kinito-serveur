@@ -1149,3 +1149,50 @@ def cerveau_telephone(etat, i, mem):
             a, k = random.choice(cands)
             return lent({"type": "td_voter", "album": a, "cible": k}, 3.0, 8.0)
     return None
+
+
+# =============================================================
+# LE PETIT BAC DU COMPTOIR
+# Le bot ne lit que la lettre affichee, sa feuille et, une fois devoilees, les
+# reponses a contester ou a juger. Il ecrit des mots passe-partout.
+# =============================================================
+@jeu("petitbac")
+def cerveau_petitbac(etat, i, mem):
+    from petitbac import PB_CONFIG, _a_juger
+    from petitbac_categories import PB_MOTS_BOTS
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, manche = etat["phase"], etat["manche"] + 1
+    if phase == "ecriture" and not etat["finis"][i]:
+        feuille = list(etat["reponses"].get(str(i)) or [""] * PB_CONFIG["categories_par_manche"])
+        vides = [k for k, t in enumerate(feuille) if not t]
+        if not vides:
+            return lent({"type": "pb_bac", "manche": manche, "reponses": feuille}, 2.0, 6.0)
+        # Il cale parfois sur la derniere case : tout le monde ne finit pas sa feuille.
+        if len(vides) == 1 and mem.get("pb_cale", (0, None))[0] != manche:
+            mem["pb_cale"] = (manche, random.random() < 0.5)
+        if len(vides) == 1 and mem["pb_cale"][1]:
+            return None
+        feuille[vides[0]] = random.choice(PB_MOTS_BOTS[etat["tirage"][etat["manche"]]["lettre"]])
+        return lent({"type": "pb_ecrire", "manche": manche, "reponses": feuille}, 5.0, 14.0)
+    if phase == "controle" and not etat["suivants"][i]:
+        cibles = [g["id"] for g in etat["groupes"] if i not in g["joueurs"] and not g["conteste_par"]]
+        if cibles and mem.get("pb_conteste") != manche:
+            mem["pb_conteste"] = manche
+            mem["pb_cible"] = random.choice(cibles) if random.random() < 0.25 else None
+        if mem.get("pb_cible") in cibles:
+            return lent({"type": "pb_contester", "groupe": mem["pb_cible"]}, 3.0, 7.0)
+        return lent({"type": "pb_suivant", "phase": phase}, 6.0, 14.0)
+    if phase == "vote":
+        a_juger = _a_juger(etat, i)
+        if a_juger:
+            return lent({"type": "pb_voter", "groupe": a_juger[0], "valable": random.random() < 0.55}, 2.0, 5.0)
+        return None
+    if phase == "resultat":
+        d = etat["resultat"]["distribution"]
+        autres = _presents(etat, sauf=i)
+        if d and d["joueur"] == i and d["pour"] is None and autres:
+            return lent({"type": "pb_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 4.0, 8.0)
+        if not etat["suivants"][i]:
+            return lent({"type": "pb_suivant", "phase": phase}, 4.0, 9.0)
+    return None

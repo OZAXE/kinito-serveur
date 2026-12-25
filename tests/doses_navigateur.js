@@ -11,7 +11,7 @@ const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const NIVEAU = process.env.NIVEAU || 'moyenne';
 const SECONDES = +(process.env.SECONDES || 25);
-const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime'];
+const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'petitbac'];
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : TOUS;
 // Une phrase attendue en tête des règles, calculée sur les doses du niveau.
 const g = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
@@ -24,6 +24,7 @@ const ATTENDU = {
   quidenous: (d) => 'Le plus désigné : ' + g(d.designe),
   undercover: (d) => 'Infiltré démasqué : ' + g(d.demasque),
   mime: (d) => d.manche_max + ' au plus',
+  petitbac: (d) => 'Réponse refusée par la table : ' + g(d.refusee),
 };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;

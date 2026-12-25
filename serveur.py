@@ -116,6 +116,10 @@ from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, 
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
+from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
+from jeux.petitbac import (
+    pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1648,6 +1652,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
         programmer=mm_programmer, etat_public=mm_etat_public,
         min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
+    "petitbac": Jeu(
+        "petitbac", "Le Petit Bac du comptoir", "petitbac-3d-jeu.html", "pb_demarrer", _prefixe("pb_"),
+        pb_demarrer, pb_traiter, pb_instantane,
+        joueur_parti=pb_parti, joueur_revenu=pb_revenu, arrivee=pb_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pb_minuteur",),
+        programmer=pb_programmer, etat_public=pb_etat_public,
+        min_joueurs=PB_JOUEURS_MIN, max_joueurs=PB_JOUEURS_MAX),
 }
 
 

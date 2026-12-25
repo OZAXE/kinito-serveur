@@ -24,6 +24,7 @@ import bots
 import justepinte
 import menteur
 import mime
+import petitbac
 import quidenous
 import scrutin
 import suivi
@@ -39,6 +40,8 @@ scrutin.DELAI_CLOTURE = scrutin.DELAI_ABSENT = 0.05
 mime._D.update(equipes=0.05, absent=0.05, pret=0.5, tour=0.3, manche=0.1)
 justepinte._D.update(revelation=0.1, absent=0.05)
 quidenous._D.update(revelation=0.1, absent=0.05)
+petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1, controle_joueur=0, vote=0.1, resultat=0.1, absent=0.05,
+                   retour=0.1, arrivee=0.2, apres_distribution=0.1)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -52,6 +55,7 @@ DEMARRAGES = {
     "quidenous": ({"type": "qn_demarrer", "manches": 15}, 3, 12),
     "undercover": ({"type": "uc_demarrer"}, 3, 12),
     "mime": ({"type": "mm_demarrer", "mots": 30}, 4, 12),
+    "petitbac": ({"type": "pb_demarrer", "manches": 10}, 3, 12),
 }
 
 

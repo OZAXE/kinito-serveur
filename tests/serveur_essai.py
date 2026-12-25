@@ -112,6 +112,10 @@ async def etat(code: str):
         # Le Mime du comptoir : equipes, pile et scores, pour jouer depuis les pages.
         "mm": {k: e.get(k) for k in ("equipes", "manche", "pile", "mots", "equipe", "joueur", "scores", "gorgees", "tour")}
               if salon.get("jeu") == "mime" else None,
+        # Le Petit Bac : la feuille de chacun et le tirage, pour remplir de bonnes reponses depuis les pages.
+        "pb": {k: e.get(k) for k in ("manche", "tirage", "reponses", "groupes", "rejets", "votes", "points", "gorgees",
+                                     "uniques", "secours", "resultat", "final", "echeance")}
+              if salon.get("jeu") == "petitbac" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -192,6 +196,20 @@ async def mm_sonner(code: str):
     async with serveur.verrou(salon):
         e["echeance"] = time.time()
         serveur.mm_programmer(code)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/pb_sonner/{code}")
+async def pb_sonner(code: str):
+    """Le Petit Bac : le chrono en cours arrive au bout."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "petitbac" or e.get("echeance") is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["echeance"] = time.time()
+        serveur.pb_programmer(code)
     return {"ok": True}
 
 
