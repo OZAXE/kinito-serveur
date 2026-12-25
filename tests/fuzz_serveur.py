@@ -60,16 +60,28 @@ TYPES = [
     # Le Mime du comptoir
     "mm_demarrer", "mm_camp", "mm_melanger", "mm_lancer", "mm_commencer", "mm_trouve", "mm_passer", "mm_abandonner", "mm_faute",
     "mm_retirer", "mm_suivant",
+    # Le Baratin
+    "ba_demarrer", "ba_ecrire", "ba_voter", "ba_suivant", "ba_distribuer",
+    # Le Pacte
+    "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
+    # Les Epreuves eclair
+    "ec_demarrer", "ec_score", "ec_suivant", "ec_direct",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
     "lg_demarrer", "lg_pret", "lg_nuit", "lg_potion", "lg_tir", "lg_voter", "lg_suivant",
+    # Le Petit Bac du comptoir
+    "pb_demarrer", "pb_ecrire", "pb_bac", "pb_contester", "pb_voter", "pb_suivant", "pb_distribuer",
     # Pichenette FC
     "pf_demarrer", "pf_formation", "pf_viser",
     # Casino
     "cs_demarrer", "cs_choisir", "cs_hall", "cs_pret", "cs_rl_miser", "cs_rl_annuler", "cs_bj_miser",
     "cs_bj_annuler", "cs_bj_tirer", "cs_bj_rester", "cs_bj_doubler", "cs_bj_splitter",
     "cs_pk_coucher", "cs_pk_suivre", "cs_pk_relancer",
+    # La Bombe
+    "bo_demarrer", "bo_proposer", "bo_frappe",
+    # Les Encheres
+    "en_demarrer", "en_encherir", "en_defier", "en_changer", "en_compter", "en_abandonner", "en_voter", "en_suivant",
     # Salon et Enquete
     "resync", "retour_salon", "ping", "enq_creer", "enq_config", "enq_lancer", "enq_annuler",
     "enq_portrait", "enq_consulter", "enq_acheter", "enq_accuser", "enq_bu", "enq_expertise",
@@ -85,7 +97,9 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "famille", "undercover", "white", "mot", "contenu", "auto", "actif", "emoji", "album",
           "source", "etapes", "rang", "region", "pions", "fortin", "camp", "gardiens", "emissaire",
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
-          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots"]
+          "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots",
+          "passe", "texte", "bombes",
+          "n", "lots", "compte", "reussi"]
 
 
 def valeur_bizarre(rnd):
@@ -131,9 +145,15 @@ DEMARRER = {
     "justepinte": {"type": "jp_demarrer", "manches": 5},
     "quidenous": {"type": "qn_demarrer", "manches": 5},
     "mime": {"type": "mm_demarrer", "mots": 20},
+    "baratin": {"type": "ba_demarrer", "manches": 5},
+    "petitbac": {"type": "pb_demarrer", "manches": 4},
+    "pacte": {"type": "pa_demarrer", "manches": 6},
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},
+    "bombe": {"type": "bo_demarrer", "bombes": 10},
+    "encheres": {"type": "en_demarrer", "lots": 6},
+    "eclair": {"type": "ec_demarrer", "epreuves": 5},
 }
 
 

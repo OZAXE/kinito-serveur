@@ -112,10 +112,31 @@ from jeux.quidenous import qn_demarrer, qn_ecrire_cartes, qn_programmer, qn_publ
 from jeux.tournee import tr_asseoir, tr_demarrer, tr_programmer, tr_publier, tr_rattraper, tr_traiter
 from jeux.loupgarou import lg_asseoir, lg_demarrer, lg_programmer, lg_publier, lg_traiter
 from jeux.mime import mm_demarrer, mm_programmer, mm_publier, mm_traiter
+from jeux.eclair import (
+    EC_JOUEURS_MAX, EC_JOUEURS_MIN, ec_asseoir, ec_demarrer, ec_etat_public, ec_instantane, ec_parti, ec_programmer,
+    ec_revenu, ec_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
 from jeux.casino import cs_demarrer, cs_programmer, cs_publier, cs_traiter
+from jeux.baratin import (
+    BA_JOUEURS_MAX, BA_JOUEURS_MIN, ba_asseoir, ba_demarrer, ba_etat_public, ba_instantane, ba_parti, ba_programmer,
+    ba_revenu, ba_traiter,
+)
+from jeux.bombe import (
+    BO_JOUEURS_MAX, BO_JOUEURS_MIN, bo_arrivee, bo_demarrer, bo_etat_public, bo_instantane, bo_parti, bo_programmer,
+    bo_revenu, bo_traiter,
+)
+from jeux import encheres
+from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
+from jeux.petitbac import (
+    pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
+)
+from jeux.pacte import (
+    PA_JOUEURS_MAX, PA_JOUEURS_MIN, pa_arrivee, pa_demarrer, pa_etat_public, pa_instantane, pa_parti, pa_programmer,
+    pa_revenu, pa_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1648,6 +1669,48 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("mm_minuteur",),
         programmer=mm_programmer, etat_public=mm_etat_public,
         min_joueurs=MM_JOUEURS_MIN, max_joueurs=MM_JOUEURS_MAX),
+    "baratin": Jeu(
+        "baratin", "Le Baratin", "baratin-3d-jeu.html", "ba_demarrer", _prefixe("ba_"),
+        ba_demarrer, ba_traiter, ba_instantane,
+        joueur_parti=ba_parti, joueur_revenu=ba_revenu, arrivee=ba_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ba_minuteur",),
+        programmer=ba_programmer, etat_public=ba_etat_public,
+        min_joueurs=BA_JOUEURS_MIN, max_joueurs=BA_JOUEURS_MAX),
+    "bombe": Jeu(
+        "bombe", "La Bombe", "bombe-3d-jeu.html", "bo_demarrer", _prefixe("bo_"),
+        bo_demarrer, bo_traiter, bo_instantane,
+        joueur_parti=bo_parti, joueur_revenu=bo_revenu, arrivee=bo_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bo_minuteur",),
+        programmer=bo_programmer, etat_public=bo_etat_public,
+        min_joueurs=BO_JOUEURS_MIN, max_joueurs=BO_JOUEURS_MAX),
+    "encheres": Jeu(
+        "encheres", "Les Enchères", "encheres-3d-jeu.html", "en_demarrer", _prefixe("en_"),
+        encheres.en_demarrer, encheres.en_traiter, encheres.en_instantane,
+        joueur_parti=encheres.en_parti, joueur_revenu=encheres.en_revenu, arrivee=encheres.en_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("en_minuteur",),
+        programmer=encheres.en_programmer, etat_public=encheres.en_etat_public,
+        min_joueurs=encheres.EN_JOUEURS_MIN, max_joueurs=encheres.EN_JOUEURS_MAX),
+    "petitbac": Jeu(
+        "petitbac", "Le Petit Bac du comptoir", "petitbac-3d-jeu.html", "pb_demarrer", _prefixe("pb_"),
+        pb_demarrer, pb_traiter, pb_instantane,
+        joueur_parti=pb_parti, joueur_revenu=pb_revenu, arrivee=pb_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pb_minuteur",),
+        programmer=pb_programmer, etat_public=pb_etat_public,
+        min_joueurs=PB_JOUEURS_MIN, max_joueurs=PB_JOUEURS_MAX),
+    "pacte": Jeu(
+        "pacte", "Le Pacte", "pacte-3d-jeu.html", "pa_demarrer", _prefixe("pa_"),
+        pa_demarrer, pa_traiter, pa_instantane,
+        joueur_parti=pa_parti, joueur_revenu=pa_revenu, arrivee=pa_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pa_minuteur",),
+        programmer=pa_programmer, etat_public=pa_etat_public,
+        min_joueurs=PA_JOUEURS_MIN, max_joueurs=PA_JOUEURS_MAX),
+    "eclair": Jeu(
+        "eclair", "Les Épreuves éclair", "eclair-3d-jeu.html", "ec_demarrer", _prefixe("ec_"),
+        ec_demarrer, ec_traiter, ec_instantane,
+        joueur_parti=ec_parti, joueur_revenu=ec_revenu, arrivee=ec_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ec_minuteur",),
+        programmer=ec_programmer, etat_public=ec_etat_public,
+        min_joueurs=EC_JOUEURS_MIN, max_joueurs=EC_JOUEURS_MAX),
 }
 
 

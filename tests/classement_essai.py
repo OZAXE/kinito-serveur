@@ -20,10 +20,16 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import serveur
+import baratin
 import bots
+import encheres
+import eclair
 import justepinte
 import menteur
 import mime
+import bombe
+import petitbac
+import pacte
 import quidenous
 import scrutin
 import suivi
@@ -39,6 +45,14 @@ scrutin.DELAI_CLOTURE = scrutin.DELAI_ABSENT = 0.05
 mime._D.update(equipes=0.05, absent=0.05, pret=0.5, tour=0.3, manche=0.1)
 justepinte._D.update(revelation=0.1, absent=0.05)
 quidenous._D.update(revelation=0.1, absent=0.05)
+baratin._D.update(revelation=0.1, revelation_par_reponse=0, absent=0.05)
+bombe._D.update(depart=0.05, explosion=0.05, absent=0.05)
+bombe._M.update(min=0.2, mode=0.4, max=0.8, grace=[0.02, 0.05], rab=0.1, reprise=[0.1, 0.3])
+encheres._D.update({c: 0.1 for c in encheres._D})
+petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1, controle_joueur=0, vote=0.1, resultat=0.1, absent=0.05,
+                   retour=0.1, arrivee=0.2, apres_distribution=0.1)
+pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05, bilan=0.1, absent=0.05)
+eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -52,6 +66,12 @@ DEMARRAGES = {
     "quidenous": ({"type": "qn_demarrer", "manches": 15}, 3, 12),
     "undercover": ({"type": "uc_demarrer"}, 3, 12),
     "mime": ({"type": "mm_demarrer", "mots": 30}, 4, 12),
+    "baratin": ({"type": "ba_demarrer", "manches": 15}, 3, 12),
+    "bombe": ({"type": "bo_demarrer", "bombes": 10}, 3, 12),
+    "encheres": ({"type": "en_demarrer", "lots": 15}, 3, 12),
+    "petitbac": ({"type": "pb_demarrer", "manches": 10}, 3, 12),
+    "pacte": ({"type": "pa_demarrer", "manches": 14}, 3, 12),
+    "eclair": ({"type": "ec_demarrer"}, 2, 8),
 }
 
 
@@ -454,6 +474,23 @@ async def essai_force():
         ranger(code)
 
 
+async def essai_encheres():
+    print("Les Encheres")
+    salon = await lancer("ENC1", "encheres", 4)
+    etat = salon["etat"]
+    etat.update(points=[4, 4, -1, 4], reussis=[1, 2, 0, 1], rates=[0, 1, 1, 0], defi_max=[0, 12, 0, 0])
+    etat["echeance"] = time.time() + 100
+    await arreter("ENC1")
+    verifier("ENC1" not in RESULTATS and etat["nb_lots"] == 1, "le lot en cours devient le dernier")
+    etat.update(phase="resultat", suivants=[False] * 4)
+    for i in range(4):
+        await agir("ENC1", i, {"type": "en_suivant"})
+    r = RESULTATS["ENC1"][0]
+    verifier(places(r) == {"J1": 1, "J0": 2, "J3": 2, "J2": 4}, "a egalite de points, le plus d encheres reussies devant")
+    verifier(r["classement"][0]["exploit"] == "Mis au défi, 12 réponses en 30 secondes", "exploit : un gros defi tenu")
+    verifier(r["classement"][3]["detail"] == "-1 point, 0 enchère réussie", "un score negatif se lit bien")
+
+
 async def essai_sans_suivi():
     print("Hors Grande Soiree")
     for jeu in DEMARRAGES:
@@ -467,7 +504,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres):
         await essai()
     essai_cumul()
     await essai_force()

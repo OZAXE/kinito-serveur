@@ -18,7 +18,7 @@ Ce qu on regarde, a la mi-temps et a la fin :
   fauche      part des pauses ou un joueur n a plus une piece a miser
   serre       une etoile d ecart au plus entre les deux premiers
 
-Usage : python tests/soiree_equilibre.py [--soirees 400] [--niveau moyenne] [--set cle=valeur ...]
+Usage : python tests/soiree_equilibre.py [--soirees 2000] [--niveau moyenne] [--set cle=valeur ...]
         ex. --set etoile.prix=25 --set bonus_fin.nombre=0   (pour essayer un chiffre sans toucher au fichier)
 Sort en erreur si un cas sort des bornes de CIBLES.
 """
@@ -33,7 +33,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import grande_soiree as gs
 
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
-          "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
+          "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20),
+          "baratin": (3, 12),
+          "bombe": (3, 12),
+          "encheres": (3, 12),
+          "petitbac": (3, 12),
+          "pacte": (3, 12),
+          "eclair": (2, 8)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
 CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.5), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 
@@ -163,7 +169,7 @@ def mesurer(n, nb_jeux, soirees, niveau="moyenne", graine=1):
 
 def principal():
     p = argparse.ArgumentParser()
-    p.add_argument("--soirees", type=int, default=400)
+    p.add_argument("--soirees", type=int, default=2000)
     p.add_argument("--niveau", default="moyenne")
     p.add_argument("--set", action="append", default=[])
     a = p.parse_args()
@@ -182,7 +188,9 @@ def principal():
         for n in (4, 5, 6, 8):
             m = mesurer(n, nb_jeux, a.soirees, a.niveau)
             print(f"{nb_jeux:4d} {n:2d} " + " ".join(f"{m[k]:9.2f}" for k in cols), flush=True)
-            rates += [f"{nb_jeux} jeux a {n} : {k} = {m[k]:.2f}" for k, (bas, haut) in CIBLES.items() if not bas <= m[k] <= haut]
+            rates += [f"{nb_jeux} jeux a {n} : {k} = {m[k]:.2f}" for k, (bas, haut) in CIBLES.items() 
+                      # Le hasard du tirage : trois ecarts-types d une proportion, 0,03 pour 2000 soirees.
+                      if not bas - (marge := 3 * (0.25 / a.soirees) ** 0.5) <= m[k] <= haut + marge]
     for r in rates:
         print("HORS CIBLE " + r)
     sys.exit(1 if rates else 0)

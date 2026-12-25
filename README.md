@@ -19,7 +19,13 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
-  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `baratin.py` (Le Baratin : chiffres
+  dans `baratin_config.json`, questions et sources dans `baratin_questions.py`), `bombe.py` (La Bombe : chiffres dans `bombe_config.json`, syllabes dans `bombe_syllabes.json`,
+  dictionnaire lu par `bombe_mots.py`), `petitbac.py` (Le Petit Bac du
+  comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
+  identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
+  `pacte_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -89,13 +95,17 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Jeu | Quand il entre | Avec quoi |
 |---|---|---|
 | Kinito, Buckshot, Casino, Picopoly | tout de suite | voir ci-dessus |
+| La Bombe | tout de suite, la bombe viendra à son tour | points du dernier |
 | Juste Pinte, Qui de nous ? | tout de suite | points du dernier, au moins 20 s pour répondre (`delais.arrivee`) |
+| Le Baratin | tout de suite | points du dernier, au moins 30 s ; rien à boire pour la question en cours s'il ne répond pas |
 | Royaumes | tout de suite, en dernier du tour de table | pièces du dernier ; il faut 6 régions par joueur (`regions_par_joueur_min`) et deux tours restants |
 | BeerBattle | tout de suite, tant que personne n'est éliminé | verre moyen, main neuve, case libre au hasard ; 6 au plus sur le petit plateau |
 | La Tournée | au prochain lancer de dés | pièces et capsules du dernier, sans objet |
 | Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
 | Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
+| Le Pacte | tout de suite comme indic si la place est libre, sinon à la manche suivante | points du dernier, un cœur |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
+| Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
 | Loup-Garou | avant la première nuit : tous les rôles sont redistribués | ensuite il suit avec les fantômes : un rôle ajouté se devinerait, ou fausserait le compte des loups |
 | Enquête | jusqu'à la fin, en choisissant un portrait (`renfort`) | jamais tueur, ni accusable ; copies de plis déjà distribués, autant que le joueur qui en a le moins |
@@ -143,7 +153,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 
 ## Fin et classement d'un jeu en Grande Soirée (`jeux/classement.py`, `suivi.py`)
 
-`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les huit jeux se comportent comme d'habitude.
+`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les jeux se comportent comme d'habitude.
 `arreter(code)` (temps écoulé) laisse finir la manche en cours, `forcer(code)` coupe net, et la fonction donnée à
 `brancher_fin` reçoit le classement, une seule fois, même si le jeu finit de lui-même.
 
@@ -157,6 +167,11 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
 | Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+| Le Baratin | de la question | les points, puis les joueurs piégés |
+| La Bombe | de la bombe (elle explose vite) | les points, puis le moins d'explosions |
+| Les Enchères | du lot | les points, puis le plus d'enchères tenues, puis le moins de ratées |
+| Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
+| Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -175,9 +190,13 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
 | BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+| La Bombe | Patate chaude | Refile la bombe à qui on veut, sans écrire de mot | Quand on tient la bombe | non |
+| Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
+| Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
-au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12, ne jamais exploser (ou un mot de 12 lettres) à La Bombe, passer 2 fois de dernier d'une épreuve à premier de la
+suivante aux Épreuves éclair (3 fois à 4 joueurs ou moins).
 
 ## Grande Soirée (préfixe `gs_`)
 
@@ -188,6 +207,8 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 
 - Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, `vols`, puis `pause` de nouveau, et `final`.
 - Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
+- `gs_creer` porte `jeux`, les jeux que la page de l'hôte sait ouvrir : le programme, les choix et les remplacements restent dedans.
+  Sans ce champ (page d'avant les nouveaux jeux), seuls les huit premiers sortent. Un nouveau jeu peut donc être mis en ligne avant sa page.
 - `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
 - Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
   elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
@@ -243,6 +264,10 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
     la révélation.
   - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
     avant de lancer les équipes, pour laisser les humains choisir la leur.
+  - Le Baratin : le bot reprend un mensonge de la maison, connaît la vraie réponse une fois sur vingt et vote au hasard.
+  - La Bombe : le bot cherche un mot courant parmi les exemples de la syllabe, plus ou moins vite, et se trompe parfois.
+    Il ne connaît pas la durée de la mèche.
+  - Le Pacte : le bot partage ou trahit selon la confiance et le passé de son partenaire, avec une part de hasard.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -615,6 +640,125 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
   lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
+## Le Baratin (fausses réponses, préfixe `ba_`)
+
+- 3 à 12 joueurs, page `baratin-3d-jeu.html`. Une phrase vraie et absurde, avec un trou : chacun invente de quoi le boucher,
+  puis cherche la vraie réponse parmi toutes. Chiffres dans `baratin_config.json`.
+- `baratin_questions.py` : 176 questions en 7 catégories. Une ligne = catégorie, phrase (« ... » marque le trou), vraie réponse,
+  variantes acceptées, 3 mensonges de la maison, le mot de la fin, la page où le fait a été lu (`SOURCES`). Une question
+  ajoutée doit avoir sa source ; `tests/baratin_essai.py` vérifie le reste.
+- `ba_demarrer` : `manches` (5, 7, 10 ou 15 ; défaut 7), `categories` (vide = toutes). Pas de question reposée le même soir
+  dans un salon (`ba_memoire`).
+- Phase `ecriture` (75 s, finit quand tous les présents ont écrit) : `ba_ecrire` (`texte`, 60 caractères au plus, `manche`).
+  Trois envois au plus, pour qu'on ne cherche pas la vraie réponse par essais. Celui qui l'écrit est prévenu, lui seul
+  (`ba_moi.trouve`) : 3 points, il ne vote pas, et doit encore inventer un mensonge. Fautes de frappe, accents et articles
+  sont tolérés (`est_vraie`) ; deux mensonges pareils n'en font qu'un, avec deux auteurs (`pareil`).
+- Phase `vote` (25 s, et 3 s par réponse) : `ba_etat.reponses` (textes mélangés, même présentation pour tous), `ba_voter`
+  (`choix`, modifiable, jamais le sien). La maison complète à 5 réponses.
+- Phase `revelation` (25 s, et 3 s par réponse) : `resultat.reponses` (`texte`, `vraie`, `auteurs`, `votes`), `ba_suivant`,
+  `ba_distribuer` (`pour`). Chaque page joue la révélation de son côté. Puis `fin` (`final`).
+- Points : 2 pour la vraie réponse, 1 par joueur piégé. Gorgées (`doses`) : `gorgees` tous les `coups` pièges (1 pour 1 par
+  défaut), 1 sans réponse, 2 à distribuer pour celui qui piège le plus de monde (2 au moins), 2 pour le dernier à la fin.
+- Secret : avant la révélation, l'état public n'a ni la vraie réponse, ni les auteurs, ni les votes. Chacun reçoit sa partie
+  dans `ba_moi`.
+- Grande Soirée : Le tuyau (objet, `ba_objet`) barre deux mensonges pour soi seul pendant le vote ; exploit à 3 joueurs piégés
+  d'un coup ; critère bonus « Le baratineur ». Les doses sont estimées avec des bots, qui se font piéger plus que des gens.
+
+## La Bombe (mots contre la montre, préfixe `bo_`)
+
+- 3 à 12 joueurs, page `bombe-3d-jeu.html`, identifiant `bombe`. Une syllabe s'affiche, celui qui tient la bombe écrit un
+  mot qui la contient, elle passe au suivant avec une autre syllabe. Tous les chiffres sont dans `bombe_config.json`.
+- `bo_demarrer` : `bombes` (10, 15 ou 20 ; défaut 15, 20 en Grande Soirée). Phases (`bo_etat.phase`) : `depart` (6 s),
+  `meche`, `explosion` (9 s), `fin` (`final`). Actions : `bo_proposer` (`mot`, et `passe` pour qu'un double envoi ne compte
+  qu'une fois) et `bo_frappe` (ce qui se tape, montré aux autres, jamais enregistré).
+- **La durée de la mèche est un secret** (14 à 50 s, le plus souvent vers 26) : `delai` vaut `null` pendant `meche` et aucun message ne la
+  laisse deviner. `depuis` (temps écoulé) est public. `bombe_essai` et `bombe_navigateur` le vérifient.
+- Celui qui reçoit la bombe a toujours 3 à 5 s devant lui. Celui qui se déconnecte avec la bombe la garde 6 s et peut
+  exploser ; un absent est sauté. Le retardataire entre tout de suite, avec les points du dernier.
+- Points : un mot 1, 9 lettres ou plus 2, et 3 à chaque autre présent quand la bombe explose. Gorgées (`doses`) : `explosion`
+  (3) pour celui qui explose, `fin_dernier` (2) ; `toutes: k` = on ne boit qu'une explosion sur k, pour les petites tables.
+- Syllabes : 705, en trois niveaux (111 faciles, 260 moyennes, 334 corsées) selon la fréquence des mots qui les
+  contiennent, chacune avec des mots d'exemple. Elles se corsent au fil de la partie et ne reviennent pas d'une partie à l'autre.
+- Dictionnaire : `bombe_mots.txt.xz`, 421 351 formes (pluriels, conjugaisons), 763 Ko, tiré du dictionnaire français de
+  **Grammalecte (licence MPL 2.0)** par le paquet npm `dictionary-fr`. Accents, majuscules et tirets ne comptent pas. Il est
+  gardé en un seul bloc de 4,8 Mo en mémoire. `python tests/bombe_dictionnaire.py` le refabrique.
+
+## Les Enchères (préfixe `en_`)
+
+- 3 à 12 joueurs, page `encheres-3d-jeu.html`, identifiant `encheres`. Un thème s'affiche, on annonce combien on peut en
+  citer en 30 s, les autres montent ou défient, puis celui qui tient l'enchère cite à voix haute. Règles dans
+  `encheres.py`, chiffres dans `encheres_config.json`, thèmes et mises de départ dans `encheres_themes.py` : le thème
+  est un pluriel, qui se lit après un nombre. Les 6, 10 ou 15 lots durent environ 75 s chacun.
+- `en_demarrer` : `lots` (6, 10 ou 15 ; défaut 10).
+- Phases (`en_etat.phase`) : `enchere` (15 s pour ouvrir, puis 12 s après chaque annonce, 6 s au-delà de 40 s
+  d'enchères), `pret` (5 s), `chrono` (30 s), `jugement` (12 s), `resultat` (12 s ou tout le monde prêt), `fin` (`final`).
+- Actions : `en_encherir` et `en_defier` (avec `n` : un défi vise l'enchère affichée, pas une autre), `en_changer`,
+  `en_compter` (le total, pas un « +1 »), `en_abandonner`, `en_voter`, `en_suivant`.
+- L'ouvreur est le présent qui n'a rien fait depuis le plus longtemps. S'il se tait, il part d'office à la mise de
+  départ et boit 1 : personne ne peut traverser la partie sans jouer.
+- Désaccords : un greffier neutre compte, puis ceux qui ne sont pas dans l'affaire votent. Majorité ; à égalité ou sans
+  vote, le compte fait foi. Un greffier qui se coupe est remplacé, son compte est gardé.
+- Points : tenue +3, ratée -1, défi gagné +2, défi perdu -1. Gorgées : ratée 2, défi perdu 2, tenue sans défi 1 pour
+  chacun des autres, dernier de la partie 2.
+- Celui qui doit citer s'est coupé : on l'attend 10 s, une fois, puis le lot est annulé.
+- Rien n'est secret, sauf les thèmes à venir. Un retardataire a les points du dernier et enchérit aussitôt.
+- Grande Soirée : objet Ristourne (2 réponses de moins quand c'est à soi de citer), exploit : tenir un défi à 10 ou plus.
+
+## Le Petit Bac du comptoir (une lettre, cinq catégories, préfixe `pb_`)
+
+- 3 à 12 joueurs, page `petitbac-3d-jeu.html`, identifiant `petitbac`. Valeurs dans `petitbac_config.json`, 159 catégories dans
+  `petitbac_categories.py` : chacune a ses lettres à éviter, et une manche en tire cinq de cinq thèmes différents. K, Q, U, W, X,
+  Y et Z ne sortent jamais ; H, I, J et O, une fois au plus par partie. Rien ne revient dans la soirée tant qu'il en reste.
+- `pb_demarrer` : `manches` (4, 6, 8 ou 10 lettres, défaut 6).
+- Phases (`pb_etat.phase`) : `lettre` (5 s, les catégories sans la lettre), `ecriture` (60 s), `controle` (feuilles dévoilées, 22 à
+  36 s selon la table), `vote` (20 s, seulement si une réponse est contestée), `resultat` (20 s), `fin` (`final`).
+- Actions : `pb_ecrire` (`manche`, `reponses`, au fil de la frappe), `pb_bac` (feuille pleine : les autres n'ont plus que 10 s),
+  `pb_contester` (`groupe`, `oui` ; 2 au plus par joueur, 6 pour la table), `pb_voter` (`groupe`, `valable` ; l'auteur ne vote pas,
+  celui qui conteste a déjà voté contre, une égalité garde la réponse), `pb_suivant` (`phase`), `pb_distribuer` (`pour`).
+- Les feuilles restent au serveur jusqu'au contrôle : la table ne voit que le nombre de cases remplies (`remplis`). `pb_feuille`
+  (privé) rend la sienne à une page rechargée.
+- Deux réponses sont la même (`petitbac_mots.py`) à un article, un accent, un pluriel, une orthographe qui se prononce pareil ou
+  une faute de frappe près (5 lettres au moins, sinon Mule et Moule se confondraient). Elles valent 1 point, une réponse unique 2.
+- Gorgées : réponse refusée 1, contestation perdue 1, plus petite feuille 1, premier « Bac ! » avec cinq réponses valables 2 à
+  distribuer, dernier de la partie 3.
+- Grande Soirée : objet « Lettre de secours » (`petitbac_secours`, secret : une deuxième lettre vaut pour lui sur cette feuille),
+  exploit « Carton plein » (cinq réponses uniques), étoile bonus « L'original ».
+- Un retardataire part avec les points du dernier et joue dès la lettre en cours.
+
+## Le Pacte (par deux, préfixe `pa_`)
+
+- 3 à 12 joueurs, page `pacte-3d-jeu.html`, identifiant `pacte`. Toutes les valeurs sont dans `pacte_config.json`.
+- `pa_demarrer` : `manches` (6, 10 ou 14 ; défaut 10). Les paires tournent, en évitant de refaire les mêmes.
+- Phases (`pa_etat.phase`) : `nego` (45 s, 15 de plus à la première), `revelation` (un pacte à la fois, la plus petite
+  cagnotte d'abord), `bilan` (20 s), `fin` (`final`) ; `attente` (60 s) s'il reste moins de deux présents.
+- Actions : `pa_signer` (`choix` : `partager` ou `trahir`, modifiable tant que tout le monde n'a pas signé), `pa_parier`
+  (l'indic : `paire`, `issue` : `partage`, `trahison` ou `double`), `pa_suivant`.
+- Cagnotte = 2 + 2 par cœur des deux joueurs. Partage : moitié chacun. Une trahison : tout au traître, l'autre boit 2.
+  Double trahison : rien, 3 gorgées chacun. Pas signé : 2 gorgées, et l'autre garde sa moitié.
+- Confiance : 1 cœur au départ, 4 au plus. Partager en ajoute un, trahir les perd tous, sauf face à quelqu'un qui n'en
+  a plus. Chaque cœur gardé vaut 3 points à la fin. C'est ce qui empêche « trahir à chaque fois » de gagner :
+  `pacte_essai.py` compare huit façons de jouer, à relancer si un chiffre change.
+- Nombre impair : un joueur est l'**indic**, à tour de rôle. Il parie sur un pacte (5, 6 ou 10 points ; raté, 1 gorgée).
+- Toutes les 3 manches, sauf la dernière, une clause double les cagnottes (`clause`).
+- Secret : signatures et pari ne partent qu'à leur auteur (`pa_choix`). `a_signe` dit seulement qui a signé.
+- Grande Soirée : objet `pacte_avocat` (trahir ne coûte qu'un cœur, partager en rapporte deux), exploit à 20 points raflés.
+
+## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
+
+- 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
+  des scores et la formation des équipes viennent de `tournee.py` : rien n'est recopié.
+- `ec_demarrer` : `epreuves` (5, 10 ou 15 ; défaut 15, environ 11 min). Un mini-jeu ne sort pas deux fois dans une partie, et ceux
+  de la partie d'avant sont évités.
+- Phases (`ec_etat.phase`) : `presentation` (25 s au plus), `epreuve`, `resultats` (12 s, 18 s en fin de manche), `fin` (`final`).
+  On passe à la suite dès que tous les présents ont touché le bouton (`ec_suivant`).
+- `ec_score` : `score`, `gorgees` (raté payant du mini-jeu, plafonné) et `graine` de l'épreuve ; un score d'une autre épreuve est
+  ignoré. Les scores restent au serveur jusqu'aux résultats. `ec_direct` : où en est chacun (`jeux/direct.py`).
+- Points : 10, 8, 6, 5, 4, 3, 2, 1 selon la place, les mêmes à égalité, 0 sans score. La dernière épreuve compte double.
+- En équipes : seulement `barman_bavard` et `tir_corde`, à 4, 6 ou 8 présents, une fois par manche au plus, jamais en finale ;
+  chaque équipe touche la moyenne de ses places. Le Patron (un contre tous) est exclu : il ne donne pas un classement juste.
+- Gorgées : le dernier de l'épreuve en boit 1, le dernier de chaque manche de cinq en boit 2 de plus.
+- Un retardataire entre entre deux épreuves, avec les points du dernier des présents.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -918,7 +1062,13 @@ python tests/casino_essai.py
 python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, non-fuite, classement, gorgées
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
+python tests/eclair_essai.py 300         # Les Épreuves éclair : places et points, équipes égales, finale, coup double, scores secrets, absents
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
+python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
+python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
+python tests/encheres_essai.py 300       # Les Enchères : thèmes, enchères, défi, comptage, vote, gorgées, absents
+python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
+python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -934,9 +1084,9 @@ python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
-python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
-python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
-python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
+python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement de chaque jeu (égalités, absents, retardataires, équipes)
+python tests/doses_essai.py             # gorgées de chaque jeu selon le niveau de la Grande Soirée
+python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (2000 soirées simulées)
 python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
 python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
 python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
@@ -955,7 +1105,7 @@ node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
-node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
+node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, La Bombe, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
 node tests/blocages_navigateur.js            # La Tournée et Royaumes : un duelliste ou le créateur du salon s en va, la table continue
 node tests/blocages_tables_navigateur.js     # Cal 12 : Rejouer, arriver après la fin ; Kinito : la caméra sort du gobelet
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
@@ -963,7 +1113,13 @@ node tests/undercover_navigateur.js [captures]  # Undercover : partie complète 
 node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 navigateurs, en touchant la carte
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
+node tests/eclair_navigateur.js [captures]  # Les Épreuves éclair : 4 puis 5 téléphones, direct, page rechargée, équipes, finale, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
+node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
+node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer
+node tests/encheres_navigateur.js [captures]  # Les Enchères : 4 puis 5 téléphones, défi, comptage, vote, retardataire, Rejouer
+node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
+node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

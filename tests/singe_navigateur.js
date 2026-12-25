@@ -9,14 +9,21 @@
 //   - la partie n'arrête jamais d'avancer (sinon : écran figé, plus aucun bouton utile) ;
 //   - si le serveur oublie la partie (redémarrage), la page revient en salle d'attente.
 const { chromium } = require('playwright');
-const { equiper } = require('./outils_navigateur');
+const { equiper, pagePubliee } = require('./outils_navigateur');
 const SITE = process.env.SITE || 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const GEL = +(process.env.GEL || 25) * 1000;     // 55 s pour les jeux à chrono long (nuit du Loup-Garou : 50 s)
 // Ces cinq-là jouent 25 s au lieu de 40, pour que l'ensemble tienne dans le temps de la CI.
-const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepinte: 35 };
+const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepinte: 35, bombe: 60,
+  petitbac: 70, pacte: 60 };
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
-  loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3 };
+  loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3,
+  baratin: 3,
+  bombe: 3,
+  encheres: 3,
+  petitbac: 3,
+  pacte: 3,
+  eclair: 3 };
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -71,7 +78,7 @@ async function tester(nav, jeu) {
   await attendreQue(async () => (await etat()).joueurs.length === pages.length, 30000);
   const lance = await attendreQue(async () => {
     await pages[0].evaluate(() => {
-      const b = [...document.querySelectorAll('#panneau button, #vue button')].find(x => /Démarrer|Coup d’envoi|Ouvrir le casino|Lancer la partie/.test(x.textContent) && !x.disabled);
+      const b = [...document.querySelectorAll('#panneau button, #vue button')].find(x => /Démarrer|Coup d’envoi|Ouvrir le casino|Lancer la partie|Allumer la mèche/.test(x.textContent) && !x.disabled);
       if (b) b.click();
     });
     return (await etat()).en_partie;
@@ -122,7 +129,10 @@ async function tester(nav, jeu) {
 
 (async () => {
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const jeu of JEUX) await tester(nav, jeu);
+  for (const jeu of JEUX) {
+    if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu);
+    else console.log('== ' + jeu + '\n   page pas encore publiée : passé');
+  }
   await nav.close();
   console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est bon.');
   process.exit(echecs ? 1 : 0);

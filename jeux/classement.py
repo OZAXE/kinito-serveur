@@ -27,6 +27,12 @@ JEUX_CLASSES = {
     "quidenous": ("quidenous", "qn", False),
     "undercover": ("undercover", "uc", True),
     "mime": ("mime", "mm", True),
+    "baratin": ("baratin", "ba", False),
+    "bombe": ("bombe", "bo", False),
+    "encheres": ("encheres", "en", False),
+    "petitbac": ("petitbac", "pb", False),
+    "pacte": ("pacte", "pa", False),
+    "eclair": ("eclair", "ec", False),
 }
 
 _fin = None

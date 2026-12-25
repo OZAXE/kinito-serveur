@@ -1149,3 +1149,189 @@ def cerveau_telephone(etat, i, mem):
             a, k = random.choice(cands)
             return lent({"type": "td_voter", "album": a, "cible": k}, 3.0, 8.0)
     return None
+
+
+# =============================================================
+# LE BARATIN (fausses reponses)
+# =============================================================
+# Quand les mensonges de la maison sont tous pris.
+BA_MENSONGES = ("une chaussette", "du camembert", "un trombone", "leur voisin", "un accordéon", "la belle-mère", "du ketchup",
+                "un poney", "trois petits pois", "un tournevis", "la sieste", "une brouette")
+
+
+@jeu("baratin")
+def cerveau_baratin(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, c = etat["phase"], str(i)
+    if phase == "ecriture" and c not in etat["mensonges"]:
+        q = etat["tirage"][etat["manche"]]
+        if i not in etat["trouveurs"] and random.random() < 0.05:
+            texte = q[2]                 # il savait
+        else:
+            pris = {m.lower() for m in etat["mensonges"].values()}
+            texte = random.choice([m for m in q[4] if m.lower() not in pris] or BA_MENSONGES)
+        return lent({"type": "ba_ecrire", "manche": etat["manche"] + 1, "texte": texte}, 5.0, 14.0)
+    if phase == "vote" and c not in etat["votes"] and i not in etat["trouveurs"]:
+        choix = [k for k, r in enumerate(etat["reponses"]) if i not in r["auteurs"]]
+        return lent({"type": "ba_voter", "manche": etat["manche"] + 1, "choix": random.choice(choix)}, 4.0, 10.0)
+    if phase == "revelation":
+        d = etat["resultat"]["distribution"]
+        autres = _presents(etat, sauf=i)
+        if d and d["joueur"] == i and d["pour"] is None and autres:
+            return lent({"type": "ba_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 5.0, 8.0)
+        if not etat["suivants"][i]:
+            return lent({"type": "ba_suivant"}, 6.0, 10.0)
+    return None
+
+
+# =============================================================
+# LA BOMBE (mots contre la montre)
+# Le bot pioche un mot du dictionnaire ; il hesite plus longtemps sur une syllabe
+# corsee, et se trompe parfois.
+# =============================================================
+@jeu("bombe")
+def cerveau_bombe(etat, i, mem):
+    if etat["phase"] != "meche" or etat["joueur"] != i:
+        return None
+    from bombe_mots import EXEMPLES, SYLLABES, reduire, un_mot
+    syllabe = etat["syllabe"]
+    corse = syllabe in SYLLABES["corse"]
+    if random.random() < 0.12:
+        return lent({"type": "bo_proposer", "mot": "bla" + syllabe.lower() + "zut", "passe": etat["passe"]}, 1.5, 4.0)
+    mots = [m for m in EXEMPLES[syllabe] if reduire(m) not in etat["dits"]]
+    mot = random.choice(mots) if mots and random.random() < 0.8 else un_mot(syllabe, etat["dits"])
+    return lent({"type": "bo_proposer", "mot": mot or "?", "passe": etat["passe"]}, 3.0, 13.0 if corse else 8.0)
+
+
+# =============================================================
+# LES ENCHERES (annoncer, monter, defier)
+# Chaque bot se croit capable d un certain nombre, tire une fois par lot.
+# Greffier, il coche des reponses au rythme d un joueur qui parle.
+# =============================================================
+@jeu("encheres")
+def cerveau_encheres(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, e = etat["phase"], etat["enchere"]
+    mise = etat["tirage"][min(etat["lot"], len(etat["tirage"]) - 1)][0]
+    if phase == "enchere":
+        cle = (etat["lot"], etat["theme_change"])
+        if mem.get("en_lot") != cle:
+            mem["en_lot"], mem["en_cap"] = cle, mise + random.randint(1, 8)
+        if e is None:
+            return lent({"type": "en_encherir", "n": mise + random.randint(0, 2)}, 3.0, 8.0) if i == etat["ouvreur"] else None
+        if e["joueur"] == i:
+            return None
+        if e["n"] < mem["en_cap"]:
+            return lent({"type": "en_encherir", "n": e["n"] + random.choice([1, 1, 2])}, 3.0, 9.0)
+        if e["n"] > mem["en_cap"] + 1:
+            return lent({"type": "en_defier", "n": e["n"]}, 3.0, 9.0)
+        return None
+    if phase == "chrono" and i == etat["greffier"]:
+        return lent({"type": "en_compter", "compte": etat["compte"] + 1}, 1.5, 5.0)
+    if phase == "jugement" and str(i) not in etat["votes"] and i not in (e["joueur"], etat["challenger"]):
+        return lent({"type": "en_voter", "reussi": etat["compte"] >= etat["objectif"]}, 1.5, 4.0)
+    if phase == "resultat" and not etat["suivants"][i]:
+        return lent({"type": "en_suivant"}, 4.0, 8.0)
+    return None
+
+
+# =============================================================
+# LE PETIT BAC DU COMPTOIR
+# Le bot ne lit que la lettre affichee, sa feuille et, une fois devoilees, les
+# reponses a contester ou a juger. Il ecrit des mots passe-partout.
+# =============================================================
+@jeu("petitbac")
+def cerveau_petitbac(etat, i, mem):
+    from petitbac import PB_CONFIG, _a_juger
+    from petitbac_categories import PB_MOTS_BOTS
+    if i >= etat["nb_joueurs"]:
+        return None
+    phase, manche = etat["phase"], etat["manche"] + 1
+    if phase == "ecriture" and not etat["finis"][i]:
+        feuille = list(etat["reponses"].get(str(i)) or [""] * PB_CONFIG["categories_par_manche"])
+        vides = [k for k, t in enumerate(feuille) if not t]
+        if not vides:
+            return lent({"type": "pb_bac", "manche": manche, "reponses": feuille}, 2.0, 6.0)
+        # Il cale parfois sur la derniere case : tout le monde ne finit pas sa feuille.
+        if len(vides) == 1 and mem.get("pb_cale", (0, None))[0] != manche:
+            mem["pb_cale"] = (manche, random.random() < 0.5)
+        if len(vides) == 1 and mem["pb_cale"][1]:
+            return None
+        feuille[vides[0]] = random.choice(PB_MOTS_BOTS[etat["tirage"][etat["manche"]]["lettre"]])
+        return lent({"type": "pb_ecrire", "manche": manche, "reponses": feuille}, 5.0, 14.0)
+    if phase == "controle" and not etat["suivants"][i]:
+        cibles = [g["id"] for g in etat["groupes"] if i not in g["joueurs"] and not g["conteste_par"]]
+        if cibles and mem.get("pb_conteste") != manche:
+            mem["pb_conteste"] = manche
+            mem["pb_cible"] = random.choice(cibles) if random.random() < 0.25 else None
+        if mem.get("pb_cible") in cibles:
+            return lent({"type": "pb_contester", "groupe": mem["pb_cible"]}, 3.0, 7.0)
+        return lent({"type": "pb_suivant", "phase": phase}, 6.0, 14.0)
+    if phase == "vote":
+        a_juger = _a_juger(etat, i)
+        if a_juger:
+            return lent({"type": "pb_voter", "groupe": a_juger[0], "valable": random.random() < 0.55}, 2.0, 5.0)
+        return None
+    if phase == "resultat":
+        d = etat["resultat"]["distribution"]
+        autres = _presents(etat, sauf=i)
+        if d and d["joueur"] == i and d["pour"] is None and autres:
+            return lent({"type": "pb_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 4.0, 8.0)
+        if not etat["suivants"][i]:
+            return lent({"type": "pb_suivant", "phase": phase}, 4.0, 9.0)
+    return None
+
+
+# =============================================================
+# LE PACTE (partager ou trahir)
+# Le bot ne lit que l etat public : la confiance, la cagnotte, et ce que
+# l autre lui a fait la derniere fois. Jamais la signature d en face.
+# =============================================================
+@jeu("pacte")
+def cerveau_pacte(etat, i, mem):
+    if i >= etat["nb_joueurs"]:
+        return None
+    if etat["phase"] == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "pa_suivant"}, 4.0, 8.0)
+    if etat["phase"] != "nego":
+        return None
+    if etat["indic"] == i:
+        if etat["pari"] is not None:
+            return None
+        return lent({"type": "pa_parier", "paire": random.randrange(len(etat["paires"])),
+                     "issue": random.choices(["partage", "trahison", "double"], [5, 4, 1])[0]}, 5.0, 14.0)
+    paire = next((p for p in etat["paires"] if i in p["joueurs"]), None)
+    if paire is None or str(i) in etat["choix"]:
+        return None
+    autre = next(j for j in paire["joueurs"] if j != i)
+    trahir = 0.25 + (0.3 if etat["confiance"][autre] == 0 else 0) + (0.02 * paire["cagnotte"] if paire["cagnotte"] > 12 else 0)
+    if etat["souvenirs"].get(f"{autre}>{i}") == "trahir":
+        trahir += 0.25
+    if etat["manche"] + 1 == etat["nb_manches"]:
+        trahir += 0.2
+    return lent({"type": "pa_signer", "choix": "trahir" if random.random() < trahir else "partager"}, 6.0, 16.0)
+
+
+# =============================================================
+# LES EPREUVES ECLAIR (mini-jeux de La Tournee)
+# =============================================================
+@jeu("eclair")
+def cerveau_eclair(etat, i, mem):
+    from tournee import _minijeu
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "epreuve" and str(i) not in etat["scores"]:
+        mj = etat["minijeu"]
+        m = _tr_jouer("ec_score", mj, _minijeu(mj["id"])["max"], mem, 0.6, 0.95)
+        pendant = m["_pendant"]
+
+        def en_direct(part):
+            d = pendant(part)
+            return d and dict(d, type="ec_direct")
+        m["_pendant"] = en_direct
+        return m
+    if etat["phase"] in ("presentation", "resultats") and not etat["suivants"][i]:
+        return lent({"type": "ec_suivant"}, 3.0, 7.0)
+    return None

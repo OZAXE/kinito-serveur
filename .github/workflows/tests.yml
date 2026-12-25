@@ -33,7 +33,7 @@ jobs:
           - vote_essai.py
           - classement_essai.py
           - doses_essai.py
-          - soiree_equilibre.py --soirees 400
+          - soiree_equilibre.py --soirees 2000
           - grande_soiree_essai.py
           - objets_essai.py
           - casino_essai.py
@@ -49,12 +49,20 @@ jobs:
           - chaos_essai.py undercover,mime,quidenous,justepinte,loupgarou --g 10 --max 20
           - objets_parole_essai.py
           - mime_essai.py 300
+          - baratin_essai.py 300
+          - bombe_essai.py 300
+          - chaos_essai.py bombe --g 10 --max 20
           - tournee_essai.py 300
           - direct_essai.py
           - loupgarou_essai.py 300
           - pichenette_essai.py 300
           - picolopoly_essai.py 300
           - non_fuite_essai.py 300
+          - encheres_essai.py 300
+          - chaos_essai.py encheres --g 10 --max 20
+          - petitbac_essai.py 300
+          - pacte_essai.py 300
+          - eclair_essai.py 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
