@@ -6,9 +6,10 @@ import asyncio
 import time
 
 from undercover import (
-    UC_JOUEURS_MAX, UC_JOUEURS_MIN, uc_action, uc_ajouter_joueur, uc_etat_public, uc_expirer,
-    uc_initialiser, uc_mot, uc_prochaine_echeance,
+    UC_JOUEURS_MAX, UC_JOUEURS_MIN, uc_action, uc_ajouter_joueur, uc_arreter as uc_stopper, uc_etat_public,
+    uc_expirer, uc_initialiser, uc_mot, uc_objet, uc_prochaine_echeance,
 )
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
     salons, signaler, verrou,
@@ -42,7 +43,7 @@ async def uc_demarrer(code_salon, message):
     salon["etat"] = uc_initialiser(
         [j["nom"] for j in salon["joueurs"]], time.time(),
         message.get("famille"), message.get("undercover"), message.get("white"),
-        points=(precedent or {}).get("points"), deja=(precedent or {}).get("deja"))
+        points=(precedent or {}).get("points"), deja=(precedent or {}).get("deja"), doses=message.get("doses"))
     salon["jeu"] = "undercover"
     salon["uc_memoire"] = {"points": salon["etat"]["points"], "deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "uc_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
@@ -85,6 +86,29 @@ async def uc_publier(code_salon, evenements):
         await signaler(code_salon, "undercover", "victoire", gagnants=gagnants,
                        perdants=[n for n in noms if n not in gagnants],
                        details={"vainqueur": res.get("vainqueur"), "gorgees": doses})
+        await classement.cloturer(code_salon)
+
+
+async def uc_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, uc_stopper, uc_publier, forcer)
+
+
+def uc_rangs(etat):
+    """Grande Soiree : le camp gagnant devant, a egalite. Mr White qui trouve le mot gagne seul."""
+    resultat = etat["resultat"] or {"gagnants": [], "vainqueur": None}
+    rangs = {}
+    for i, role in enumerate(etat["roles"]):
+        gagne = i in resultat["gagnants"]
+        devin = gagne and resultat["vainqueur"] == "white"
+        rangs[i] = {"cle": (0 if gagne else 1,),
+                    "equipe": "Civils" if role == "civil" else "Infiltrés",
+                    "detail": "A trouvé le mot" if devin else ("Civil" if role == "civil" else "Infiltré")
+                              + (", camp gagnant" if gagne else ", camp perdant"),
+                    "gorgees": etat["gorgees"][i],
+                    "exploit": "Mr White a trouvé le mot" if devin else
+                               "Infiltré jamais démasqué" if gagne and role != "civil" and etat["vivants"][i] else None}
+    return rangs
 
 
 def uc_programmer(code_salon):
@@ -134,3 +158,13 @@ async def uc_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _encore(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir uc_objet."""
+    evenements = uc_objet(salons[code_salon]["etat"], joueur["index"], cible, time.time())
+    return await objets.appliquer(code_salon, evenements, uc_publier)
+
+
+objets.declarer("undercover_encore", "undercover", "Encore un mot",
+                "Pendant les indices, un joueur doit en redonner un avant le vote.", _encore, cible=True)

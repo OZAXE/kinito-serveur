@@ -1,0 +1,480 @@
+"""
+Fin et classement des huit jeux de la Grande Soiree (jeux/classement.py), sans
+reseau ni navigateur.
+
+1. Regles dirigees, jeu par jeu : egalites, absents, retardataires, equipes.
+2. Parties entieres au hasard, jouees par les cerveaux des bots : on demande
+   l arret a un moment quelconque, des joueurs partent, reviennent ou arrivent.
+   Chaque partie doit s arreter toute seule et rendre UN classement coherent.
+3. Sans ouvrir(), une partie ne garde aucune trace du suivi.
+
+Usage : python tests/classement_essai.py [parties par jeu]
+"""
+import asyncio
+import json
+import os
+import random
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+import serveur
+import bots
+import justepinte
+import menteur
+import mime
+import quidenous
+import scrutin
+import suivi
+import undercover
+from jeux import beerbattle, buckshot, classement, kinito
+
+menteur.MT_DELAI_REVELATION = 0.05
+menteur.MT_DELAI_PAR_TIR = 0.02
+menteur.MT_DELAI_ABSENT = 0.05
+undercover.UC_DELAI_REVELATION = 0.05
+undercover.UC_DELAI_ABSENT = undercover.UC_DELAI_PAROLE_ABSENT = 0.05
+scrutin.DELAI_CLOTURE = scrutin.DELAI_ABSENT = 0.05
+mime._D.update(equipes=0.05, absent=0.05, pret=0.5, tour=0.3, manche=0.1)
+justepinte._D.update(revelation=0.1, absent=0.05)
+quidenous._D.update(revelation=0.1, absent=0.05)
+
+ECHECS = []
+RESULTATS = {}      # code -> [resultats recus]
+
+DEMARRAGES = {
+    "kinito": ({"type": "demarrer"}, 2, 9),
+    "buckshot": ({"type": "bt_demarrer"}, 2, 8),
+    "beerbattle": ({"type": "bb_demarrer"}, 3, 8),
+    "menteur": ({"type": "mt_demarrer"}, 2, 8),
+    "justepinte": ({"type": "jp_demarrer", "manches": 15}, 2, 12),
+    "quidenous": ({"type": "qn_demarrer", "manches": 15}, 3, 12),
+    "undercover": ({"type": "uc_demarrer"}, 3, 12),
+    "mime": ({"type": "mm_demarrer", "mots": 30}, 4, 12),
+}
+
+
+def verifier(condition, texte):
+    print(("  ok  " if condition else "  ECHEC  ") + texte)
+    if not condition:
+        ECHECS.append(texte)
+
+
+async def recevoir(code, resultat):
+    assert serveur.verrou(serveur.salons[code]).locked(), "le resultat part sous le verrou"
+    json.dumps(resultat)
+    RESULTATS.setdefault(code, []).append(resultat)
+
+
+classement.brancher_fin(recevoir)
+
+
+class FauxWS:
+    def __init__(self):
+        self.query_params = {}
+        self.recus = []
+
+    async def send_text(self, t):
+        self.recus.append(json.loads(t))
+
+    async def close(self, code=1000):
+        pass
+
+
+async def arriver(code, nom):
+    salon = serveur.salons.setdefault(code, serveur.nouveau_salon())
+    async with serveur.verrou(salon):
+        return await serveur.arrivee(code, salon, FauxWS(), nom)
+
+
+async def lancer(code, jeu, nb, suivie=True):
+    for i in range(nb):
+        await arriver(code, "J" + str(i))
+    salon = serveur.salons[code]
+    async with serveur.verrou(salon):
+        await serveur.lancer_jeu(code, jeu, DEMARRAGES[jeu][0])
+        if suivie:
+            assert classement.ouvrir(code)
+    return salon
+
+
+async def agir(code, i, message):
+    salon = serveur.salons[code]
+    async with serveur.verrou(salon):
+        await serveur.traiter_message(code, salon["joueurs"][i], message)
+
+
+async def partir(code, i):
+    salon = serveur.salons[code]
+    j = salon["joueurs"][i]
+    async with serveur.verrou(salon):
+        await serveur.depart(code, j, j["ws"])
+
+
+async def arreter(code, force=False):
+    async with serveur.verrou(serveur.salons[code]):
+        await (classement.forcer if force else classement.arreter)(code)
+
+
+def places(resultat):
+    return {x["nom"]: x["place"] for x in resultat["classement"]}
+
+
+def ranger(code):
+    salon = serveur.salons.pop(code, None)
+    if salon:
+        serveur.arreter_minuteurs(salon)
+
+
+# =============================================================
+# 1. REGLES DIRIGEES
+# =============================================================
+async def kinito_manche(code, perdant_ment=True):
+    """Une manche au plus court : le lanceur annonce, le suivant crie « Menteur ! ». Rend (lanceur, suivant)."""
+    etat = serveur.salons[code]["etat"]
+    a = etat["joueur_courant"]
+    b = kinito.joueur_suivant(etat, a)
+    etat.update(phase="reaction", score_reel=32, score_annonce=66 if perdant_ment else 32, reacteur=b)
+    await agir(code, b, {"type": "reaction", "choix": "menteur"})
+    return a, b
+
+
+async def essai_kinito():
+    print("Kinito")
+    salon = await lancer("KIN1", "kinito", 4)
+    etat = salon["etat"]
+    a, b = await kinito_manche("KIN1")              # J0 perd, J1 gagne le duel
+    await agir("KIN1", 0, {"type": "nouvelle_manche"})
+    verifier(etat["phase"] == "lancer", "avant l arret, une nouvelle manche se lance")
+    await arreter("KIN1")
+    verifier("KIN1" not in RESULTATS, "l arret attend la fin de la manche")
+    await kinito_manche("KIN1", perdant_ment=False)         # J1 disait vrai : J2 perd, J1 gagne encore
+    verifier(len(RESULTATS.get("KIN1", [])) == 1, "fin de la manche : le classement part")
+    verifier(places(RESULTATS["KIN1"][0]) == {"J1": 1, "J3": 2, "J0": 3, "J2": 3},
+             "le moins de manches perdues, les duels departagent, vraie egalite = meme place")
+    await agir("KIN1", 0, {"type": "nouvelle_manche"})
+    verifier(etat["phase"] == "resultat", "apres l arret, plus de nouvelle manche")
+    await arreter("KIN1")
+    verifier(len(RESULTATS["KIN1"]) == 1, "un second arret est sans effet")
+
+    salon = await lancer("KIN2", "kinito", 4)
+    for _ in range(4):
+        await kinito_manche("KIN2")
+        await agir("KIN2", 0, {"type": "nouvelle_manche"})
+    await arriver("KIN2", "Tard")
+    verifier(suivi.perdu(salon["etat"], 4) == 1, "un retardataire part avec la moyenne de la table, pas avec zero")
+    await partir("KIN2", 3)
+    for _ in range(6):
+        await kinito_manche("KIN2")
+        await agir("KIN2", 0, {"type": "nouvelle_manche"})
+    await kinito_manche("KIN2")
+    await arreter("KIN2")
+    r = RESULTATS["KIN2"][0]
+    dernier = r["classement"][-1]
+    verifier(dernier["nom"] == "J3" and dernier["statut"] == "parti", "parti plus de la moitie du jeu : derriere tous les autres")
+    await partir("KIN1", 0)
+
+    await lancer("KIN3", "kinito", 2)
+    await kinito_manche("KIN3")
+    await agir("KIN3", 0, {"type": "nouvelle_manche"})
+    await arreter("KIN3")
+    await partir("KIN3", 1)
+    verifier(len(RESULTATS.get("KIN3", [])) == 1, "plus assez de joueurs pendant la derniere manche : on classe")
+
+
+async def essai_buckshot():
+    print("Buckshot")
+    salon = await lancer("BUC1", "buckshot", 3)
+    etat = salon["etat"]
+
+    async def manche(tirs):
+        etat.update(phase="objets", pile=["reel"] * len(tirs), courant=tirs[0][0], menottes=[False] * etat["nb_joueurs"])
+        for tireur, cible in tirs:
+            etat["courant"] = tireur
+            await agir("BUC1", tireur, {"type": "bt_tirer", "cible": cible})
+
+    await manche([(0, 1), (0, 1)])
+    await arriver("BUC1", "Tard")
+    verifier(etat["nb_joueurs"] == 4 and round(suivi.perdu(etat, 3), 3) == 0.667,
+             "un retardataire a un verre vide mais compte la moyenne")
+    await manche([(1, 0), (2, 2)])
+    verifier(etat["phase"] == "composition", "la partie continue tant que le temps court")
+    await arreter("BUC1")
+    verifier(etat["phase"] == "fin" and places(RESULTATS["BUC1"][0]) == {"Tard": 1, "J0": 2, "J2": 3, "J1": 4},
+             "entre deux manches : arret immediat ; a egalite, celui qui a servi les autres passe devant")
+    await lancer("BUC2", "buckshot", 2)
+    await arreter("BUC2")
+    verifier("BUC2" not in RESULTATS, "arret avant la premiere manche : on la joue quand meme")
+    await arreter("BUC2", force=True)
+    verifier(places(RESULTATS["BUC2"][0]) == {"J0": 1, "J1": 1}, "arret force sans rien avoir joue : ex aequo")
+
+
+async def essai_beerbattle():
+    print("BeerBattle")
+    salon = await lancer("BEE1", "beerbattle", 4)
+    etat = salon["etat"]
+    for i in range(4):
+        await agir("BEE1", i, {"type": "bb_placer", "ligne": i, "colonne": 0})
+
+    async def tour(frapper=None):
+        i = etat["joueur_courant"]
+        if frapper is None:
+            await agir("BEE1", i, {"type": "bb_ne_rien_faire"})
+        else:
+            await agir("BEE1", i, {"type": "bb_attaquer", "cible": frapper, "type_attaque": "cc_mains_nues"})
+        await agir("BEE1", i, {"type": "bb_ramasser", "decision": "rien"})
+
+    etat["verres"] = [3, 19, 3, 0]
+    await tour(frapper=1)               # J0 sort J1
+    await arreter("BEE1")
+    verifier("BEE1" not in RESULTATS, "l arret attend la fin du tour de table")
+    await tour()                        # J2
+    await tour()                        # J3 : fin du tour de table
+    r = RESULTATS["BEE1"][0]
+    verifier(places(r) == {"J3": 1, "J0": 2, "J2": 3, "J1": 4},
+             "le verre le moins rempli gagne, les gorgees servies departagent, l elimine est dernier")
+    verifier(etat["phase"] == "fini" and etat["gagnant_nom"] == "J3" and beerbattle.bb_etat_public(salon)["temps_ecoule"],
+             "la page sait que le temps est ecoule")
+
+
+async def essai_menteur():
+    print("Cal 12")
+    salon = await lancer("CAL1", "menteur", 5)
+    etat = salon["etat"]
+
+    async def manche(poseur, crieur, meurt):
+        etat.update(phase="jeu", courant=crieur, pose={"joueur": poseur, "cartes": ["X_faux"]})
+        etat["tirs"][poseur] = 0
+        etat["balles"][poseur] = 0 if meurt else 5
+        await agir("CAL1", crieur, {"type": "mt_menteur"})
+
+    await manche(4, 0, True)
+    await arriver("CAL1", "Tard")
+    etat["echeance"] = 0
+    serveur.JEUX["menteur"].programmer("CAL1")
+    await asyncio.sleep(0.15)
+    verifier(etat["nb_joueurs"] == 5, "apres une elimination, un retardataire regarde")
+    await manche(3, 1, True)
+    await arreter("CAL1")           # pendant la revelation : tout de suite
+    r = RESULTATS["CAL1"][0]
+    verifier(places(r) == {"J0": 1, "J1": 1, "J2": 3, "J3": 4, "J4": 5, "Tard": None},
+             "en vie, moins de tirs, duels, puis l ordre de sortie ; le spectateur n a pas de place")
+    verifier(etat["gagnant"] is None and etat["phase"] == "fin", "deux ex aequo : pas de gagnant unique")
+
+    etat = menteur.mt_initialiser(["A", "B", "C"], 0)
+    etat["suivi"] = suivi.creer(3)
+    suivi.sortir(etat, [0, 2])
+    verifier(menteur.mt_cle(etat, 0) == menteur.mt_cle(etat, 2), "tombes ensemble (Diable, Chaos) : ex aequo")
+
+
+async def essai_parole():
+    print("Le Juste Pinte, Qui de nous")
+    salon = await lancer("JUS1", "justepinte", 3)
+    etat = salon["etat"]
+    bonne = etat["tirage"][0][2]
+    await arreter("JUS1")
+    verifier("JUS1" not in RESULTATS and etat["nb_manches"] == 1, "la question en cours devient la derniere")
+    for i, v in enumerate((bonne, bonne, bonne * 3 + 50)):
+        await agir("JUS1", i, {"type": "jp_repondre", "valeur": v})
+    for i in range(3):
+        await agir("JUS1", i, {"type": "jp_suivant"})
+    verifier(places(RESULTATS["JUS1"][0]) == {"J0": 1, "J1": 1, "J2": 3}, "memes points : meme place, puis 3e")
+
+    salon = await lancer("QUI1", "quidenous", 5)
+    etat = salon["etat"]
+
+    async def carte(cibles, paris):
+        for i in range(5):
+            await agir("QUI1", i, {"type": "qn_voter", "cible": cibles[i], "pari": paris[i]})
+
+    await carte([1, 0, 1, 1, 1], [1, 0, 0, 0, 0])       # J1 designe : J0 seul a le deviner
+    for i in range(5):
+        await agir("QUI1", i, {"type": "qn_suivant"})
+    await arreter("QUI1")
+    await carte([1, 2, 1, 1, 1], [0, 1, 1, 0, 0])       # J1 et J2 devinent a deux
+    for i in range(5):
+        await agir("QUI1", i, {"type": "qn_suivant"})
+    r = RESULTATS["QUI1"][0]
+    verifier(places(r) == {"J0": 1, "J1": 2, "J2": 2, "J3": 4, "J4": 4}, "a egalite de points, le pari le plus rare passe devant")
+    verifier(r["classement"][0]["exploit"] == "Seul à avoir deviné", "exploit : seul a avoir devine")
+
+
+async def essai_undercover():
+    print("Undercover")
+
+    def fin(roles, morts):
+        etat = undercover.uc_initialiser(["J" + str(i) for i in range(len(roles))], 0)
+        etat.update(roles=roles, vivants=[i not in morts for i in range(len(roles))], suivi=suivi.creer(len(roles)))
+        etat["phase"] = "revelation"
+        undercover.uc_arreter(etat)
+        return etat["resultat"]["vainqueur"]
+
+    c, u = "civil", "undercover"
+    verifier(fin([c, c, c, c, c, u, u, u], {5}) == "civils", "un infiltre sur trois sorti, aucun Civil : les Civils gagnent")
+    verifier(fin([c, c, c, c, c, u, u, u], {0, 1, 5}) == "infiltres", "deux Civils sur cinq contre un infiltre sur trois : les infiltres")
+    verifier(fin([c, c, c, c, u, u], {0, 1, 4}) == "infiltres", "egalite des parts : les infiltres")
+
+    salon = await lancer("UND1", "undercover", 4)
+    etat = salon["etat"]
+    etat["roles"] = [c, c, c, u]
+    etat.update(phase="vote", tour=1, echeance=time.time() + 100)
+    scrutin.ouvrir(etat, time.time(), 100)
+    await arreter("UND1")
+    verifier("dernier tour" in etat["message"], "la table est prevenue : dernier tour")
+    for i, v in enumerate((1, 0, 0, 0)):
+        await agir("UND1", i, {"type": "uc_voter", "cible": v})
+    await asyncio.sleep(0.3)
+    r = RESULTATS["UND1"][0]
+    verifier(r["en_equipes"] and places(r) == {"J3": 1, "J0": 2, "J1": 2, "J2": 2}, "tout le camp gagnant devant, a egalite")
+
+
+async def essai_mime():
+    print("Le Mime du comptoir")
+    noms = ["J" + str(i) for i in range(5)]
+    etat = mime.mm_initialiser(noms, 0)
+    etat["suivi"] = suivi.creer(5)
+    etat.update(equipes=[0, 1, 0, 1, 0], equipe=0)
+    mime._commencer_manche(etat, 0, 0)
+
+    def jouer(trouves, t):
+        i = etat["joueur"]
+        mime.mm_action(etat, i, {"type": "mm_commencer"}, t)
+        for _ in range(trouves):
+            mime.mm_action(etat, i, {"type": "mm_trouve", "numero": etat["numero"]}, t)
+        mime.mm_expirer(etat, etat["echeance"] + 1)
+
+    jouer(2, 0)
+    etat["suivi"]["arret"] = True
+    mime.mm_arreter(etat)
+    verifier(etat["phase"] == "pret" and etat["equipe"] == 1, "les Brunes ont droit au meme nombre de tours")
+    jouer(3, 100)
+    verifier(etat["phase"] == "fin" and etat["final"]["gagnante"] == 1, "puis la partie s arrete, sans finir la pile")
+    r = classement.classer({"jeu": "mime", "etat": etat, "joueurs": [{"index": i, "nom": n} for i, n in enumerate(noms)]})
+    verifier(places(r) == {"J1": 1, "J3": 1, "J0": 3, "J2": 3, "J4": 3}, "toute l equipe gagnante est premiere")
+
+
+def essai_cumul():
+    print("Plusieurs parties dans un creneau")
+
+    def res(**p):
+        return {"jeu": "menteur", "en_equipes": False, "classement": [
+            {"index": 0, "nom": n, "place": x, "equipe": None, "statut": "joue" if x else "spectateur",
+             "detail": "", "gorgees": 2, "exploit": None} for n, x in p.items()]}
+    r = classement.cumuler([res(A=1, B=2, C=3), res(A=3, B=2, C=1, D=None), res(A=2, B=1, C=3, D=4)])
+    verifier(places(r) == {"B": 1, "A": 2, "C": 3, "D": 4}, "places additionnees, une partie manquee compte comme derniere")
+    verifier(r["classement"][0]["gorgees"] == 6, "gorgees additionnees")
+
+
+# =============================================================
+# 2. PARTIES AU HASARD
+# =============================================================
+def controler(jeu, salon, r):
+    """Le classement tient debout, quoi qu il se soit passe."""
+    lignes = r["classement"]
+    assis = [x for x in lignes if x["statut"] != "spectateur"]
+    assert r["jeu"] == jeu and len(assis) == salon["etat"]["nb_joueurs"], (len(assis), salon["etat"]["nb_joueurs"])
+    assert len({x["index"] for x in lignes}) == len(lignes)
+    p = [x["place"] for x in assis]
+    assert p[0] == 1 and p == sorted(p) and all(q == p.index(q) + 1 for q in p), p
+    assert all(x["place"] is None for x in lignes if x["statut"] == "spectateur")
+    statuts = [x["statut"] for x in assis]
+    assert statuts == sorted(statuts), "les partis sont derriere"      # joue < parti
+    assert all(x["detail"] and "—" not in x["detail"] and x["gorgees"] >= 0 for x in lignes)
+
+
+async def partie(code, jeu, graine):
+    rng = random.Random(graine)
+    _, mini, maxi = DEMARRAGES[jeu]
+    salon = await lancer(code, jeu, rng.randint(mini, maxi))
+    memoires = {}
+    debut = time.time()
+    arret = debut + rng.choice((0, 0.5, 1.5, 3, 1000))
+    demande = None
+    tardifs = 0
+    while code not in RESULTATS:
+        await asyncio.sleep(0.005)
+        maintenant = time.time()
+        if maintenant > arret and demande is None:
+            await arreter(code)
+            demande = maintenant
+        if maintenant - debut > 60:
+            raise AssertionError(f"{jeu} graine {graine} : figee, phase {salon['etat']['phase']}, arret {demande}")
+        # Un depart, un retour ou une arrivee de temps en temps.
+        h = rng.random()
+        presents = [k for k, j in enumerate(salon["joueurs"]) if not j.get("parti")]
+        if h < 0.004 and len(presents) > mini:
+            await partir(code, rng.choice(presents))
+        elif h < 0.012:
+            absents = [j["nom"] for j in salon["joueurs"] if j.get("parti")]
+            if absents:
+                await arriver(code, rng.choice(absents))
+        elif h < 0.014 and tardifs < 2:
+            tardifs += 1
+            await arriver(code, "Tard" + str(tardifs))
+        for j in list(salon["joueurs"]):
+            if j.get("parti") or code in RESULTATS or j["index"] >= salon["etat"]["nb_joueurs"]:
+                continue
+            action = bots.CERVEAUX[jeu](salon["etat"], j["index"], memoires.setdefault(j["nom"], {"vus": []}))
+            if action is None and jeu == "kinito" and salon["etat"]["phase"] == "resultat":
+                action = {"type": "nouvelle_manche"}
+            if action:
+                async with serveur.verrou(salon):
+                    await serveur.traiter_message(
+                        code, j, {k: v for k, v in action.items() if not k.startswith("_")})
+        if jeu == "kinito" and arret > debut + 100:
+            arret = maintenant + 1              # sans fin naturelle
+    await asyncio.sleep(0.1)
+    assert len(RESULTATS[code]) == 1, f"{jeu} : {len(RESULTATS[code])} resultats"
+    controler(jeu, salon, RESULTATS[code][0])
+    ranger(code)
+    return demande is not None
+
+
+async def essai_hasard(nb):
+    print(f"Parties au hasard, {nb} par jeu")
+    for jeu in DEMARRAGES:
+        issues = await asyncio.gather(*(partie(f"H{jeu[:3]}{g}".upper(), jeu, g) for g in range(nb)), return_exceptions=True)
+        rates = [repr(x) for x in issues if isinstance(x, BaseException)]
+        verifier(not rates, f"{jeu} : {sum(1 for x in issues if x is True)} arretees par le temps, "
+                 f"{sum(1 for x in issues if x is False)} finies seules" + (f" ; {rates[:3]}" if rates else ""))
+
+
+async def essai_force():
+    print("Arret force, en pleine manche")
+    for jeu, (_, mini, _m) in DEMARRAGES.items():
+        code = "F" + jeu[:3].upper()
+        salon = await lancer(code, jeu, max(4, mini))
+        await arreter(code)
+        await arreter(code, force=True)
+        ok = len(RESULTATS.get(code, [])) == 1
+        if ok:
+            controler(jeu, salon, RESULTATS[code][0])
+        verifier(ok, f"{jeu} : s arrete aussitot")
+        ranger(code)
+
+
+async def essai_sans_suivi():
+    print("Hors Grande Soiree")
+    for jeu in DEMARRAGES:
+        code = "S" + jeu[:3].upper()
+        salon = await lancer(code, jeu, 4, suivie=False)
+        await arreter(code)
+        await arreter(code, force=True)
+        verifier("suivi" not in salon["etat"] and code not in RESULTATS, f"{jeu} : aucun suivi, aucun arret")
+        ranger(code)
+
+
+async def principal():
+    nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime):
+        await essai()
+    essai_cumul()
+    await essai_force()
+    await essai_sans_suivi()
+    await essai_hasard(nb)
+    print(f"\n{len(ECHECS)} echec(s)" if ECHECS else "\nTout est bon.")
+    sys.exit(1 if ECHECS else 0)
+
+
+asyncio.run(principal())

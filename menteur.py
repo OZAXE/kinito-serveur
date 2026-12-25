@@ -40,6 +40,8 @@ Modes (cartes speciales) :
 import random
 
 import paris
+from doses import lire_doses
+import suivi
 
 # =============================================================
 # CONSTANTES
@@ -52,7 +54,7 @@ MT_MODE_DEFAUT = "classique"
 MT_CHAMBRES = 6               # barillet...
 MT_CHAMBRES_GRANDE_TABLE = 4  # ... raccourci a partir de MT_GRANDE_TABLE joueurs,
 MT_GRANDE_TABLE = 6           # sinon le premier elimine regarde trop longtemps
-MT_GORGEES_CLIC = 1           # un tir a vide
+MT_DOSES = {"clic": 1, "balle": 0}     # un tir a vide ; la balle (0 = un vrai cul sec)
 MT_POSE_MAX = 3
 
 MT_DELAI_TOUR = 45            # pour poser ou crier
@@ -140,7 +142,7 @@ def _creer_paquet(mode, nb_vivants):
 # =============================================================
 # INITIALISATION
 # =============================================================
-def mt_initialiser(noms, maintenant, mode=None):
+def mt_initialiser(noms, maintenant, mode=None, doses=None):
     if mode not in MT_MODES:
         mode = MT_MODE_DEFAUT
     n = len(noms)
@@ -158,6 +160,7 @@ def mt_initialiser(noms, maintenant, mode=None):
         # Position de la balle dans chaque barillet : SECRET, jamais diffuse.
         "balles": [random.randrange(chambres) for _ in range(n)],
         "gorgees": [0] * n,
+        "doses": lire_doses(MT_DOSES, {"doses": doses}),
         "paris": {},           # paris des elimines (paris.py)
         "mains": [[] for _ in range(n)],
         "phase": "jeu",
@@ -221,6 +224,7 @@ def mt_etat_public(etat, maintenant):
         "tirs": etat["tirs"],
         "chambres": etat["chambres"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "nb_cartes": [len(m) for m in etat["mains"]],
         "phase": etat["phase"],
         "manche": etat["manche"],
@@ -237,6 +241,7 @@ def mt_etat_public(etat, maintenant):
         "paris": etat["paris"],
         "delai": delai,
         "gagnant": etat["gagnant"],
+        "temps_ecoule": etat.get("temps_ecoule", False),
         "message": etat["message"],
     }
 
@@ -283,17 +288,23 @@ def _poser(etat, ev, i, message, maintenant):
     return ev
 
 
+def mt_prochain_tir(etat, j):
+    """Vrai si le prochain tir de j est la balle : SECRET, sauf pour j avec l objet « Oreille fine »."""
+    return etat["tirs"][j] == etat["balles"][j] or etat["tirs"][j] + 1 >= etat["chambres"]
+
+
 def _tirer(etat, j):
     """Un coup de barillet pour j. Renvoie le resultat public."""
-    numero = etat["tirs"][j]
+    numero, balle = etat["tirs"][j], mt_prochain_tir(etat, j)
     etat["tirs"][j] += 1
-    if numero == etat["balles"][j] or etat["tirs"][j] >= etat["chambres"]:
+    if balle:
         etat["vivants"][j] = False
         etat["mains"][j] = []
-        return {"joueur": j, "numero": numero + 1, "resultat": "balle"}
-    etat["gorgees"][j] += MT_GORGEES_CLIC
+        etat["gorgees"][j] += etat["doses"]["balle"]
+        return {"joueur": j, "numero": numero + 1, "resultat": "balle", "gorgees": etat["doses"]["balle"]}
+    etat["gorgees"][j] += etat["doses"]["clic"]
     return {"joueur": j, "numero": numero + 1, "resultat": "clic",
-            "gorgees": MT_GORGEES_CLIC}
+            "gorgees": etat["doses"]["clic"]}
 
 
 def _executer_tirs(etat, victimes):
@@ -358,6 +369,7 @@ def _crier(etat, ev, i, message, maintenant):
         menteur = any(c not in (table, "J") for c in cartes)
         rev["menteur"] = menteur
         perdant = poseur if menteur else i
+        suivi.noter(etat, "duels", i if menteur else poseur)
         victimes = [perdant]
         if menteur:
             etat["message"] = nom_p + " mentait ! " + nom_p + " tire."
@@ -376,10 +388,13 @@ def _apres_tirs(etat, suite, maintenant):
     morts = [t["joueur"] for t in rev["tirs"] if t["resultat"] == "balle"]
     if morts:
         etat["message"] += " " + ", ".join(etat["noms"][j] for j in morts) \
-            + (" tombent." if len(morts) > 1 else " tombe : cul sec !")
+            + (" tombent." if len(morts) > 1 else " tombe !" if etat["doses"]["balle"] else " tombe : cul sec !")
         rev["paris"] = paris.resoudre(etat["paris"], morts)
         for j in (rev["paris"] or {}).get("perdants", []):
             etat["gorgees"][j] += 1
+    suivi.sortir(etat, morts)
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p],
+                [j for j, v in enumerate(etat["vivants"]) if not v])
     etat["cibles"] = None
     etat["pose"] = None
     etat["suite"] = suite
@@ -391,9 +406,44 @@ def _apres_tirs(etat, suite, maintenant):
         if vivants:
             etat["message"] += " " + etat["noms"][vivants[0]] + " gagne la partie !"
         return
+    if suivi.arret_demande(etat):
+        _temps_ecoule(etat)
+        return
     etat["phase"] = "revelation"
     etat["echeance"] = maintenant + MT_DELAI_REVELATION + MT_DELAI_PAR_TIR * len(rev["tirs"]) \
         + (MT_DELAI_PARIS if rev["paris"] else 0)
+
+
+def _temps_ecoule(etat):
+    """Grande Soiree : on s arrete la. Gagnant : le mieux classe des presents en vie, s il est seul."""
+    vivants = _vivants(etat)
+    en_lice = [i for i in vivants if not etat["partis"][i]] or vivants
+    cles = {i: mt_cle(etat, i) for i in en_lice}
+    mieux = [i for i in en_lice if cles[i] == min(cles.values())]
+    etat["gagnant"] = mieux[0] if len(mieux) == 1 else None
+    etat["temps_ecoule"] = True
+    etat["phase"] = "fin"
+    etat["echeance"] = etat["courant"] = etat["cibles"] = etat["pose"] = None
+    etat["message"] += " Temps écoulé."
+
+
+def mt_cle(etat, i):
+    """
+    Grande Soiree, le plus petit devant : en vie avec le moins de tirs, puis le
+    plus de duels gagnes ; ensuite les elimines, le dernier tombe devant.
+    """
+    k = suivi.ordre_sortie(etat, i)
+    if k is not None:
+        return 1, -k
+    return 0, etat["tirs"][i], -suivi.lire(etat, "duels", i)
+
+
+def mt_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : on finit la manche en cours (voir _apres_tirs)."""
+    if forcer or etat["phase"] == "revelation":
+        _temps_ecoule(etat)
+        etat["version"] += 1
+    return []
 
 
 def _choisir_cible(etat, ev, i, message, maintenant):

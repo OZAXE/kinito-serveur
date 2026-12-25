@@ -6,9 +6,10 @@ import asyncio
 import time
 
 from mime import (
-    MM_EQUIPES, MM_JOUEURS_MAX, MM_JOUEURS_MIN, mm_action, mm_etat_public, mm_expirer,
-    mm_initialiser, mm_prochaine_echeance,
+    MM_EQUIPES, MM_JOUEURS_MAX, MM_JOUEURS_MIN, mm_action, mm_arreter as mm_stopper, mm_etat_public, mm_expirer,
+    mm_initialiser, mm_objet, mm_prochaine_echeance,
 )
+from jeux import classement, objets
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -42,7 +43,8 @@ async def mm_demarrer(code_salon, message):
     salon["etat"] = mm_initialiser(
         [j["nom"] for j in salon["joueurs"]], time.time(),
         mots=message.get("mots"),
-        deja=(precedent or {}).get("deja"))
+        deja=(precedent or {}).get("deja"),
+        doses=message.get("doses"))
     salon["jeu"] = "mime"
     salon["mm_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "mm_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
@@ -73,6 +75,27 @@ async def mm_publier(code_salon, evenements):
                        perdants=[n for n in noms if n not in gagnants] if gagnants else [],
                        details={"equipe": MM_EQUIPES[final["gagnante"]] if gagnants else None,
                                 "points": final["totaux"]})
+        await classement.cloturer(code_salon)
+
+
+async def mm_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, mm_stopper, mm_publier, forcer)
+
+
+def mm_rangs(etat):
+    """Grande Soiree : toute l equipe gagnante devant, a egalite."""
+    final = etat["final"]
+    rangs = {}
+    for i, equipe in enumerate(etat["equipes"]):
+        mieux = i in final["meilleurs"] and len(final["meilleurs"]) == 1
+        rangs[i] = {"cle": (0 if final["gagnante"] in (None, equipe) else 1,),
+                    "equipe": MM_EQUIPES[equipe],
+                    "detail": f"{MM_EQUIPES[equipe]}, {final['totaux'][equipe]} à {final['totaux'][1 - equipe]}",
+                    "gorgees": etat["gorgees"][i],
+                    "exploit": f"Meilleur mime, {etat['trouves'][i]} mots" if mieux else None,
+                    "comptes": {"mime": etat["trouves"][i]}}
+    return rangs
 
 
 def mm_programmer(code_salon):
@@ -120,3 +143,13 @@ async def mm_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _rallonge(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir mm_objet."""
+    evenements = mm_objet(salons[code_salon]["etat"], joueur["index"], time.time())
+    return await objets.appliquer(code_salon, evenements, mm_publier)
+
+
+objets.declarer("mime_rallonge", "mime", "Rallonge",
+                "Pendant un tour de ton équipe, 10 secondes de plus au chrono.", _rallonge)

@@ -34,6 +34,8 @@ import json
 import os
 import random
 
+from doses import lire_doses
+import suivi
 from mime_mots import MM_MOTS
 from scrutin import rallonge
 
@@ -103,7 +105,7 @@ def _repartir(etat):
         etat["equipes"][i] = (k + premier) % 2
 
 
-def mm_initialiser(noms, maintenant, mots=None, deja=None):
+def mm_initialiser(noms, maintenant, mots=None, deja=None, doses=None):
     n = len(noms)
     c = MM_CONFIG["mots"]
     mots = _entier(mots)
@@ -132,6 +134,7 @@ def mm_initialiser(noms, maintenant, mots=None, deja=None):
         "scores": [[0, 0] for _ in range(NB_MANCHES)],
         "trouves": [0] * n,         # mots que chacun a fait deviner
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "suivants": [False] * n,
         "bilan": None,
         "final": None,
@@ -204,6 +207,7 @@ def mm_etat_public(etat, maintenant):
         "totaux": _totaux(etat),
         "trouves": etat["trouves"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "suivants": etat["suivants"],
         "bilan": etat["bilan"] if phase in ("manche", "fin") else None,
         "final": etat["final"],
@@ -237,10 +241,33 @@ def _preparer_tour(etat, equipe, maintenant):
     else:
         _terminer(etat)
         return
+    if _temps_ecoule(etat, e):
+        _terminer(etat)
+        return
     etat["phase"] = "pret"
     etat["equipe"], etat["joueur"] = e, i
     etat["message"] = f"Au tour de {etat['noms'][i]}, pour les {MM_EQUIPES[e]}."
     etat["echeance"] = maintenant + _D["absent" if etat["partis"][i] else "pret"]
+
+
+def _temps_ecoule(etat, equipe):
+    """
+    Grande Soiree, temps ecoule : on s arrete des que les deux equipes ont eu
+    autant de tours. equipe : celle qui jouerait ; si elle a deja joue plus que
+    l autre (toute partie, par exemple), attendre ne servirait a rien.
+    """
+    a, b = (suivi.lire(etat, "tours", e) for e in (equipe, 1 - equipe))
+    return suivi.arret_demande(etat) and a >= b and a > 0
+
+
+def mm_arreter(etat, forcer=False):
+    """Le bilan d une manche reste a l ecran : _suite arrete ensuite."""
+    if forcer or (etat["phase"] == "pret" and _temps_ecoule(etat, etat["equipe"])):
+        _terminer(etat)
+    elif etat["phase"] in ("equipes", "pret", "tour"):
+        etat["message"] = "Temps écoulé : dernier tour ! " + etat["message"]
+    etat["version"] += 1
+    return []
 
 
 def _commencer_manche(etat, equipe, maintenant):
@@ -264,6 +291,7 @@ def _finir_tour(etat, maintenant):
     """Le chrono sonne : au tour de l autre equipe."""
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p])
     random.shuffle(etat["pile"])          # le mot reste en plan ne sort pas a coup sur en premier
     _preparer_tour(etat, 1 - t["equipe"], maintenant)
 
@@ -271,11 +299,12 @@ def _finir_tour(etat, maintenant):
 def _finir_manche(etat, maintenant):
     t = etat["tour"]
     etat["passages"][t["joueur"]] += 1
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p])
     etat["tours_vides"] = 0
     score = etat["scores"][etat["manche"]]
     ecart = abs(score[0] - score[1])
     perdante = None if ecart == 0 else (0 if score[0] < score[1] else 1)
-    dose = min(ecart, _G["manche_max"])
+    dose = min(ecart, etat["doses"]["manche_max"])
     boivent = [] if perdante is None else _membres(etat, perdante)
     for i in boivent:
         etat["gorgees"][i] += dose
@@ -293,7 +322,7 @@ def _finir_manche(etat, maintenant):
 def _suite(etat, maintenant):
     """Apres le bilan : manche suivante, ou fin de la partie."""
     etat["manche"] += 1
-    if etat["manche"] >= NB_MANCHES:
+    if etat["manche"] >= NB_MANCHES or suivi.arret_demande(etat):
         _terminer(etat)
         return
     _commencer_manche(etat, 1 - etat["tour"]["equipe"], maintenant)
@@ -353,11 +382,28 @@ def _commencer(etat, ev, i, message, maintenant):
     etat["tours_vides"] = 0               # quelqu un joue, meme si aucun mot n est trouve
     etat["tour"] = {"joueur": i, "equipe": etat["equipe"], "manche": etat["manche"] + 1,
                     "trouves": [], "passes": 0, "fautes": 0}
+    suivi.noter(etat, "tours", etat["equipe"])
     etat["numero"] += 1
     etat["echeance"] = maintenant + _D["tour"]
     etat["message"] = f"{etat['noms'][i]} fait deviner aux {MM_EQUIPES[etat['equipe']]}."
     ev.append(_prive(i, mm_mot(etat, i)))
     return ev
+
+
+def mm_objet(etat, i, maintenant):
+    """
+    Grande Soiree, objet « Rallonge » : quelques secondes de plus pour son equipe, une fois par
+    tour. Hors de MM_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "tour" or not 0 <= i < etat["nb_joueurs"] or etat["equipes"][i] != etat["equipe"]:
+        return _erreur(i, "Garde-la pour quand ton équipe fait deviner.")
+    if etat["tour"].get("rallonge"):
+        return _erreur(i, "Ton équipe a déjà eu une rallonge pendant ce tour.")
+    etat["tour"]["rallonge"] = True
+    etat["echeance"] += _D["rallonge"]
+    etat["message"] = f"{etat['noms'][i]} donne {_D['rallonge']} secondes de plus aux {MM_EQUIPES[etat['equipe']]} !"
+    etat["version"] += 1
+    return [_tous({"type": "mm_rallonge", "joueur": i, "equipe": etat["equipe"], "secondes": _D["rallonge"]})]
 
 
 def _mon_mot(etat, i, message):
@@ -395,9 +441,9 @@ def _faute(etat, ev, i, message, maintenant):
     if not _mon_mot(etat, i, message):
         return []
     etat["tour"]["fautes"] += 1
-    etat["gorgees"][i] += _G["faute"]
+    etat["gorgees"][i] += etat["doses"]["faute"]
     etat["pile"].append(etat["pile"].pop(0))
-    etat["message"] = f"Faute ! {etat['noms'][i]} boit {_G['faute']} gorgée{'s' if _G['faute'] > 1 else ''}."
+    etat["message"] = f"Faute ! {etat['noms'][i]} boit {etat['doses']['faute']} gorgée{'s' if etat['doses']['faute'] > 1 else ''}."
     return _mot_suivant(etat, ev, i, maintenant)
 
 

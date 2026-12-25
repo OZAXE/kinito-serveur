@@ -141,6 +141,74 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Cal 12** (`menteur.py`) : barillet de 4 coups au lieu de 6 si la partie commence à 6 joueurs ou plus. Il ne change pas en
   cours de partie ; la page lit `chambres` dans `mt_etat`.
 
+## Fin et classement d'un jeu en Grande Soirée (`jeux/classement.py`, `suivi.py`)
+
+`ouvrir(code)` juste après le lancement ajoute `etat["suivi"]` ; sans lui, les huit jeux se comportent comme d'habitude.
+`arreter(code)` (temps écoulé) laisse finir la manche en cours, `forcer(code)` coupe net, et la fonction donnée à
+`brancher_fin` reçoit le classement, une seule fois, même si le jeu finit de lui-même.
+
+| Jeu | On s'arrête à la fin... | Premier |
+|---|---|---|
+| Kinito | de la manche | le moins de manches perdues, puis le plus de duels gagnés, puis les paris |
+| Buckshot | de la manche | le verre le moins rempli, puis le plus de gorgées servies aux autres |
+| BeerBattle | du tour de table | en lice avec le verre le moins rempli, puis les éliminés, dernier sorti devant |
+| Cal 12 | de la manche | en vie avec le moins de tirs, puis duels gagnés, puis les éliminés, dernier tombé devant |
+| Juste Pinte | de la question | les points, puis les réponses dans le mille |
+| Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
+| Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
+| Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+
+- **Égalité** : même place, et la suivante est sautée (1, 1, 3).
+- **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
+- **Manche ratée** (Kinito, Buckshot) : elle compte comme la moyenne de la table. Partir ou arriver tard n'avantage pas.
+- **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
+- Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
+
+## Objets joués pendant un jeu, en Grande Soirée (`jeux/objets.py`)
+
+Le moteur de la soirée tient la poche et appelle `objets.jouer(...)` ; chaque jeu déclare les siens avec `objets.declarer(...)`.
+Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais annoncé à la table.
+
+| Jeu | Objet | Effet | Quand | Secret |
+|---|---|---|---|---|
+| Kinito | Dés pipés | Rejoue ses dés une fois (jamais 31 ni 51) | Entre le lancer et l'annonce | oui |
+| Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
+| BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
+| Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+
+Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+
+## Grande Soirée (préfixe `gs_`)
+
+Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secrets, défis, étoiles, vols, objets, un vainqueur.
+`grande_soiree.py` : les règles (moteur pur, joueurs connus par leur prénom). `grande_soiree_config.json` : tous les chiffres et
+les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegardée comme l'Enquête, mais qui tient UNE table ; sa
+`Regie` lance, arrête et ferme les jeux. `jeux/classement.py` rend le classement, `jeux/objets.py` tient les objets propres aux jeux.
+
+- Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, `vols`, puis `pause` de nouveau, et `final`.
+- Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
+- `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
+- Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
+  elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
+- Les pièces d'un pari ne bougent qu'au podium, pour que la mise reste secrète.
+- `vols` : 20 s avant les mises, seulement si quelqu'un peut voler ; elle finit dès que les voleurs ont joué ou passé.
+- Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
+  sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Classement final : aux étoiles,
+  les pièces départagent ; le premier du dernier jeu gagne une étoile (`etoile_dernier_jeu`).
+- Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
+  sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
+  À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
+  Kinito : `pourcent` du tableau (0 = la difficulté), `cul_sec` et Cal 12 `balle` : 0 = un vrai cul sec.
+  Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 53, davantage à
+  4 joueurs qu'à 8. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+- `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
+- Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
+  sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
+  10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
+- Étoiles bonus : 2 critères tirés parmi ceux de `bonus_fin` à la fin (`stats` par joueur ; ceux d'un jeu viennent du champ `comptes` de son `X_rangs`) ; à trois ex aequo ou plus, le critère ne sort pas.
+- Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
+
 ## Bots du mode test (pseudo Admin01)
 
 Un pseudo de test (`PSEUDOS_TEST` dans `serveur.py`, aujourd'hui `Admin01`, majuscules indifférentes)
@@ -860,6 +928,12 @@ python tests/enquete_essai.py
 python tests/bingo_essai.py
 python tests/profils_essai.py            # profils : une seule connexion, barème, classements, amis, sauvegarde, routes
 python tests/vote_essai.py               # vote pour le jeu suivant : tirage des jeux, dépouillement, partie gardée ou arrêtée
+python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et classement des huit jeux (égalités, absents, retardataires, équipes)
+python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
+python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
+python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
+python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
+python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
@@ -900,6 +974,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
+node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur

@@ -5,10 +5,12 @@ Les regles sont dans justepinte.py, a la racine.
 import asyncio
 import time
 
+import suivi
 from justepinte import (
-    JP_JOUEURS_MAX, JP_JOUEURS_MIN, jp_action, jp_etat_public, jp_expirer, jp_initialiser,
-    jp_prochaine_echeance,
+    JP_JOUEURS_MAX, JP_JOUEURS_MIN, jp_action, jp_arreter as jp_stopper, jp_etat_public, jp_expirer, jp_initialiser,
+    jp_objet, jp_prochaine_echeance,
 )
+from jeux import classement, objets
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -45,7 +47,8 @@ async def jp_demarrer(code_salon, message):
         [j["nom"] for j in salon["joueurs"]], time.time(),
         manches=message.get("manches"),
         categories=categories if isinstance(categories, list) else None,
-        deja=(precedent or {}).get("deja"))
+        deja=(precedent or {}).get("deja"),
+        doses=message.get("doses"))
     salon["jeu"] = "justepinte"
     salon["jp_memoire"] = {"deja": salon["etat"]["deja"]}
     await diffuser(code_salon, {"type": "jp_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
@@ -76,6 +79,24 @@ async def jp_publier(code_salon, evenements):
         await signaler(code_salon, "justepinte", "victoire", gagnants=gagnants,
                        perdants=[n for n in noms if n not in gagnants],
                        details={"points": dict(zip(noms, etat["points"])), "gorgees": doses})
+        await classement.cloturer(code_salon)
+
+
+async def jp_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, jp_stopper, jp_publier, forcer)
+
+
+def jp_rangs(etat):
+    """Grande Soiree : les points, puis le plus de reponses dans le mille."""
+    rangs = {}
+    for i, points in enumerate(etat["points"]):
+        mille = suivi.lire(etat, "mille", i)
+        rangs[i] = {"cle": (-points, -mille),
+                    "detail": f"{classement.nombre(points, 'point', 'points')}, {mille} dans le mille",
+                    "gorgees": etat["gorgees"][i],
+                    "exploit": f"{mille} fois dans le mille" if mille >= 3 else None, "comptes": {"justepinte": mille}}
+    return rangs
 
 
 def jp_programmer(code_salon):
@@ -123,3 +144,13 @@ async def jp_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _fourchette(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir jp_objet."""
+    evenements = jp_objet(salons[code_salon]["etat"], joueur["index"], time.time())
+    return await objets.appliquer(code_salon, evenements, jp_publier)
+
+
+objets.declarer("justepinte_fourchette", "justepinte", "La fourchette",
+                "Pendant une question, deux bornes autour de la bonne réponse, pour toi seul.", _fourchette, secret=True)

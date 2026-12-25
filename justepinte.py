@@ -32,8 +32,11 @@ import json
 import math
 import os
 import random
+import time
 
+import suivi
 from distribution import dire_distribution, lire_distribution
+from doses import lire_doses
 from justepinte_questions import JP_CATEGORIES, questions, cle, famille
 from scrutin import rallonge
 
@@ -113,7 +116,7 @@ def _tirer(banque, nb):
     return tirage, len(prises) >= nb
 
 
-def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None):
+def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None, doses=None):
     n = len(noms)
     choix = JP_CONFIG["manches"]["choix"]
     try:
@@ -157,6 +160,7 @@ def jp_initialiser(noms, maintenant, manches=None, categories=None, deja=None):
         "suivants": [False] * n,
         "points": [0] * n,
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "resultat": None,            # resultat de la derniere manche (public)
         "historique": [],            # [{question, reponse, mille: [joueurs]}]
         "final": None,
@@ -203,6 +207,7 @@ def jp_etat_public(etat, maintenant):
         "suivants": etat["suivants"],
         "points": etat["points"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         # Les reponses de chacun ne sont publiques qu une fois la manche revelee.
         "resultat": etat["resultat"] if phase in ("revelation", "fin") else None,
         "final": etat["final"],
@@ -246,40 +251,44 @@ def _reveler(etat, ev, maintenant):
         if len(rangs) >= 2:
             for l in lignes:
                 if l["rang"] == rangs[-1] and not l["mille"]:
-                    l["boit"] = _G["dernier"]
+                    l["boit"] = etat["doses"]["dernier"]
             if len(lignes) >= _G["avant_dernier_des"] and len(rangs) >= 3:
                 for l in lignes:
                     if l["rang"] == rangs[-2] and not l["mille"]:
-                        l["boit"] = _G["avant_dernier"]
+                        l["boit"] = etat["doses"]["avant_dernier"]
     sans = [j for j in _presents(etat) if str(j) not in etat["reponses"]]
     for l in lignes:
         etat["points"][l["joueur"]] += l["points"]
         etat["gorgees"][l["joueur"]] += l["boit"]
     for j in sans:
-        etat["gorgees"][j] += _G["sans_reponse"]
+        etat["gorgees"][j] += etat["doses"]["sans_reponse"]
     mille = [l["joueur"] for l in lignes if l["mille"]]
     # Un seul distribue : le plus proche, le premier a avoir repondu en cas d egalite.
     premiers = [l["joueur"] for l in lignes if l["rang"] == 1 and l["mille"]]
-    donneur = min(premiers, key=lambda j: etat["instants"][str(j)]) if premiers else None
+    don = etat["doses"]["mille_distribue"]
+    donneur = min(premiers, key=lambda j: etat["instants"][str(j)]) if premiers and don else None
     if donneur is not None:
         mille.remove(donneur)
         mille.insert(0, donneur)
     etat["resultat"] = {
         "manche": etat["manche"] + 1,
         "lignes": lignes,
-        "sans_reponse": [{"joueur": j, "boit": _G["sans_reponse"]} for j in sans],
-        "mille": [{"joueur": j, "distribue": _G["mille_distribue"] if j == donneur else 0} for j in mille],
+        "sans_reponse": [{"joueur": j, "boit": etat["doses"]["sans_reponse"]} for j in sans],
+        "mille": [{"joueur": j, "distribue": don if j == donneur else 0} for j in mille],
         "distribution": None if donneur is None else {
-            "joueur": donneur, "nb": _G["mille_distribue"], "pour": None,
+            "joueur": donneur, "nb": don, "pour": None,
             "egalite": len(premiers) > 1},   # pour = None tant qu il n a pas choisi
     }
     etat["historique"].append({"question": q[1], "reponse": reponse, "unite": q[3], "mille": mille})
+    for j in mille:
+        suivi.noter(etat, "mille", j)
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p])
     etat["phase"] = "revelation"
     etat["suivants"] = [False] * etat["nb_joueurs"]
     noms = etat["noms"]
     if mille:
         etat["message"] = ("Dans le mille : " + ", ".join(noms[j] for j in mille)
-                           + f" ! {noms[donneur]} distribue {_G['mille_distribue']} gorgées.")
+                           + (" !" if donneur is None else f" ! {noms[donneur]} distribue {don} gorgée{'s' if don > 1 else ''}."))
     elif lignes:
         etat["message"] = f"Le plus proche : {noms[lignes[0]['joueur']]}."
     else:
@@ -303,6 +312,19 @@ def _manche_suivante(etat, ev, maintenant):
     _armer(etat, maintenant)
 
 
+def jp_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : la question en cours est la derniere."""
+    ev = []
+    if forcer:
+        _terminer(etat, ev)
+    elif etat["phase"] in ("question", "revelation"):
+        etat["nb_manches"] = etat["manche"] + 1
+        if etat["phase"] == "question":
+            etat["message"] = "Temps écoulé : dernière question !"
+    etat["version"] += 1
+    return ev
+
+
 def _terminer(etat, ev):
     n = etat["nb_joueurs"]
     pts = etat["points"]
@@ -312,11 +334,11 @@ def _terminer(etat, ev):
     pire = min(pts) if n else 0
     derniers = [j for j in range(n) if pts[j] == pire and pts[j] != meilleur]
     for j in derniers:
-        etat["gorgees"][j] += _G["fin_dernier"]
+        etat["gorgees"][j] += etat["doses"]["fin_dernier"]
     etat["final"] = {
         "classement": classement,
         "gagnants": gagnants,
-        "derniers": [{"joueur": j, "boit": _G["fin_dernier"]} for j in derniers],
+        "derniers": [{"joueur": j, "boit": etat["doses"]["fin_dernier"]} for j in derniers],
     }
     etat["phase"] = "fin"
     etat["echeance"] = None
@@ -368,6 +390,43 @@ def _distribuer(etat, ev, i, message, maintenant):
     # Que chacun ait le temps de voir ce qu il recoit avant la question suivante.
     etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["apres_distribution"])
     return ev
+
+
+def jp_fourchette(q, maintenant):
+    """Deux bornes qui encadrent la reponse, placee au hasard entre elles : le milieu n est pas la solution."""
+    reponse, unite = q[2], q[3]
+    f = JP_CONFIG["fourchette"]
+    entiere = reponse == int(reponse)
+    largeur = f["annees"] if unite == "année" else abs(reponse) * f["part"]
+    if entiere:
+        largeur = max(largeur, f["ecart_min"])
+    pas = 10.0 ** math.floor(math.log10(largeur / 4))      # des bornes rondes
+    if entiere:
+        pas = max(1, int(pas))
+    bas = reponse - largeur * random.uniform(*f["place"])
+    haut = bas + largeur
+    bas, haut = math.floor(bas / pas) * pas, math.ceil(haut / pas) * pas
+    if reponse >= 0:
+        bas = max(0, bas)
+    if unite == "année":
+        haut = max(reponse, min(haut, time.gmtime(maintenant).tm_year))
+    elif unite == "%":
+        haut = min(haut, 100)
+    return [_nombre(round(bas, 6)), _nombre(round(haut, 6))]
+
+
+def jp_objet(etat, i, maintenant):
+    """
+    Grande Soiree, objet « La fourchette » : lui seul recoit deux bornes autour de la
+    reponse. Hors de JP_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "question" or not 0 <= i < etat["nb_joueurs"]:
+        return _erreur(i, "Garde-la pour quand une question est posée.")
+    q = etat["tirage"][etat["manche"]]
+    bas, haut = jp_fourchette(q, maintenant)
+    etat["version"] += 1
+    return [_prive(i, {"type": "jp_fourchette", "index": i, "manche": etat["manche"] + 1,
+                       "bas": bas, "haut": haut, "unite": q[3]})]
 
 
 JP_ACTIONS = {

@@ -43,6 +43,8 @@ import unicodedata
 
 import paris
 import scrutin
+from doses import lire_doses
+import suivi
 from undercover_mots import UC_FAMILLES, paires
 
 # =============================================================
@@ -67,6 +69,8 @@ UC_GORGEES_ACCUSATEUR = 2
 UC_GORGEES_PERDANT = 2
 UC_GORGEES_PARI = 1
 UC_GORGEES_WHITE = 3
+UC_DOSES = {"demasque": UC_GORGEES_DEMASQUE, "civil": UC_GORGEES_CIVIL, "accusateur": UC_GORGEES_ACCUSATEUR,
+            "perdant": UC_GORGEES_PERDANT, "white": UC_GORGEES_WHITE}
 
 UC_POINTS = {"civil": 2, "white": 6, "undercover": 10}
 UC_NOMS_ROLES = {"civil": "Civil", "undercover": "Undercover", "white": "Mr White"}
@@ -179,7 +183,7 @@ def mot_trouve(proposition, mot_civil, mot_undercover):
 # INITIALISATION
 # =============================================================
 def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=None,
-                   points=None, deja=None):
+                   points=None, deja=None, doses=None):
     n = len(noms)
     if not isinstance(famille, str) or famille not in UC_FAMILLES:
         famille = UC_FAMILLE_DEFAUT
@@ -227,6 +231,7 @@ def uc_initialiser(noms, maintenant, famille=None, nb_undercover=None, nb_white=
         "retardataires": [],   # assis en cours de partie : role inconnu de tous, hors de « repartition »
         "vivants": [True] * n,
         "gorgees": [0] * n,
+        "doses": lire_doses(UC_DOSES, {"doses": doses}),
         "points": {nom: _entier(points.get(nom)) or 0 for nom in noms},
         "phase": "lecture",
         "prets": [False] * n,
@@ -274,6 +279,7 @@ def uc_etat_public(etat, maintenant):
         "retardataires": etat["retardataires"],
         "vivants": etat["vivants"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "points": [etat["points"].get(nom, 0) for nom in etat["noms"]],
         "phase": etat["phase"],
         "prets": etat["prets"],
@@ -409,14 +415,15 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
     role = etat["roles"][j]
     bus = []
     if role == "civil":
-        bus.append({"joueur": j, "gorgees": UC_GORGEES_CIVIL})
+        bus.append({"joueur": j, "gorgees": etat["doses"]["civil"]})
         for v, c in votes:
             if c == j and v != j:
-                bus.append({"joueur": v, "gorgees": UC_GORGEES_ACCUSATEUR})
+                bus.append({"joueur": v, "gorgees": etat["doses"]["accusateur"]})
     else:
-        bus.append({"joueur": j, "gorgees": UC_GORGEES_DEMASQUE})
+        bus.append({"joueur": j, "gorgees": etat["doses"]["demasque"]})
     pari = paris.resoudre(etat["paris"], [j]) or {"gagnants": [], "perdants": []}
     bus += [{"joueur": p, "gorgees": UC_GORGEES_PARI} for p in pari["perdants"]]
+    bus = [b for b in bus if b["gorgees"]]
     for b in bus:
         etat["gorgees"][b["joueur"]] += b["gorgees"]
     etat["num_elimination"] += 1
@@ -431,6 +438,8 @@ def _eliminer(etat, ev, j, votes, sort, maintenant):
         "tour": etat["tour"],
     }
     etat["eliminations"].append({"joueur": j, "role": role, "tour": etat["tour"]})
+    suivi.ronde(etat, [i for i, p in enumerate(etat["partis"]) if p],
+                [i for i, v in enumerate(etat["vivants"]) if not v])
     etat["votes"] = {}
     etat["departage"] = None
     nom = etat["noms"][j]
@@ -454,9 +463,36 @@ def _suite(etat, maintenant):
         _terminer(etat, "civils")
     elif len(civils) <= 1:
         _terminer(etat, "infiltres")
+    elif suivi.arret_demande(etat):
+        _temps_ecoule(etat)
     else:
         etat["phase"] = "revelation"
         etat["echeance"] = maintenant + UC_DELAI_REVELATION
+
+
+def _temps_ecoule(etat):
+    """
+    Grande Soiree : on s arrete avant la fin. Le camp qui a perdu la plus petite
+    part des siens gagne (deux Civils sur six, c est moins qu un infiltre sur
+    deux) ; a egalite, les infiltres, que la table n a pas su demasquer.
+    """
+    total, sortis = {True: 0, False: 0}, {True: 0, False: 0}
+    for role, vivant in zip(etat["roles"], etat["vivants"]):
+        total[role == "civil"] += 1
+        sortis[role == "civil"] += not vivant
+    civils = sortis[False] * total[True] > sortis[True] * total[False]
+    _terminer(etat, "civils" if civils else "infiltres")
+    etat["message"] = "Temps écoulé. " + etat["message"]
+
+
+def uc_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : on finit le tour en cours, jusqu a l elimination (voir _suite)."""
+    if forcer or etat["phase"] == "revelation":
+        _temps_ecoule(etat)
+    elif etat["phase"] in ("lecture", "indices", "vote"):
+        etat["message"] = "Temps écoulé : dernier tour ! " + etat["message"]
+    etat["version"] += 1
+    return []
 
 
 def _terminer(etat, vainqueur, devin=None):
@@ -468,8 +504,8 @@ def _terminer(etat, vainqueur, devin=None):
     else:
         gagnants = [devin]
     perdants = [i for i in range(n) if i not in gagnants]
-    dose = UC_GORGEES_WHITE if vainqueur == "white" else UC_GORGEES_PERDANT
-    bus = [{"joueur": i, "gorgees": dose} for i in perdants]
+    dose = etat["doses"]["white" if vainqueur == "white" else "perdant"]
+    bus = [{"joueur": i, "gorgees": dose} for i in perdants if dose]
     for b in bus:
         etat["gorgees"][b["joueur"]] += b["gorgees"]
     gains = []
@@ -501,6 +537,23 @@ def _pret(etat, ev, i, message, maintenant):
     else:
         uc_armer(etat, maintenant)
     return ev
+
+
+def uc_objet(etat, i, cible, maintenant):
+    """
+    Grande Soiree, objet « Encore un mot » : la cible redonnera un indice en fin de tour.
+    Ne dit rien des roles. Hors de UC_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "indices" or etat["departage"] or not 0 <= i < etat["nb_joueurs"]:
+        return _erreur(i, "Garde-le pour un tour d'indices, avant le vote.")
+    cible = _entier(cible)
+    if cible is None or cible == i or cible not in _presents_vivants(etat):
+        return _erreur(i, "Choisis un autre joueur en lice et présent.")
+    if etat["ordre"].count(cible) > 1:
+        return _erreur(i, etat["noms"][cible] + " doit déjà redonner un indice.")
+    etat["ordre"].append(cible)
+    etat["version"] += 1
+    return [_tous({"type": "uc_encore", "de": i, "a": cible, "tour": etat["tour"]})]
 
 
 def _fini(etat, ev, i, message, maintenant):

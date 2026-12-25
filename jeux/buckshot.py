@@ -3,6 +3,9 @@ Buckshot en ligne : actions recues, minuteurs et messages. Les regles sont ici a
 """
 import random
 
+from doses import gorgees_dues, lire_doses
+import suivi
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, salons, signaler,
 )
@@ -30,6 +33,7 @@ BT_OBJETS = [
 
 BT_JOUEURS_MAX = 8
 BT_MANCHES = 5          # la derniere double les gorgees ; ensuite, le plus gros buveur perd
+BT_DOSES = {"coups": 1, "gorgees": 1}      # on boit `gorgees` tous les `coups` encaisses ; le classement compte les coups
 BT_PART_REELLES = 3     # au moins une cartouche reelle sur trois : sans ca, une manche pouvait ne faire boire personne
 
 
@@ -61,6 +65,7 @@ def bt_initialiser(nb_joueurs):
         "manche": 1,                # de 1 a BT_MANCHES
         "perdants": [],             # index, a la fin de la partie
         "gorgees": [0] * nb_joueurs,
+        "doses": dict(BT_DOSES),
         "objets": [None] * nb_joueurs,   # {"id","nom","icone","utilise"} par manche
         "menottes": [False] * nb_joueurs,
         "courant": 0,               # joueur actif
@@ -125,6 +130,7 @@ def bt_etat_public(salon):
         "joueurs": [j["nom"] for j in salon["joueurs"]],
         "phase": etat["phase"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "objets": etat["objets"],        # objets face visible : publics
         "menottes": etat["menottes"],
         "courant": etat["courant"],
@@ -152,7 +158,7 @@ async def bt_envoyer_index(code_salon, salons):
         await envoyer(joueur, {"type": "bt_mon_index", "index": joueur["index"]})
 
 
-async def bt_demarrer(code_salon, salons, diffuser):
+async def bt_demarrer(code_salon, salons, diffuser, message=None):
     """Demarre une partie Buckshot (le createur du salon lance)."""
     salon = salons[code_salon]
     # Compter avant de toucher aux places : un lancement refuse laisse la partie finie intacte.
@@ -170,6 +176,7 @@ async def bt_demarrer(code_salon, salons, diffuser):
             j["index"] = i
         await envoyer_indices(code_salon)
     salon["etat"] = bt_initialiser(nb)
+    salon["etat"]["doses"] = lire_doses(BT_DOSES, message)
     salon["jeu"] = "buckshot"
     salon["etat"]["chargeur"] = bt_le_plus_vide(salon["etat"])
     await diffuser(code_salon, {"type": "bt_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
@@ -332,7 +339,7 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
 
     nature = etat["pile"].pop(0)
     soi = (cible == etat["courant"])
-    gorgees = 0
+    gorgees = a_boire = 0
     if nature == "reel":
         gorgees = 1
         if etat["scie_active"]:
@@ -340,9 +347,16 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
             etat["scie_active"] = False
         if bt_derniere(etat):
             gorgees *= 2
+        avant = etat["gorgees"][cible]
         etat["gorgees"][cible] += gorgees
+        a_boire = gorgees_dues(etat["doses"], avant, avant + gorgees)
+        if not soi:
+            suivi.noter(etat, "servies", etat["courant"], gorgees)
         etat["compteur_reel"] += 1
         etat["dernier_reel"][cible] = etat["compteur_reel"]
+
+    elif soi:
+        suivi.noter(etat, "audaces", cible)
 
     # On envoie l evenement de tir pour l animation cote client
     await diffuser(code_salon, {
@@ -351,6 +365,7 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
         "cible": cible,
         "nature": nature,
         "gorgees": gorgees,
+        "a_boire": a_boire,
         "soi": soi,
     })
 
@@ -364,19 +379,29 @@ async def bt_tirer(code_salon, salons, diffuser, joueur, cible):
     await diffuser(code_salon, bt_etat_public(salon))
 
 
+async def bt_objet_oeil(code_salon, joueur, _cible):
+    """Objet de Grande Soiree : le tireur regarde la prochaine cartouche, sans que la table le sache."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if etat["phase"] != "objets" or joueur["index"] != etat["courant"] or not etat["pile"]:
+        return "Attends que ce soit à toi de tirer."
+    await bt_envoyer_prive(salon, joueur["index"], {"type": "bt_regard", "position": 0, "nature": etat["pile"][0]})
+    return None
+
+
+objets.declarer("buckshot_oeil", "buckshot", "Œil de lynx",
+                "À ton tour de tirer, regarde la prochaine cartouche. Personne ne le saura.",
+                bt_objet_oeil, secret=True)
+
+
 async def bt_manche_fin(code_salon, salons, diffuser):
     """Fin de manche : bilan des gorgees, le plus vide rechargera. Apres la derniere, la partie est finie."""
     salon = salons[code_salon]
     etat = salon["etat"]
     etat["chargeur"] = bt_le_plus_vide(etat, bt_absents(salon))
-    finie = bt_derniere(etat)
+    finie = bt_derniere(etat) or suivi.arret_demande(etat)
     if finie:
-        etat["phase"] = "fin"
-        absents = bt_absents(salon)
-        presents = [i for i in range(etat["nb_joueurs"]) if i not in absents]
-        pire = max((etat["gorgees"][i] for i in presents), default=0)
-        etat["perdants"] = [i for i in presents if pire and etat["gorgees"][i] == pire]
-        etat["message"] = "Partie terminée."
+        bt_finir(salon)
     else:
         etat["phase"] = "composition"
         etat["manche"] += 1
@@ -398,11 +423,57 @@ async def bt_manche_fin(code_salon, salons, diffuser):
         if not j.get("parti") and i < etat["nb_joueurs"]:
             manche[j["nom"]] = etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
     etat["gorgees_signalees"] = list(etat["gorgees"])
+    suivi.ronde(etat, bt_absents(salon), pertes={
+        i: g - (avant[i] if i < len(avant) else 0) for i, g in enumerate(etat["gorgees"])})
     await signaler(code_salon, "buckshot", "manche", details={"gorgees": manche})
+    if finie:
+        await classement.cloturer(code_salon)
     # Une place s est liberee pendant la manche : celui qui regardait s assoit.
     if not finie and bt_asseoir(salon):
         await envoyer_indices(code_salon)
         await diffuser(code_salon, bt_etat_public(salon))
+
+
+def bt_finir(salon):
+    """La partie est finie : le plus gros buveur des presents perd."""
+    etat = salon["etat"]
+    etat["phase"] = "fin"
+    absents = bt_absents(salon)
+    presents = [i for i in range(etat["nb_joueurs"]) if i not in absents]
+    pire = max((etat["gorgees"][i] for i in presents), default=0)
+    etat["perdants"] = [i for i in presents if pire and etat["gorgees"][i] == pire]
+    etat["message"] = "Partie terminée."
+
+
+async def bt_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule : la manche en cours est la derniere, sauf si on allait seulement charger la suivante."""
+    salon = salons[code_salon]
+    etat = salon["etat"]
+    if forcer or (etat["phase"] == "composition" and etat["suivi"]["rondes"]):
+        bt_finir(salon)
+        await diffuser(code_salon, bt_etat_public(salon))
+        await classement.cloturer(code_salon)
+
+
+def bt_rangs(etat):
+    """Grande Soiree : le verre le moins rempli, puis celui qui a le plus servi les autres."""
+    rangs = {}
+    # Une soiree calme ne fait pas boire a chaque coup : le podium parle alors de coups.
+    mots = ("gorgée prise", "gorgées prises") if etat["doses"] == BT_DOSES else ("coup encaissé", "coups encaissés")
+    for i in range(etat["nb_joueurs"]):
+        servies, audaces = suivi.lire(etat, "servies", i), suivi.lire(etat, "audaces", i)
+        # Arret force : les gorgees de la manche inachevee ne sont pas encore dans le suivi.
+        avant = etat.get("gorgees_signalees") or []
+        prises = suivi.perdu(etat, i) + etat["gorgees"][i] - (avant[i] if i < len(avant) else 0)
+        rangs[i] = {
+            "cle": (prises, -servies),
+            "detail": f"{classement.nombre(etat['gorgees'][i], *mots)}, "
+                      f"{classement.nombre(servies, 'servie', 'servies')}",
+            "gorgees": gorgees_dues(etat["doses"], 0, etat["gorgees"][i]),
+            "exploit": f"S'est visé {audaces} fois sans rien prendre" if audaces >= 4 else None,
+            "comptes": {"buckshot": audaces},
+        }
+    return rangs
 
 
 async def bt_joueur_parti(code_salon, index):

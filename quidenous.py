@@ -36,7 +36,9 @@ import json
 import os
 import random
 
+import suivi
 from distribution import dire_distribution, lire_distribution
+from doses import lire_doses
 from quidenous_cartes import QN_PAQUETS, cartes, cle, est_aveu
 from scrutin import rallonge
 
@@ -97,7 +99,7 @@ def qn_carte_perso(texte):
     return t if c["longueur_min"] <= len(t) <= c["longueur_max"] else None
 
 
-def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None, perso=None):
+def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, deja=None, perso=None, doses=None):
     n = len(noms)
     choix = QN_CONFIG["manches"]["choix"]
     try:
@@ -139,9 +141,11 @@ def qn_initialiser(noms, maintenant, manches=None, paquet=None, anonyme=True, de
         "manche": 0,
         "phase": "vote",
         "votes": {},                 # str(joueur) -> {"cible", "pari"} : SECRET jusqu a la revelation
+        "secours": {},               # str(joueur) -> second pari (objet de Grande Soiree) : SECRET aussi
         "suivants": [False] * n,
         "points": [0] * n,
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "designations": [0] * n,     # total des votes recus dans la partie
         "resultat": None,
         "historique": [],            # [{carte, designes: [joueurs]}]
@@ -180,6 +184,7 @@ def qn_etat_public(etat, maintenant):
         "suivants": etat["suivants"],
         "points": etat["points"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "designations": etat["designations"],
         # Les votes ne sont publics qu une fois la manche revelee.
         "resultat": etat["resultat"] if phase in ("revelation", "fin") else None,
@@ -196,7 +201,10 @@ def qn_vote(etat, i):
     v = etat["votes"].get(str(i))
     if v is None:
         return None
-    return {"type": "qn_vote", "index": i, "cible": v["cible"], "pari": v["pari"]}
+    vote = {"type": "qn_vote", "index": i, "cible": v["cible"], "pari": v["pari"]}
+    if str(i) in etat["secours"]:
+        vote["secours"] = etat["secours"][str(i)]
+    return vote
 
 
 # =============================================================
@@ -212,19 +220,20 @@ def _reveler(etat, ev, maintenant):
     designes = [j for j in range(n) if haut > 0 and compte[j] == haut]
     boit = [0] * n
     for j in designes:
-        boit[j] += _G["designe"]
+        boit[j] += etat["doses"]["designe"]
     paris = []
     for cle_j, v in sorted(etat["votes"].items(), key=lambda kv: int(kv[0])):
         j = int(cle_j)
-        bon = v["pari"] in designes
+        secours = etat["secours"].get(cle_j)
+        bon = v["pari"] in designes or secours in designes
         if bon:
             etat["points"][j] += QN_CONFIG["points"]["bon_pari"]
         else:
-            boit[j] += _G["mauvais_pari"]
-        paris.append({"joueur": j, "pari": v["pari"], "bon": bon})
+            boit[j] += etat["doses"]["mauvais_pari"]
+        paris.append({"joueur": j, "pari": v["pari"], "bon": bon, "secours": secours})
     sans = [j for j in _presents(etat) if str(j) not in etat["votes"]]
     for j in sans:
-        boit[j] += _G["sans_vote"]
+        boit[j] += etat["doses"]["sans_vote"]
     for j in range(n):
         etat["gorgees"][j] += boit[j]
         etat["designations"][j] += compte[j]
@@ -236,7 +245,7 @@ def _reveler(etat, ev, maintenant):
         "sans_vote": sans,
         "boit": boit,
         # Carte « a deja... » : ce que chaque designe a repondu (None = pas encore).
-        "aveux": [{"joueur": j, "avoue": None, "distribue": _G["jamais_distribue"], "pour": []}
+        "aveux": [{"joueur": j, "avoue": None, "distribue": etat["doses"]["jamais_distribue"], "pour": []}
                   for j in designes] if est_aveu(etat["tirage"][etat["manche"]][1]) else [],
     }
     if not etat["anonyme"]:
@@ -244,6 +253,12 @@ def _reveler(etat, ev, maintenant):
                              for k, v in sorted(etat["votes"].items(), key=lambda kv: int(kv[0]))]
     etat["resultat"] = resultat
     etat["historique"].append({"carte": etat["tirage"][etat["manche"]][1], "designes": designes})
+    rates = sum(1 for p in paris if not p["bon"])
+    for p in paris:
+        if p["bon"]:
+            suivi.noter(etat, "rarete", p["joueur"], rates)      # deviner seul contre tous vaut plus
+            suivi.noter(etat, "seul", p["joueur"], int(rates >= 2 and rates == len(paris) - 1 and p["secours"] is None))
+    suivi.ronde(etat, [j for j, p in enumerate(etat["partis"]) if p])
     etat["phase"] = "revelation"
     etat["suivants"] = [False] * n
     noms = etat["noms"]
@@ -259,6 +274,7 @@ def _reveler(etat, ev, maintenant):
 def _manche_suivante(etat, ev, maintenant):
     etat["manche"] += 1
     etat["votes"] = {}
+    etat["secours"] = {}
     etat["suivants"] = [False] * etat["nb_joueurs"]
     if etat["manche"] >= etat["nb_manches"]:
         _terminer(etat, ev)
@@ -270,6 +286,19 @@ def _manche_suivante(etat, ev, maintenant):
     _armer(etat, maintenant)
 
 
+def qn_arreter(etat, forcer=False):
+    """Grande Soiree, temps ecoule : la carte en cours est la derniere."""
+    ev = []
+    if forcer:
+        _terminer(etat, ev)
+    elif etat["phase"] in ("vote", "revelation"):
+        etat["nb_manches"] = etat["manche"] + 1
+        if etat["phase"] == "vote":
+            etat["message"] = "Temps écoulé : dernière carte !"
+    etat["version"] += 1
+    return ev
+
+
 def _terminer(etat, ev):
     n = etat["nb_joueurs"]
     pts = etat["points"]
@@ -279,13 +308,13 @@ def _terminer(etat, ev):
     pire = min(pts) if n else 0
     derniers = [j for j in range(n) if pts[j] == pire and pts[j] != meilleur]
     for j in derniers:
-        etat["gorgees"][j] += _G["fin_dernier"]
+        etat["gorgees"][j] += etat["doses"]["fin_dernier"]
     haut = max(etat["designations"]) if n else 0
     titre = [j for j in range(n) if haut > 0 and etat["designations"][j] == haut]
     etat["final"] = {
         "classement": classement,
         "gagnants": gagnants,
-        "derniers": [{"joueur": j, "boit": _G["fin_dernier"]} for j in derniers],
+        "derniers": [{"joueur": j, "boit": etat["doses"]["fin_dernier"]} for j in derniers],
         "titre": titre,
     }
     # Les cartes des joueurs s effacent avec la partie.
@@ -312,7 +341,7 @@ def _voter(etat, ev, i, message, maintenant):
     if pari is None:
         return _erreur(i, "Parie sur le joueur le plus désigné.")
     etat["votes"][str(i)] = {"cible": cible, "pari": pari}
-    ev.append(_prive(i, {"type": "qn_vote", "index": i, "cible": cible, "pari": pari}))
+    ev.append(_prive(i, qn_vote(etat, i)))
     if all(str(j) in etat["votes"] for j in _presents(etat)):
         _reveler(etat, ev, maintenant)
     return ev
@@ -347,8 +376,8 @@ def _avouer(etat, ev, i, message, maintenant):
         if pour is None:
             return _erreur(i, f"Choisis à qui tu donnes tes {aveu['distribue']} gorgées.")
         aveu["pour"] = pour
-        etat["resultat"]["boit"][i] -= _G["designe"]
-        etat["gorgees"][i] -= _G["designe"]
+        etat["resultat"]["boit"][i] -= etat["doses"]["designe"]
+        etat["gorgees"][i] -= etat["doses"]["designe"]
         for j in pour:
             etat["resultat"]["boit"][j] += 1
             etat["gorgees"][j] += 1
@@ -358,6 +387,27 @@ def _avouer(etat, ev, i, message, maintenant):
     # Que la table ait le temps de lire (et de protester) avant la carte suivante.
     etat["echeance"] = max(etat["echeance"] or 0, maintenant + _D["apres_aveu"])
     return ev
+
+
+def qn_objet(etat, i, cible, maintenant):
+    """
+    Grande Soiree, objet « Roue de secours » : un second pari sur cette carte, un seul bon
+    suffit. Hors de QN_ACTIONS : seul jeux/objets.py l appelle, pour qui a l objet.
+    """
+    if etat["phase"] != "vote" or not 0 <= i < etat["nb_joueurs"]:
+        return _erreur(i, "Garde-la pour quand une carte est à voter.")
+    cible = _indice(cible, etat["nb_joueurs"])
+    if cible is None:
+        return _erreur(i, "Choisis ton second pari.")
+    if etat["partis"][cible]:
+        return _erreur(i, "Ce joueur a quitté la table.")
+    if str(i) in etat["secours"]:
+        return _erreur(i, "Tu as déjà un second pari sur cette carte.")
+    if etat["votes"].get(str(i), {}).get("pari") == cible:
+        return _erreur(i, "Tu as déjà parié sur ce joueur : choisis-en un autre.")
+    etat["secours"][str(i)] = cible
+    etat["version"] += 1
+    return [_prive(i, {"type": "qn_secours", "index": i, "manche": etat["manche"] + 1, "secours": cible})]
 
 
 QN_ACTIONS = {

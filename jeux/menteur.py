@@ -5,10 +5,12 @@ Les regles sont dans menteur.py, a la racine.
 import asyncio
 import time
 
+import suivi
 from menteur import (
-    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_etat_public, mt_expirer,
-    mt_initialiser, mt_main, mt_prochaine_echeance,
+    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_arreter as mt_stopper, mt_cle, mt_etat_public,
+    mt_expirer, mt_initialiser, mt_main, mt_prochain_tir, mt_prochaine_echeance,
 )
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
     salons, signaler, verrou,
@@ -22,7 +24,7 @@ from jeux.table import (
 # les manches apres chaque retournement.
 # =============================================================
 
-async def mt_demarrer(code_salon, mode=None):
+async def mt_demarrer(code_salon, mode=None, doses=None):
     salon = salons[code_salon]
     etat = salon.get("etat")
     # Lancement depuis la salle d attente, ou relance d une partie finie
@@ -40,7 +42,7 @@ async def mt_demarrer(code_salon, mode=None):
     salon["joueurs"] = [j for j in salon["joueurs"] if not j.get("parti")]
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
-    salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode)
+    salon["etat"] = mt_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), mode, doses)
     salon["jeu"] = "menteur"
     await diffuser(code_salon, {"type": "mt_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})
     await envoyer_indices(code_salon)
@@ -51,6 +53,9 @@ def mt_asseoir(salon):
     """Entre deux manches, juste avant la donne : les retardataires entrent en jeu."""
     etat = salon["etat"]
     if etat["phase"] != "revelation":
+        return False
+    # Grande Soiree : arrive apres une elimination, il serait classe devant sans avoir joue.
+    if suivi.actif(etat) and not all(etat["vivants"]):
         return False
     # Un absent encore en vie recoit des cartes : sa place compte aussi.
     absents = sum(1 for v, p in zip(etat["vivants"], etat["partis"]) if v and p)
@@ -81,6 +86,46 @@ async def mt_publier(code_salon, evenements):
         noms = [j["nom"] for j in salon["joueurs"]]
         await signaler(code_salon, "menteur", "victoire",
                        gagnants=[noms[g]] if g is not None and g < len(noms) else [])
+        await classement.cloturer(code_salon)
+
+
+async def mt_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, mt_stopper, mt_publier, forcer)
+
+
+def mt_rangs(etat):
+    """Grande Soiree : voir mt_cle."""
+    rangs = {}
+    for i in range(etat["nb_joueurs"]):
+        cle, duels = mt_cle(etat, i), suivi.lire(etat, "duels", i)
+        if cle[0] == 0:
+            detail = (f"En vie, {classement.nombre(etat['tirs'][i], 'tir', 'tirs')}, "
+                      f"{classement.nombre(duels, 'duel gagné', 'duels gagnés')}")
+        else:
+            detail = "Premier à tomber" if cle[1] == 0 else f"{classement.ordinal(1 - cle[1])} à tomber"
+        rangs[i] = {"cle": cle, "detail": detail,
+                    "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] or etat["doses"]["balle"] else classement.CUL_SEC),
+                    "exploit": f"{duels} duels gagnés" if duels >= 3 else None, "comptes": {"menteur": duels}}
+    return rangs
+
+
+async def mt_objet_oreille(code_salon, joueur, _cible):
+    """Objet de Grande Soiree : savoir si son prochain tir est la balle, sans que la table le sache."""
+    etat = salons[code_salon]["etat"]
+    i = joueur["index"]
+    if etat["phase"] != "jeu" or not etat["vivants"][i]:
+        return "À jouer pendant une manche, tant que tu es en vie."
+    if mt_prochain_tir(etat, i):
+        await objets.dire(joueur, "Ton prochain tir est la balle. Prudence.")
+    else:
+        await objets.dire(joueur, "Ton prochain tir est à vide. Tu peux oser.")
+    return None
+
+
+objets.declarer("menteur_oreille", "menteur", "Oreille fine",
+                "Écoute ton barillet : tu sais si ton prochain tir est la balle. Personne ne le saura.",
+                mt_objet_oreille, secret=True)
 
 
 def mt_programmer(code_salon):

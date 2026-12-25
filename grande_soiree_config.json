@@ -1,0 +1,130 @@
+{
+  "joueurs": {"min": 2, "max": 20},
+  "nb_jeux": [4, 6, 8],
+  "nb_jeux_defaut": 6,
+  "niveau_defaut": "moyenne",
+  "durees": {
+    "jeu": 900,
+    "arret_max": 240,
+    "fin_jeu": 8,
+    "podium": 25,
+    "vols": 20,
+    "pause": 60,
+    "lancement": 5,
+    "rejouer_min": 300
+  },
+  "pieces_depart": 10,
+  "gains": [10, 8, 7, 6, 5, 4, 3, 3],
+  "gain_dernier_jeu": 2,
+  "etoile_dernier_jeu": 1,
+  "prime_leader": 3,
+  "paris": {
+    "moitie": 2,
+    "quart": 3,
+    "premier": 0.75,
+    "equipe": 2,
+    "mise_max": 0.5
+  },
+  "etoile": {"prix": 18},
+  "vol_etoile": {"prix": 23},
+  "vol_pieces": 8,
+  "objets": {
+    "poche": 2,
+    "bu_minimum": 4,
+    "poids_jeu": 15,
+    "types": {
+      "assurance": {"titre": "Assurance", "texte": "Ta mise t'est rendue si ton pari rate.", "poids": 30},
+      "double": {"titre": "Double mise", "texte": "Ton pari réussi rapporte deux fois plus.", "poids": 25},
+      "espion": {"titre": "Espion", "texte": "Tu vois le pari d'un joueur.", "poids": 20, "cible": true},
+      "vol_pieces": {"titre": "Main dans la poche", "texte": "Tu voles des pièces à un joueur.", "poids": 30, "cible": true},
+      "vol_etoile": {"titre": "Pickpocket", "texte": "Tu peux voler une étoile, au prix du vol.", "poids": 10, "cible": true}
+    }
+  },
+  "evenements": {
+    "nombre": {"4": 1, "6": 2, "8": 2},
+    "types": {
+      "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Avant les mises, les étoiles se volent.", "vol_etoile": true}
+    }
+  },
+  "bonus_fin": {
+    "nombre": 2,
+    "ex_aequo_max": 2,
+    "types": {
+      "flambeur": {"titre": "Le flambeur", "texte": "Le plus gros pari gagné"},
+      "parieur": {"titre": "Le devin", "texte": "Le plus de paris réussis"},
+      "duelliste": {"titre": "Le duelliste", "texte": "Le plus de défis gagnés"},
+      "voleur": {"titre": "La main leste", "texte": "Le plus de pièces volées aux autres"},
+      "vole": {"titre": "Le pigeon", "texte": "Le plus de pièces perdues dans des vols"},
+      "exploits": {"titre": "L'as du comptoir", "texte": "Le plus d'exploits"},
+      "outille": {"titre": "Le bricoleur", "texte": "Le plus d'objets utilisés"},
+      "remontee": {"titre": "La remontada", "texte": "La plus belle remontée au classement"},
+      "chasseur": {"titre": "Le tombeur", "texte": "Le plus de fois devant le leader"},
+      "perdant": {"titre": "Le panier percé", "texte": "Le plus de pièces perdues en paris"},
+      "regulier": {"titre": "Le métronome", "texte": "Le plus de places dans les trois premiers"},
+      "poisse": {"titre": "La lanterne rouge", "texte": "Le plus de dernières places"},
+      "cible": {"titre": "L'ennemi public", "texte": "Le plus de défis reçus"},
+      "fortune": {"titre": "Le crésus", "texte": "La plus grosse fortune de la soirée"},
+      "ambitieux": {"titre": "Le vantard", "texte": "Le plus de paris « Premier »"},
+      "kinito": {"titre": "Le détecteur de mensonges", "texte": "Le plus de menteurs démasqués au Kinito"},
+      "buckshot": {"titre": "La tête brûlée", "texte": "Le plus de tirs à vide sur soi au Buckshot"},
+      "beerbattle": {"titre": "Le videur", "texte": "Le plus de joueurs éliminés à BeerBattle"},
+      "menteur": {"titre": "La gâchette", "texte": "Le plus de duels gagnés à Cal 12"},
+      "justepinte": {"titre": "L'œil du patron", "texte": "Le plus de réponses dans le mille au Juste Pinte"},
+      "quidenous": {"titre": "Le confident", "texte": "Le plus de bons paris à Qui de nous"},
+      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"}
+    }
+  },
+  "jeux": {
+    "kinito": {"rythme": "gros", "equipes": false, "finale": true},
+    "buckshot": {"rythme": "gros", "equipes": false, "finale": true, "rejouer": true},
+    "beerbattle": {"rythme": "gros", "equipes": false, "finale": true, "rejouer": true},
+    "menteur": {"rythme": "gros", "equipes": false, "finale": true, "rejouer": true},
+    "justepinte": {"rythme": "calme", "equipes": false, "finale": true},
+    "quidenous": {"rythme": "calme", "equipes": false, "finale": false},
+    "undercover": {"rythme": "calme", "equipes": true, "finale": false, "rejouer": true},
+    "mime": {"rythme": "calme", "equipes": true, "finale": false}
+  },
+  "niveaux": {
+    "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {"pourcent": 5, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0}},
+      "buckshot": {"doses": {"coups": 3, "gorgees": 1}},
+      "beerbattle": {"doses": {"coups": 15, "gorgees": 1}},
+      "menteur": {"doses": {"clic": 0, "balle": 1}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0}},
+      "undercover": {"doses": {"demasque": 1, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1}},
+      "mime": {"mots": 20, "doses": {"manche_max": 1, "faute": 1}}
+    }},
+    "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {"pourcent": 9, "cul_sec": 3, "cinquante_et_un": 0, "pari": 0}},
+      "buckshot": {"doses": {"coups": 2, "gorgees": 1}},
+      "beerbattle": {"doses": {"coups": 9, "gorgees": 1}},
+      "menteur": {"doses": {"clic": 0, "balle": 2}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 2}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1}},
+      "undercover": {"doses": {"demasque": 1, "civil": 1, "accusateur": 0, "perdant": 1, "white": 2}},
+      "mime": {"mots": 20, "doses": {"manche_max": 2, "faute": 1}}
+    }},
+    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {"pourcent": 18, "cul_sec": 6, "cinquante_et_un": 0, "pari": 0}},
+      "buckshot": {"doses": {"coups": 1, "gorgees": 1}},
+      "beerbattle": {"doses": {"coups": 5, "gorgees": 1}},
+      "menteur": {"doses": {"clic": 1, "balle": 2}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 3}},
+      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3}},
+      "undercover": {"doses": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 2, "white": 3}},
+      "mime": {"mots": 20, "doses": {"manche_max": 4, "faute": 1}}
+    }},
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
+                 "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
+      "kinito": {"doses": {"pourcent": 34, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0}},
+      "buckshot": {"doses": {"coups": 1, "gorgees": 2}},
+      "beerbattle": {"doses": {"coups": 2, "gorgees": 1}},
+      "menteur": {"doses": {"clic": 2, "balle": 4}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 3, "avant_dernier": 1, "sans_reponse": 3, "mille_distribue": 3, "fin_dernier": 4}},
+      "quidenous": {"manches": 15, "doses": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
+      "undercover": {"doses": {"demasque": 4, "civil": 2, "accusateur": 3, "perdant": 4, "white": 6}},
+      "mime": {"mots": 20, "doses": {"manche_max": 12, "faute": 2}}
+    }}
+  }
+}

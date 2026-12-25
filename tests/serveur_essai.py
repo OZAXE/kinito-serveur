@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import uvicorn
 
+import grande_soiree
 import serveur
 
 serveur.DELAI_SILENCE = float(os.environ.get("DELAI_SILENCE", "12"))
@@ -375,12 +376,29 @@ import enquete  # noqa: E402
 # 15 s), le test solo echouait par malchance une fois sur vingt.
 enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
 
+# Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM, GS_ARRET_MAX, GS_FIN_JEU (secondes) raccourcissent une soiree a regarder ou a tester.
+for _nom in ("jeu", "vols", "pause", "podium", "arret_max", "fin_jeu", "rejouer_min"):
+    if os.environ.get("GS_" + _nom.upper()):
+        grande_soiree.CONFIG["durees"][_nom] = float(os.environ["GS_" + _nom.upper()])
+        if _nom == "jeu":
+            for _jeu in grande_soiree.CONFIG["jeux"].values():
+                _jeu.pop("duree", None)
+
 if os.environ.get("ENQ_RAPIDE"):
     for v in enquete.CONFIG["vitesses"].values():
         v["timer_consultation"] = 6
         v["delai_sabotage"] = 3
     enquete.CONFIG["sabotage"]["delai_annonce"] = [1, 2]
     enquete.CONFIG["sabotage"]["delai_publication"] = [1, 2]
+
+
+@serveur.app.get("/test/gs_finir/{code}")
+async def gs_finir(code: str):
+    """Grande Soiree : le jeu en cours s arrete et se classe tout de suite."""
+    from jeux import classement
+    async with serveur.verrou(serveur.salons[code]):
+        await classement.forcer(code)
+    return {"ok": True}
 
 
 @serveur.app.get("/test/pe/{code}/{nom}/{n}")
@@ -443,6 +461,27 @@ async def bots(code: str, tours: int):
                     ev += enquete.jouer_bot(couche.etat, j["nom"], _t.time(), _r.Random())
         await couche._publier(serveur._contexte(soiree, couche), ev)
     return {"ok": True, "plis": sum(len(enquete._perso(couche.etat, j["nom"])["archive"]) for j in couche.etat["joueurs"] if j.get("bot"))}
+
+
+@serveur.app.get("/test/gs_poche/{code}/{nom}")
+async def gs_poche(code: str, nom: str, objets: str = "", pieces: int = -1, etoiles: int = -1, evenement: str = ""):
+    """Grande Soiree : la poche d un joueur (objets separes par des virgules), ses pieces, ses etoiles, l evenement."""
+    import grande_soiree
+    soiree = serveur.soiree_de(code)
+    couche = serveur.couches.get(soiree, {}).get("gs")
+    if couche is None:
+        return {"ok": False}
+    async with serveur.verrou_soiree(soiree):
+        p = couche.etat["j"][grande_soiree.cle(nom)]
+        p["objets"], p["objet"] = [x for x in objets.split(",") if x], None
+        if pieces >= 0:
+            p["pieces"] = pieces
+        if etoiles >= 0:
+            p["etoiles"] = etoiles
+        couche.etat["evenement"] = evenement or couche.etat["evenement"]
+        couche.etat["version"] += 1
+        await couche._montrer(serveur._contexte(soiree, couche))
+    return {"ok": True}
 
 
 @serveur.app.get("/test/solution/{code}")

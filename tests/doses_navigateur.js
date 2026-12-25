@@ -1,0 +1,118 @@
+// Gorgées réglées au lancement (Grande Soirée) : les pages des huit jeux disent ce qu'on boit vraiment.
+// Pour chaque jeu, Admin01 et des bots jouent avec les doses d'un niveau de grande_soiree_config.json :
+// les règles les annoncent, rien ne casse, et aucun texte ne garde une ancienne valeur.
+// Une partie sans doses garde ses règles habituelles.
+// Prérequis : serveur d'essai (tests/serveur_essai.py) et site sur le port 8765.
+// Usage : node tests/doses_navigateur.js [jeu ...]      (NIVEAU=tranquille, SECONDES=25)
+const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');
+const CONFIG = require('../grande_soiree_config.json');
+const SITE = 'http://localhost:8765/';
+const API = 'http://127.0.0.1:8000';
+const NIVEAU = process.env.NIVEAU || 'moyenne';
+const SECONDES = +(process.env.SECONDES || 25);
+const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime'];
+const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : TOUS;
+// Une phrase attendue en tête des règles, calculée sur les doses du niveau.
+const g = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
+const ATTENDU = {
+  kinito: (d) => 'Sanction du 21 : ' + (d.cul_sec ? g(d.cul_sec) : 'cul sec'),
+  buckshot: (d) => 'Tu bois ' + g(d.gorgees),
+  beerbattle: (d) => 'tu bois seulement ' + g(d.gorgees),
+  menteur: (d) => 'BANG : ' + (d.balle ? g(d.balle) : 'cul sec'),
+  justepinte: (d) => 'Le plus loin : ' + g(d.dernier),
+  quidenous: (d) => 'Le plus désigné : ' + g(d.designe),
+  undercover: (d) => 'Infiltré démasqué : ' + g(d.demasque),
+  mime: (d) => d.manche_max + ' au plus',
+};
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+let echecs = 0;
+function verifier(ok, quoi) { console.log((ok ? '   OK    ' : '   ECHEC ') + quoi); if (!ok) echecs++; }
+async function attendreQue(test, delai) {
+  const fin = Date.now() + delai;
+  while (Date.now() < fin) { try { const r = await test(); if (r) return r; } catch (e) { /* on réessaie */ } await attendre(300); }
+  return null;
+}
+const etat = async code => (await fetch(`${API}/test/etat/${code}`)).json();
+const cliquerTexte = (p, re) => p.evaluate((src) => {
+  const b = [...document.querySelectorAll('button')].find(x => new RegExp(src).test(x.textContent) && !x.disabled && x.offsetParent !== null);
+  if (b) b.click();
+  return !!b;
+}, re.source);
+
+async function tester(nav, jeu, doses) {
+  console.log('== ' + jeu + (doses ? ' (' + NIVEAU + ')' : ' (sans réglage)'));
+  const code = (await (await fetch(API + '/creer-salon')).json()).code;
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
+  await equiper(ctx);
+  await ctx.addInitScript((c) => {
+    localStorage.setItem('shield.nom', JSON.stringify('Admin01'));
+    localStorage.setItem('shield.soiree', JSON.stringify({ code: c, table: c, serveur: 'local', vu: Date.now() }));
+  }, code);
+  const p = await ctx.newPage(), erreurs = [];
+  let recues = null;
+  p.on('pageerror', e => erreurs.push(e.message));
+  // Comme le moteur de la Grande Soirée : les doses voyagent dans le message de lancement.
+  await p.routeWebSocket(/\/ws\//, (ws) => {
+    const serveur = ws.connectToServer();
+    ws.onMessage((m) => {
+      let x = null;
+      try { x = JSON.parse(m); } catch (e) { /* pas du JSON */ }
+      serveur.send(doses && x && /^(.._)?demarrer$/.test(x.type || '') ? JSON.stringify({ ...x, doses }) : m);
+    });
+    serveur.onMessage((m) => {
+      try { const x = JSON.parse(m); recues = (x.etat && x.etat.doses) || x.doses || recues; } catch (e) { /* pas du JSON */ }
+      ws.send(m);
+    });
+  });
+  await p.goto(SITE + jeu + '-3d-jeu.html?salon=' + code, { timeout: 120000 });
+  await attendreQue(async () => (await etat(code)).joueurs.length === 1, 30000);
+  for (let i = 0; i < 3; i++) await fetch(`${API}/salon/${code}/bots/ajouter?par=Admin01`);
+  const lance = await attendreQue(async () => {
+    if ((await etat(code)).en_partie) return true;
+    await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie/);
+    await attendre(1200);
+    return false;
+  }, 60000);
+  verifier(lance, 'la partie se lance');
+  const regles = () => p.evaluate(() => { const b = document.getElementById('doses-regles'); return b && b.textContent; });
+  if (!doses) {
+    await attendreQue(() => recues, 10000);
+    verifier(await regles() === null, 'les règles habituelles, sans bloc de gorgées');
+  } else {
+    verifier(await attendreQue(() => recues && Object.keys(doses).every(k => recues[k] === doses[k]), 15000), 'le serveur publie les doses');
+    // Buckshot « moyenne » garde les gorgées du jeu : pas de bloc, les règles habituelles sont justes.
+    const habituelles = jeu === 'buckshot' && doses.coups === 1 && doses.gorgees === 1;
+    if (habituelles) verifier(await regles() === null, 'gorgées du jeu inchangées : règles habituelles');
+    const phrase = ATTENDU[jeu]({ ...recues }), texte = habituelles ? null : await attendreQue(regles, 10000);
+    if (!habituelles) verifier(!!texte && texte.includes(phrase), 'les règles disent « ' + phrase + ' »');
+    // On joue un moment (Admin01 par le cerveau de bot) en relevant tout ce qui s'affiche.
+    const vus = new Set(), fin = Date.now() + SECONDES * 1000;
+    while (Date.now() < fin) {
+      await fetch(`${API}/test/jouer/${code}/Admin01`).catch(() => {});
+      (await p.evaluate(() => {
+        const copie = document.body.cloneNode(true);
+        copie.querySelectorAll('script, style, #modale-regles').forEach(x => x.remove());
+        return [...copie.querySelectorAll('*')].filter(x => !x.children.length).map(x => x.textContent.trim()).filter(t => /gorgée|cul sec|cran|coup/i.test(t));
+      })).forEach(t => vus.add(t));
+      await attendre(250);
+    }
+    [...vus].slice(0, 12).forEach(t => console.log('     · ' + t));
+    const faux = [...vus].filter(t => /undefined|NaN|\b1 gorgées/.test(t) || (jeu === 'beerbattle' && !t.startsWith('🍺') && /\d gorgées/.test(t)));
+    verifier(!faux.length, 'aucun texte faux' + (faux.length ? ' : ' + faux.join(' | ') : ''));
+  }
+  verifier(!erreurs.length, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.slice(0, 3).join(' | ') : ''));
+  await ctx.close();
+}
+
+(async () => {
+  if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
+  const nav = await chromium.launch();
+  for (const jeu of JEUX) {
+    try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
+  }
+  try { await tester(nav, JEUX[0], null); } catch (e) { verifier(false, 'sans réglage : ' + e.message); }
+  await nav.close();
+  console.log(echecs ? echecs + ' ÉCHEC(S)' : 'Tout passe.');
+  process.exit(echecs ? 1 : 0);
+})();
