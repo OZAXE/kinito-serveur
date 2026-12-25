@@ -122,6 +122,8 @@ def essai_podium():
 
     # Prime sur le leader, assurance, double, absent.
     gs.expirer(e, e["echeance"], rng)
+    if e["phase"] == "vols":        # le dernier a gagne de quoi voler
+        gs.expirer(e, e["echeance"], rng)
     for k in j:
         j[k].update(pieces=20, etoiles=0, objets=[])
     j["al"]["etoiles"] = 1
@@ -141,24 +143,52 @@ def essai_vols():
     rng = random.Random(2)
     e = fixer(soiree(NOMS[:4], rng))
     j = e["j"]
+
+    def refuse(nom, **m):
+        r = gs.action(e, nom, m, 0, rng)
+        return bool(r) and r[0]["msg"]["type"] == "gs_refus"
+    verifier(e["phase"] == "pause", "personne n'a de quoi voler : on mise tout de suite")
     j["al"].update(pieces=60, objets=["vol_pieces", "espion"])
     j["bea"].update(pieces=10, etoiles=1)
-    gs.action(e, "Bea", {"type": "gs_miser", "pari": "top2", "montant": 5}, 0)
-    gs.action(e, "Al", {"type": "gs_objet", "objet": "vol_pieces", "cible": "Bea"}, 0)
-    n = gs.CONFIG["vol_pieces"]
-    verifier(j["bea"]["pieces"] == 10 - n and j["al"]["pieces"] == 60 + n, "vol de pièces")
-    verifier(j["bea"]["mise"]["montant"] == gs.mise_max(e, 10 - n), "la mise ne protège pas du vol : elle baisse")
-    verifier(gs.action(e, "Al", {"type": "gs_objet", "objet": "espion", "cible": "Bea"}, 0)[0]["msg"]["type"] == "gs_refus", "un seul objet par jeu")
-    verifier(gs.action(e, "Al", {"type": "gs_voler_etoile", "cible": "Bea"}, 0)[0]["msg"]["type"] == "gs_refus", "pas de vol d'étoile hors événement")
+    verifier(refuse("Al", type="gs_objet", objet="vol_pieces", cible="Bea"), "aucun vol une fois les mises ouvertes")
     e["evenement"] = "pickpockets"
-    avant = j["al"]["pieces"]
-    gs.action(e, "Al", {"type": "gs_voler_etoile", "cible": "Bea"}, 0)
-    verifier(j["al"]["etoiles"] == 1 and not j["bea"]["etoiles"] and j["al"]["pieces"] == avant - gs.CONFIG["vol_etoile"]["prix"],
+    e["phase"] = "podium"
+    gs._apres_podium(e, 0, rng)
+    e["evenements"] = []
+    verifier(e["phase"] == "vols" and not j["al"]["pret"] and j["bea"]["pret"], "Al a un objet : les vols passent avant les mises, on n'attend que Al")
+    verifier(not any(x["pret"] for x in gs.vue_publique(e, 0)["joueurs"]), "la table ne sait pas qui peut voler")
+    verifier(refuse("Bea", type="gs_miser", pari="top1", montant=1), "personne ne mise pendant les vols")
+    verifier(refuse("Al", type="gs_objet", objet="espion", cible="Bea"), "les autres objets attendent la pause")
+    verifier(refuse("Al", type="gs_voler_etoile", cible="Bea"), "pas de vol d'étoile hors événement")
+    e["evenement"] = "pickpockets"
+    n = gs.CONFIG["vol_pieces"]
+    gs.action(e, "Al", {"type": "gs_objet", "objet": "vol_pieces", "cible": "Bea"}, 0, rng)
+    verifier(j["bea"]["pieces"] == 10 - n and j["al"]["pieces"] == 60 + n, "vol de pièces")
+    verifier(e["phase"] == "vols", "Al peut encore voler une étoile : on l'attend")
+    gs.action(e, "Al", {"type": "gs_voler_etoile", "cible": "Bea"}, 0, rng)
+    verifier(j["al"]["etoiles"] == 1 and not j["bea"]["etoiles"] and j["al"]["pieces"] == 60 + n - gs.CONFIG["vol_etoile"]["prix"],
              "pendant l'événement, l'étoile se vole et le vol se paie")
+    verifier(e["phase"] == "pause" and e["evenement"] is None and not j["bea"]["pret"], "plus rien à voler : les mises s'ouvrent")
+    verifier(refuse("Al", type="gs_objet", objet="espion", cible="Bea"), "un seul objet par jeu, le vol compte")
     j["al"]["pieces"] = 30
     gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 15}, 0)
-    verifier(gs.action(e, "Al", {"type": "gs_acheter_etoile"}, 0)[0]["msg"]["type"] == "gs_refus" and j["al"]["pieces"] == 30,
-             "une étoile ne se paie pas avec les pièces misées")
+    verifier(refuse("Al", type="gs_acheter_etoile") and j["al"]["pieces"] == 30, "une étoile ne se paie pas avec les pièces misées")
+
+
+def essai_fin():
+    rng = random.Random(4)
+    e = fixer(soiree(NOMS[:4], rng))
+    e["numero"] = len(e["programme"]) - 1
+    e["j"]["bea"].update(pieces=90)
+    bonus, gs.CONFIG["bonus_fin"]["nombre"] = gs.CONFIG["bonus_fin"]["nombre"], 0
+    jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}))
+    ligne = e["podium"]["lignes"][0]
+    verifier(ligne["nom"] == "Al" and ligne["etoile"] == e["j"]["al"]["etoiles"] == gs.CONFIG["etoile_dernier_jeu"], "le premier du dernier jeu gagne une étoile")
+    gs.expirer(e, e["echeance"], rng)
+    f = e["final"]
+    verifier([x["nom"] for x in f["classement"]][:2] == ["Al", "Bea"] and e["j"]["bea"]["etoiles"] == 0 and e["j"]["bea"]["pieces"] > 90,
+             "classement aux étoiles, puis aux pièces, sans conversion")
+    gs.CONFIG["bonus_fin"]["nombre"] = bonus
 
 
 OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}
@@ -191,6 +221,7 @@ def verifier_etat(e):
     for k, p in e["j"].items():
         assert p["pieces"] >= 0 and p["etoiles"] >= 0, (k, p)
         assert len(p["objets"]) <= gs.CONFIG["objets"]["poche"], p
+        assert not (p["mise"] and e["phase"] == "vols"), p
         if p["mise"]:
             assert 1 <= p["mise"]["montant"] <= p["pieces"], (k, p)
 
@@ -221,7 +252,7 @@ def essai_hasard(nb):
                 break
             t += rng.choice([1, 3, 10])
             x = rng.random()
-            if x < 0.6 and e["phase"] == "pause":
+            if x < 0.6 and e["phase"] in ("vols", "pause"):
                 p = rng.choice(list(e["j"].values()))
                 absurde = rng.choice([None, -3, 10 ** 9, "x", [], True, {}, 2.5])
                 m = {"type": rng.choice(genres), "pari": rng.choice(["top1", "top2", "top4", "camp", absurde]),
@@ -301,7 +332,7 @@ async def dire(code, joueur, genre, **m):
 async def essai_serveur():
     durees = gs.CONFIG["durees"]
     avant = dict(durees)
-    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
+    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
     code = "GSOI"
     j = await asseoir(code, NOMS[:4])
     al = j["Al"]
@@ -414,7 +445,7 @@ async def essai_bots():
     """Les huit vrais jeux a la suite, joues par des bots, arretes par le temps et classes pour de vrai."""
     durees, graine = gs.CONFIG["durees"], random.getstate()
     avant, tick = dict(durees), serveur.BOT_TICK
-    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, pause=0.3, lancement=0.1)
+    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, pause=0.3, lancement=0.1)
     serveur.BOT_TICK = 0.1
     code = "GSBO"
     chef = (await asseoir(code, ["Admin01"]))["Admin01"]
@@ -452,6 +483,7 @@ if __name__ == "__main__":
     essai_hardcore()
     essai_podium()
     essai_vols()
+    essai_fin()
     essai_objets_jeux()
     essai_hasard(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
     asyncio.run(principal())

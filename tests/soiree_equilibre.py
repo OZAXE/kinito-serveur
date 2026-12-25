@@ -10,6 +10,7 @@ Ce qu on regarde, a la mi-temps et a la fin :
   tete        le premier a la mi-temps gagne la soiree (trop haut : c est plie)
   dernier     le dernier a la mi-temps finit dans la premiere moitie
   meilleur_x  le meilleur joueur gagne tant de fois plus que si tout etait au hasard
+  renverse    le premier avant le dernier jeu ne gagne pas la soiree
   zero        part des joueurs qui finissent sans une etoile
   fauche      part des pauses ou un joueur n a plus une piece a miser
   serre       une etoile d ecart au plus entre les deux premiers
@@ -31,7 +32,7 @@ import grande_soiree as gs
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
           "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
-CIBLES = {"tete": (0.0, 0.58), "dernier": (0.15, 1.0), "meilleur_x": (1.3, 3.2), "zero": (0.0, 0.25), "fauche": (0.0, 0.10)}
+CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.2), "renverse": (0.2, 0.6), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 
 
 def jouer(rng, niveau, equipe):
@@ -52,8 +53,26 @@ def jouer(rng, niveau, equipe):
     return rangs
 
 
+def vols(rng, e, noms, t):
+    """Avant les mises, du dernier au premier : une etoile a qui en a le plus, des pieces au plus riche."""
+    for nom in [e["j"][k]["nom"] for k in reversed(gs.classes(e))]:
+        if e["phase"] != "vols":
+            return
+        p = e["j"][gs.cle(nom)]
+        autres = [x for x in noms if x != nom]
+        etoile = max(autres, key=lambda x: gs._force(e["j"][gs.cle(x)]))
+        if gs._force(e["j"][gs.cle(etoile)]) > gs._force(p) or rng.random() < 0.3:
+            if gs._vol_etoile_ouvert(e):
+                gs.action(e, nom, {"type": "gs_voler_etoile", "cible": etoile}, t, rng)
+            elif "vol_etoile" in p["objets"]:
+                gs.action(e, nom, {"type": "gs_objet", "objet": "vol_etoile", "cible": etoile}, t, rng)
+        if e["phase"] == "vols" and "vol_pieces" in p["objets"] and not p["objet"]:
+            riche = max(autres, key=lambda x: e["j"][gs.cle(x)]["pieces"])
+            gs.action(e, nom, {"type": "gs_objet", "objet": "vol_pieces", "cible": riche}, t, rng)
+
+
 def pause(rng, e, noms, niveau, audace, t):
-    """Une pause : du dernier au premier, chacun vole, achete, defie, sort un objet et mise."""
+    """Une pause : du dernier au premier, chacun achete, defie, sort un objet et mise."""
     def fait(nom, **m):
         gs.action(e, nom, m, t, rng)
 
@@ -62,16 +81,9 @@ def pause(rng, e, noms, niveau, audace, t):
         p = e["j"][gs.cle(nom)]
         autres = [x for x in noms if x != nom]
         riche = max(autres, key=lambda x: e["j"][gs.cle(x)]["pieces"])
-        etoile = max(autres, key=lambda x: gs._force(e["j"][gs.cle(x)]))
-        devant = gs._force(e["j"][gs.cle(etoile)]) > gs._force(p)
-        if devant or rng.random() < 0.3:
-            if gs._vol_etoile_ouvert(e):
-                fait(nom, type="gs_voler_etoile", cible=etoile)
-            elif "vol_etoile" in p["objets"]:
-                fait(nom, type="gs_objet", objet="vol_etoile", cible=etoile)
         while p["pieces"] >= gs.CONFIG["etoile"]["prix"] + rng.choice((0, 3, 6)):
             fait(nom, type="gs_acheter_etoile")
-        for o, chance in (("vol_pieces", 1), ("double", 0.6), ("assurance", 0.6), ("espion", 0.5)):
+        for o, chance in (("double", 0.6), ("assurance", 0.6), ("espion", 0.5)):
             if o in p["objets"] and not p["objet"] and rng.random() < chance:
                 fait(nom, type="gs_objet", objet=o, cible=riche)
         if rng.random() < 0.25:
@@ -99,11 +111,17 @@ def soiree(rng, n, nb_jeux, niveau_soiree):
     fauches = 0
     mi_temps = None
     while e["phase"] != "final":
-        if e["phase"] == "pause":
+        if e["phase"] == "vols":
+            vols(rng, e, noms, t)
+            if e["phase"] == "vols":
+                t = e["echeance"] or t
+                gs.expirer(e, t, rng)
+        elif e["phase"] == "pause":
             fauches += sum(p["pieces"] < 1 for p in e["j"].values())
             if e["numero"] == nb_jeux // 2:
                 mi_temps = [p["nom"] for p in map(e["j"].get, gs.classes(e))]
             pause(rng, e, noms, niveau, audace, t)
+            avant_fin = e["j"][gs.classes(e)[0]]["nom"]
             gs.action(e, noms[0], {"type": "gs_lancer"}, t, rng)
         elif e["phase"] == "jeu":
             places = jouer(rng, niveau, gs._equipes(gs._jeu(e)))
@@ -116,6 +134,7 @@ def soiree(rng, n, nb_jeux, niveau_soiree):
     etoiles = [x["etoiles"] for x in e["final"]["classement"]]
     return {
         "tete": fin[0] == mi_temps[0], "dernier": fin.index(mi_temps[-1]) < (n + 1) // 2, "dernier_gagne": fin[0] == mi_temps[-1],
+        "renverse": fin[0] != avant_fin,
         "meilleur": fin[0] == noms[niveau.index(max(niveau))], "pire": fin[0] == noms[niveau.index(min(niveau))],
         "zero": etoiles.count(0) / n, "fauche": fauches / n / nb_jeux, "serre": etoiles[0] - etoiles[1] <= 1,
         "vainqueur": etoiles[0], "moyenne": sum(etoiles) / n,
@@ -144,7 +163,7 @@ def principal():
         for k in debut:
             d = d[k]
         d[cle] = json.loads(v)
-    cols = ("tete", "dernier", "dernier_gagne", "meilleur", "meilleur_x", "pire", "zero", "fauche", "serre", "vainqueur", "moyenne")
+    cols = ("tete", "dernier", "dernier_gagne", "renverse", "meilleur", "meilleur_x", "pire", "zero", "fauche", "serre", "vainqueur", "moyenne")
     print("jeux  n " + " ".join(f"{k[:9]:>9}" for k in cols))
     rates = []
     for nb_jeux in gs.CONFIG["nb_jeux"]:

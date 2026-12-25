@@ -1,6 +1,6 @@
 // Une Grande Soirée entière sur trois téléphones, depuis l'accueil : préparer, miser, jouer quatre jeux que
 // l'hôte écourte, podiums, défi, étoile, téléphone rechargé en route, couronnement.
-// Prérequis : serveur d'essai (GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 python tests/serveur_essai.py) et site sur le port 8765.
+// Prérequis : serveur d'essai (GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60 python tests/serveur_essai.py) et site sur le port 8765.
 // Usage : node tests/grande_soiree_navigateur.js [dossier de captures]
 const { chromium } = require('playwright');
 const { equiper } = require('./outils_navigateur');
@@ -64,6 +64,11 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
   await photo(enzo, '1-reglages');
   await toucher(enzo, 'parti');
 
+  const poche = (c, nom, champs) => fetch('http://127.0.0.1:8000/test/gs_poche/' + c + '/' + encodeURIComponent(nom) + '?' + new URLSearchParams(champs));
+  // L'annonce passe quelques secondes en bandeau, hors de l'écran lu par voit().
+  const annonce = motif => attendreQue(() => lea.evaluate(m => new RegExp(m, 'i').test([...document.getElementById('grande-soiree').shadowRoot.children]
+    .filter(x => x.tagName !== 'STYLE').map(x => x.innerText).join(' ')), motif), 8000);
+
   for (let jeu = 1; jeu <= 4; jeu++) {
     console.log('--- Jeu ' + jeu + ' ---');
     verifier((await Promise.all(tous.map(p => voit(p, 'Jeu ' + jeu + ' sur 4', 40000)))).every(Boolean), 'la pause s\'ouvre chez les trois');
@@ -86,24 +91,11 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
       verifier(!!await voit(tom, 'Jeu 2 sur 4'), 'un téléphone rechargé retrouve la pause');
     }
     if (jeu === 3) {
-      const poche = (nom, champs) => fetch('http://127.0.0.1:8000/test/gs_poche/' + code + '/' + encodeURIComponent(nom) + '?' + new URLSearchParams(champs));
-      await poche('Enzo', { pieces: 200, etoiles: 0, objets: 'vol_pieces', evenement: 'pickpockets' });
-      await poche('Léa', { pieces: 12, etoiles: 1 });
-      // L'annonce passe quelques secondes en bandeau, hors de l'écran lu par voit().
-      const annonce = motif => attendreQue(() => lea.evaluate(m => new RegExp(m, 'i').test([...document.getElementById('grande-soiree').shadowRoot.children]
-        .filter(x => x.tagName !== 'STYLE').map(x => x.innerText).join(' ')), motif), 8000);
-      const feuille = async (bouton, ...choix) => {
-        await toucher(enzo, bouton);
-        for (const c of choix) { await attendre(450); await toucher(enzo, c); }
-      };
-      await feuille('^ *Étoile|Acheter', 'Acheter une étoile');
+      await toucher(enzo, '^ *Étoile');
+      await attendre(450);
+      verifier(!/Voler celle/.test(await texte(enzo)), 'une fois les mises ouvertes, plus aucun vol');
+      await toucher(enzo, 'Acheter une étoile');
       verifier(!!await annonce('Enzo achète une étoile'), 'une étoile achetée, la table le sait');
-      await feuille('^ *Étoile', 'Voler celle de Léa');
-      verifier(!!await annonce('Enzo vole une étoile à Léa'), 'une étoile volée pendant l\'événement');
-      await feuille('^ *Objets', 'Main dans la poche', 'Léa');
-      verifier(!!await annonce('Enzo vole \\d+ pièces? à Léa'), 'des pièces volées avec un objet');
-      await photo(lea, '5-vols');
-      await photo(enzo, '6-voleur');
     }
     for (const p of tous) await toucher(p, 'prêt|sans miser');
     const pages = await attendreQue(async () => {
@@ -128,7 +120,25 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
       verifier(/Défi (gagné|perdu)|défis annulés/.test(await texte(enzo)), '  avec le sort du défi');
       await photo(enzo, '4-podium');
     }
+    if (jeu === 2) await poche(code, 'Léa', { pieces: 12, etoiles: 1 });
+    if (jeu === 2) await poche(code, 'Enzo', { pieces: 200, etoiles: 0, objets: 'vol_pieces' });
     for (const p of tous) await toucher(p, 'Continuer', 5000);
+    if (jeu === 2) {
+      verifier(!!await voit(enzo, 'Le moment des vols') && !!await voit(lea, 'Gare à tes pièces'), 'les vols passent avant les mises');
+      verifier(!/Tu finis où|Ton camp va gagner/.test(await texte(lea)), '  et personne ne peut encore miser');
+      await poche(code, 'Enzo', { pieces: 200, objets: 'vol_pieces', evenement: 'pickpockets' });
+      await photo(enzo, '5-voleur');
+      await toucher(enzo, 'Voler une étoile');
+      await attendre(450);
+      await toucher(enzo, 'Léa');
+      verifier(!!await annonce('Enzo vole une étoile à Léa'), 'une étoile volée pendant l\'événement');
+      await attendre(450);
+      await toucher(enzo, 'Main dans la poche');
+      await attendre(450);
+      await toucher(enzo, 'Léa');
+      verifier(!!await annonce('Enzo vole \\d+ pièces? à Léa'), 'des pièces volées avec un objet');
+      await photo(lea, '6-volee');
+    }
   }
 
   console.log('--- Couronnement ---');

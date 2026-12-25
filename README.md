@@ -186,14 +186,16 @@ Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secr
 les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegardée comme l'Enquête, mais qui tient UNE table ; sa
 `Regie` lance, arrête et ferme les jeux. `jeux/classement.py` rend le classement, `jeux/objets.py` tient les objets propres aux jeux.
 
-- Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, puis `pause` de nouveau, et `final`.
+- Phases : `attente`, `pause`, `lancement`, `jeu`, `fin_jeu`, `podium`, `vols`, puis `pause` de nouveau, et `final`.
 - Tant qu'elle est lancée, aucun jeu ne se lance, ne se vote ni ne se quitte à la main à cette table (`_soiree_tient`).
 - `gs_etat` : seul message d'état, complet, avec la partie privée `moi`. Il part avant la fermeture d'un jeu.
 - Verrous : la table d'abord, la soirée ensuite. La couche tourne sous celui de la soirée, elle ne touche donc jamais à la table :
   elle rend un ordre (`{"faire": ...}`) que la `Regie` exécute dans une tâche à part.
-- Les pièces d'un pari ne bougent qu'au podium, pour que la mise reste secrète. Un vol prend aussi les pièces misées.
+- Les pièces d'un pari ne bougent qu'au podium, pour que la mise reste secrète.
+- `vols` : 20 s avant les mises, seulement si quelqu'un peut voler ; elle finit dès que les voleurs ont joué ou passé.
 - Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
-  sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Après le dernier jeu, les pièces deviennent des étoiles.
+  sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Classement final : aux étoiles,
+  les pièces départagent ; le premier du dernier jeu gagne une étoile (`etoile_dernier_jeu`).
 - Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
