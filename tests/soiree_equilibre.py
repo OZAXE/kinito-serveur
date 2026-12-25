@@ -35,7 +35,7 @@ import grande_soiree as gs
 BORNES = {"kinito": (2, 14), "buckshot": (2, 8), "beerbattle": (3, 8), "menteur": (2, 8), "justepinte": (2, 12),
           "quidenous": (3, 12), "undercover": (3, 15), "mime": (4, 20)}
 POIDS_NIVEAU = 0.5     # ecart-type du niveau, contre 1 pour la chance d un jeu
-CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.2), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
+CIBLES = {"tete": (0.0, 0.58), "dernier": (0.12, 1.0), "meilleur_x": (1.3, 3.5), "renverse": (0.2, 0.6), "bonus": (0.05, 0.4), "fin_seule": (0.1, 0.5), "zero": (0.0, 0.30), "fauche": (0.0, 0.10)}
 
 
 def jouer(rng, niveau, equipe):
@@ -84,7 +84,7 @@ def pause(rng, e, noms, niveau, audace, t):
         p = e["j"][gs.cle(nom)]
         autres = [x for x in noms if x != nom]
         riche = max(autres, key=lambda x: e["j"][gs.cle(x)]["pieces"])
-        while p["pieces"] >= gs.CONFIG["etoile"]["prix"] + rng.choice((0, 3, 6)):
+        while p["pieces"] >= gs.CONFIG["etoile"]["prix"] + rng.choice((0, 3, 6)) * gs.CONFIG["pas"]:
             fait(nom, type="gs_acheter_etoile")
         for o, chance in (("double", 0.6), ("assurance", 0.6), ("espion", 0.5)):
             if o in p["objets"] and not p["objet"] and rng.random() < chance:
@@ -99,7 +99,7 @@ def pause(rng, e, noms, niveau, audace, t):
             envie = audace[i] + 0.15 * niveau[i] + rng.gauss(0, 0.12)
             options = gs._options(e)
             o = options[min(0 if envie < 0.35 else 1 if envie < 0.55 else 2, len(options) - 1)]
-            fait(nom, type="gs_miser", pari=o["id"], montant=min(haut, max(1, round(p["pieces"] * part))))
+            fait(nom, type="gs_miser", pari=o["id"], montant=gs._au_pas(min(haut, max(1, round(p["pieces"] * part))), haut))
 
 
 def soiree(rng, n, nb_jeux, niveau_soiree):

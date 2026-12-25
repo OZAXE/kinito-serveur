@@ -127,6 +127,12 @@ def _arrondi(x):
     return int(x + 0.5)
 
 
+def _rond(x):
+    """Au multiple de `pas` le plus proche : toutes les pieces de la soiree restent des nombres ronds."""
+    pas = CONFIG["pas"]
+    return _arrondi(x / pas) * pas
+
+
 def gains(n):
     """Les gains de chaque place a n joueurs : le bareme a 8, etire ou resserre."""
     b = CONFIG["gains"]
@@ -141,7 +147,7 @@ def gains(n):
 
 
 def gains_places(places, double=False):
-    """places : {joueur: place}. Des ex aequo touchent la moyenne des places qu ils partagent."""
+    """places : {joueur: place}. Des ex aequo touchent la moyenne (arrondie) des places qu ils partagent."""
     bareme = gains(len(places))
     ordre = sorted(places, key=places.get)
     fois = CONFIG["gain_dernier_jeu"] if double else 1
@@ -150,7 +156,7 @@ def gains_places(places, double=False):
         rangs = [i for i, k in enumerate(ordre) if places[k] == p]
         moyenne = sum(bareme[i] for i in rangs) / len(rangs)
         for i in rangs:
-            out[ordre[i]] = max(1, _arrondi(moyenne * fois))
+            out[ordre[i]] = max(CONFIG["pas"], _rond(moyenne * fois))
     return out
 
 
@@ -176,7 +182,14 @@ def _options(etat):
 def mise_max(etat, pieces):
     if dernier_jeu(etat):
         return pieces
-    return max(min(1, pieces), int(pieces * CONFIG["paris"]["mise_max"]))
+    pas = CONFIG["pas"]
+    return max(min(pas, pieces), int(pieces * CONFIG["paris"]["mise_max"]) // pas * pas)
+
+
+def _au_pas(n, haut):
+    """Une mise ronde : une page pas encore a jour peut envoyer 7. Le tapis passe tel quel."""
+    pas = CONFIG["pas"]
+    return n if n == haut else min(haut, max(pas, n // pas * pas))
 
 
 def _montant_mise(p):
@@ -517,7 +530,7 @@ def _jouer_bots(etat, rng):
             p["etoiles"] += 1
             haut = mise_max(etat, p["pieces"])
         if haut and not p["mise"]:
-            p["mise"] = _pari(rng.choice(_options(etat)), rng.randint(1, haut))
+            p["mise"] = _pari(rng.choice(_options(etat)), _au_pas(rng.randint(1, haut), haut))
         p["pret"] = True
 
 
@@ -548,7 +561,7 @@ def _vers_lancement(etat, t, rng):
         for k in presents(etat):
             p = etat["j"][k]
             if not p["mise"] and p["pieces"]:
-                p["mise"] = _pari(_options(etat)[0], 1)
+                p["mise"] = _pari(_options(etat)[0], min(CONFIG["pas"], p["pieces"]))
     etat.update(phase="lancement", attente=False, echeance=t + CONFIG["durees"]["lancement"])
     # Leader de la soiree : celui que la prime vise. Personne au premier jeu, ni en cas d egalite.
     tete = classes(etat)
@@ -988,8 +1001,8 @@ def _miser(etat, k, p, m, t, rng):
     if option is None:
         return _refus(p["nom"], "Ce pari n'existe plus : choisis-en un autre.")
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= haut:
-        return _refus(p["nom"], f"Tu peux miser de 1 à {_pieces(haut)}." if haut else "Tu n'as plus de pièces à miser.")
-    p["mise"] = _pari(option, n)
+        return _refus(p["nom"], f"Tu peux miser de {min(CONFIG['pas'], haut)} à {_pieces(haut)}." if haut else "Tu n'as plus de pièces à miser.")
+    p["mise"] = _pari(option, _au_pas(n, haut))
     etat["version"] += 1
     return []
 
@@ -1211,7 +1224,7 @@ def vue_privee(etat, nom):
         "nom": p["nom"], "hote": k == cle(etat["hote"]), "pieces": p["pieces"], "etoiles": p["etoiles"],
         "disponible": p["pieces"] - _montant_mise(p), "place": _rang(etat, k), "cran": p["cran"], "pret": p["pret"],
         "vote": etat["choix"]["votes"].get(k) if etat["phase"] == "choix" else None,
-        "mise": _mise_vue(p["mise"]), "mise_max": haut, "mise_min": min(1, haut), "mise_obligatoire": _niveau(etat)["mise_obligatoire"],
+        "mise": _mise_vue(p["mise"]), "mise_max": haut, "mise_min": min(CONFIG["pas"], haut), "mise_pas": CONFIG["pas"], "mise_obligatoire": _niveau(etat)["mise_obligatoire"],
         "objets": [{"id": o, "titre": _type(o)["titre"], "texte": _type(o)["texte"], "cible": bool(_type(o).get("cible")),
                     "soi": bool(_type(o).get("soi")),
                     "jeu": _type(o).get("jeu"), "possible": possible(o),
