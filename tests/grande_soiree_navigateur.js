@@ -167,7 +167,7 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
   const suspense = await voit(enzo, 'étoiles? bonus|Et le vainqueur est', 40000);
   verifier(!!suspense && !/gagne(s|nt)? la Grande Soirée/.test(await texte(enzo)), 'le suspense passe avant le vainqueur');
   if (/bonus/i.test(await texte(enzo))) {
-    verifier(!!await voit(enzo, 'gagnent? .*une étoile|Une étoile pour toi', 12000), 'une étoile bonus est révélée avec son gagnant');
+    verifier(!!await voit(enzo, 'gagne(nt)? une étoile|Une étoile pour toi', 12000), 'une étoile bonus est révélée avec son gagnant');
     await photo(enzo, '5-bonus');
   }
   verifier((await Promise.all(tous.map(p => voit(p, 'gagne(s|nt)? la Grande Soirée', 40000)))).every(Boolean), 'le vainqueur s\'affiche chez les trois');
