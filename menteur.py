@@ -285,11 +285,16 @@ def _poser(etat, ev, i, message, maintenant):
     return ev
 
 
+def mt_prochain_tir(etat, j):
+    """Vrai si le prochain tir de j est la balle : SECRET, sauf pour j avec l objet « Oreille fine »."""
+    return etat["tirs"][j] == etat["balles"][j] or etat["tirs"][j] + 1 >= etat["chambres"]
+
+
 def _tirer(etat, j):
     """Un coup de barillet pour j. Renvoie le resultat public."""
-    numero = etat["tirs"][j]
+    numero, balle = etat["tirs"][j], mt_prochain_tir(etat, j)
     etat["tirs"][j] += 1
-    if numero == etat["balles"][j] or etat["tirs"][j] >= etat["chambres"]:
+    if balle:
         etat["vivants"][j] = False
         etat["mains"][j] = []
         return {"joueur": j, "numero": numero + 1, "resultat": "balle"}

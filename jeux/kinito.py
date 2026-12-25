@@ -5,7 +5,7 @@ import math
 import random
 
 import suivi
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import diffuser, envoyer, salons, signaler
 
 
@@ -249,12 +249,39 @@ async def kinito_lancer(code_salon, joueur):
 
     # Score normal : on envoie le score UNIQUEMENT au joueur qui a lance
     etat["phase"] = "annonce"
+    await kinito_montrer_score(joueur, etat)
+
+
+async def kinito_montrer_score(joueur, etat):
+    """Les des du lanceur, a lui seul."""
     await envoyer(joueur, {
         "type": "ton_score",
-        "score": score,
+        "score": etat["score_reel"],
         "scores_possibles": SCORES_ANNONCABLES,
         "premiere_annonce": etat["premiere_annonce"],
     })
+
+
+async def kinito_objet_relance(code_salon, joueur, _cible):
+    """
+    Objet de Grande Soiree : le lanceur rejoue ses des avant d annoncer, sans que
+    la table le sache. Ni 31 ni 51, qui se jouent devant tout le monde.
+    """
+    etat = salons[code_salon]["etat"]
+    if etat["phase"] != "annonce" or joueur["index"] != etat["joueur_courant"]:
+        return "Lance d'abord tes dés : l'objet sert juste avant d'annoncer."
+    interdits = (SCORE_ANNULE, SCORE_CHANGE_SENS, etat["score_reel"])
+    score = lancer_des()
+    while score in interdits:
+        score = lancer_des()
+    etat["score_reel"] = score
+    await kinito_montrer_score(joueur, etat)
+    return None
+
+
+objets.declarer("kinito_relance", "kinito", "Dés pipés",
+                "Après ton lancer, rejoue tes dés une fois. Personne ne le saura.",
+                kinito_objet_relance, secret=True)
 
 
 async def kinito_annoncer(code_salon, joueur, score_annonce):
@@ -361,6 +388,7 @@ async def kinito_reaction(code_salon, joueur, choix, score_cite=None):
     elif choix == "menteur":
         il_mentait = score_reel != score_annonce
         if il_mentait:
+            suivi.noter(etat, "demasques", index_reacteur)
             gorgees = calculer_gorgees_menteur(score_reel, score_annonce)
             await fin_manche(code_salon, etat["joueur_courant"], True,
                              f"{nom_annonceur} a été démasqué !", gorgees, score_reel, score_annonce)
@@ -475,12 +503,13 @@ def kinito_rangs(etat):
     rangs = {}
     for i in range(etat["nb_joueurs"]):
         pertes, duels = suivi.perdu(etat, i), suivi.lire(etat, "duels", i)
+        demasques = suivi.lire(etat, "demasques", i)
         rangs[i] = {
             "cle": (pertes, -duels, -suivi.lire(etat, "paris", i)),
             "detail": f"{classement.nombre(pertes, 'manche perdue', 'manches perdues')}, "
                       f"{classement.nombre(duels, 'duel gagné', 'duels gagnés')}",
             "gorgees": suivi.lire(etat, "bues", i),
-            "exploit": "Aucune manche perdue" if pertes == 0 and etat["suivi"]["rondes"] >= 5 else None,
+            "exploit": f"{demasques} menteurs démasqués" if demasques >= 3 else None,
         }
     return rangs
 
