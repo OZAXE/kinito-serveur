@@ -24,7 +24,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dictionnaire lu par `bombe_mots.py`), `petitbac.py` (Le Petit Bac du
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
-  `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -105,6 +105,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
 | Le Pacte | tout de suite comme indic si la place est libre, sinon à la manche suivante | points du dernier, un cœur |
 | La Bourse du comptoir | tout de suite, avec un tuyau | la fortune du dernier, en argent |
+| Black-out | tout de suite | une copie de l'entreprise du dernier : argent et centrales |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -173,6 +174,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Les Enchères | du lot | les points, puis le plus d'enchères tenues, puis le moins de ratées |
 | Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
 | La Bourse du comptoir | de la séance | la fortune, puis les joueurs bernés, puis le moins de gorgées |
+| Black-out | de la saison | la fortune (centrales à moitié prix), puis les MW vendus, puis le moins de gorgées |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -195,6 +197,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | La Bombe | Patate chaude | Refile la bombe à qui on veut, sans écrire de mot | Quand on tient la bombe | non |
 | Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
 | La Bourse du comptoir | Le carnet d'adresses | Un tuyau de plus pour cette séance | Pendant le marché | oui |
+| Black-out | La grenouille météo | La vraie météo de la saison, pour soi seul | Pendant le marché | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -270,6 +273,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
     Il ne connaît pas la durée de la mèche.
   - Le Pacte : le bot partage ou trahit selon la confiance et le passé de son partenaire, avec une part de hasard.
   - La Bourse du comptoir : le bot suit son tuyau, les prix, la surchauffe et la réputation des autres, et ment deux fois sur cinq.
+  - Black-out : le bot regarde ce qui manque à la ville, la météo annoncée et sa caisse, puis choisit son chantier et son prix.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -765,6 +769,25 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Équilibre : `bourse_essai.py` compare cinq façons de jouer et la part de mensonges, à relancer si un chiffre change.
 - Grande Soirée : objet `bourse_carnet` (un tuyau de plus), exploits : tout vendre juste avant un krach, ou 60 € en une séance.
 
+## Black-out (construire des centrales, fixer son prix, préfixe `bl_`)
+
+- 3 à 12 joueurs, page `blackout-3d-jeu.html`, identifiant `blackout`. Toutes les valeurs sont dans `blackout_config.json`.
+- `bl_demarrer` : `annees` (3, 5 ou 7 ; défaut 7, soit 28 saisons, environ 40 minutes ; 3 en Grande Soirée). Un tour = une saison.
+- Phases (`bl_etat.phase`) : `marche` (60 s, 40 de plus à la première saison, 3 s dès que tous ont validé), `cloture` (11 s : la
+  vraie météo, puis les centrales appelées une à une), `bilan` (20 s), `fin` (`final`) ; `attente` (60 s) à moins de deux présents.
+- Actions : `bl_ordres` (`prix` de 0 à 20, `construire` : rang de l'énergie ou `null`, gardés à chaque appui, aucune diffusion),
+  `bl_valider` (`oui`), `bl_suivant`.
+- Ordre d'appel : du moins cher au plus cher, jusqu'à couvrir la demande. À égalité, un MW chacun, le plus pauvre d'abord.
+- Paiement : solaire et éolien passent en premier et touchent le prix de la dernière centrale appelée. Gaz et nucléaire touchent
+  **le prix demandé par leur patron**. Ne pas les payer tous au dernier prix : en simulation, demander 0 € gagnait alors toujours.
+- Gaz et nucléaire ne partent jamais sous leur coût. Le prix du gaz bouge de 6 à 12 € d'une saison à l'autre.
+- Black-out si les centrales ne couvrent pas la demande : personne n'est payé, tout le monde boit. La demande grandit chaque année.
+- Météo annoncée juste 6 fois sur 10, pic de consommation caché environ une fois sur cinq, une loi par an dès la deuxième année.
+- Secret : prix, chantier et argent ne partent qu'à leur joueur (`bl_prive`), vraie météo et pic restent au serveur jusqu'à la clôture.
+- Absent : ses centrales tournent à son dernier prix, il ne construit plus.
+- Équilibre : `blackout_essai.py` compare des énergies et des façons de fixer son prix, à relancer si un chiffre change.
+- Grande Soirée : objet `blackout_meteo` (la vraie météo), exploit : 120 M€ en une saison.
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1092,6 +1115,7 @@ python tests/encheres_essai.py 300       # Les Enchères : thèmes, enchères, d
 python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
 python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
 python tests/bourse_essai.py 300         # La Bourse du comptoir : ordres, rumeurs, krach, non-fuite des tuyaux, et l'équilibre (personne ne s'envole, mentir se dose)
+python tests/blackout_essai.py 100       # Black-out : ordre d'appel, paiement, météo, lois, non-fuite des prix, et l'équilibre (aucune énergie ni façon de jouer ne gagne toujours)
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1144,6 +1168,7 @@ node tests/encheres_navigateur.js [captures]  # Les Enchères : 4 puis 5 télép
 node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
 node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
 node tests/bourse_navigateur.js [captures] # La Bourse du comptoir : 4 puis 5 téléphones, tuyaux secrets, ordres, rumeur, krach annoncé, Rejouer
+node tests/blackout_navigateur.js [captures] # Black-out : 4 puis 5 téléphones, prix et chantiers secrets, appel des centrales, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
