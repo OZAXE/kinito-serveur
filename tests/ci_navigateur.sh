@@ -74,7 +74,7 @@ phase "$NORMAUX" DELAI_SILENCE=12
 phase "$LENTS" DELAI_SILENCE=30 ENQ_RAPIDE=1
 phase "$LG_LENT" DELAI_SILENCE=30 LG_NUIT=240
 # Un jeu que l'hôte écourte s'arrête au bout de 3 s, même au milieu d'une manche.
-phase "$GS_LENT" DELAI_SILENCE=30 GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60
+phase "$GS_LENT" DELAI_SILENCE=30 GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60
 
 if [ ${#ECHECS[@]} -gt 0 ]; then echo "Échecs : ${ECHECS[*]}"; exit 1; fi
 echo "Tous les tests navigateur passent."

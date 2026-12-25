@@ -122,6 +122,8 @@ def essai_podium():
 
     # Prime sur le leader, assurance, double, absent.
     gs.expirer(e, e["echeance"], rng)
+    if e["phase"] == "vols":        # le dernier a gagne de quoi voler
+        gs.expirer(e, e["echeance"], rng)
     for k in j:
         j[k].update(pieces=20, etoiles=0, objets=[])
     j["al"]["etoiles"] = 1
