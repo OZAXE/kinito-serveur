@@ -16,6 +16,7 @@ import baratin as ba
 import justepinte as jp
 import loupgarou as lg
 import mime as mm
+import petitbac as pb
 import quidenous as qn
 import undercover as uc
 
@@ -53,6 +54,9 @@ def essai_votes_secrets():
     va_et_vient("Qui de nous", e, qn.qn_joueur_parti, qn.qn_joueur_revenu, qn.qn_expirer, lambda e: e["phase"], 0, 60)
     e = jp.jp_initialiser(NOMS, 0)
     va_et_vient("Juste Pinte", e, jp.jp_joueur_parti, jp.jp_joueur_revenu, jp.jp_expirer, lambda e: e["phase"], 0, 60)
+    e = pb.pb_initialiser(NOMS, 0)
+    pb.pb_expirer(e, e["echeance"])
+    va_et_vient("Petit Bac", e, pb.pb_joueur_parti, pb.pb_joueur_revenu, pb.pb_expirer, lambda e: e["phase"], 0, 100)
 
 
 def essai_baratin():

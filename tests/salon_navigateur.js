@@ -16,6 +16,7 @@ const JEUX = {
   baratin: { min: 3 },
   bombe: { min: 3, lancer: 'Allumer la mèche' },
   encheres: { min: 3 },
+  petitbac: { min: 3 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps

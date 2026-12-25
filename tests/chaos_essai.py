@@ -99,12 +99,14 @@ DEM = {
     "pichenette": [{"type": "pf_demarrer", "buts": 3, "mode": m} for m in ("classique", "objets")],
     "bombe": [{"type": "bo_demarrer", "bombes": 10}],
     "encheres": [{"type": "en_demarrer", "lots": 6}],
+    "petitbac": [{"type": "pb_demarrer", "manches": 4}],
 }
 PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur": "mt_", "casino": "cs_", "undercover": "uc_", "telephone": "td_",
            "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_", "mime": "mm_",
            "baratin": "ba_",
            "bombe": "bo_",
-           "encheres": "en_"}
+           "encheres": "en_",
+           "petitbac": "pb_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter", "tr_distribuer", "tr_duel"], "pichenette": ["pf_objet"]}
 
 

@@ -86,7 +86,8 @@
       "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"},
       "baratin": {"titre": "Le baratineur", "texte": "Le plus de joueurs piégés au Baratin"},
       "bombe": {"titre": "Le démineur", "texte": "Le plus de mots trouvés à La Bombe"},
-      "encheres": {"titre": "La grande gueule", "texte": "Le plus d'enchères réussies aux Enchères"}
+      "encheres": {"titre": "La grande gueule", "texte": "Le plus d'enchères réussies aux Enchères"},
+      "petitbac": {"titre": "L'original", "texte": "Le plus de réponses uniques au Petit Bac"}
     }
   },
   "jeux": {
@@ -100,7 +101,8 @@
     "mime": {"rythme": "calme", "equipes": true, "finale": false},
     "baratin": {"rythme": "calme", "equipes": false, "finale": true},
     "bombe": {"rythme": "gros", "equipes": false, "finale": true},
-    "encheres": {"rythme": "calme", "equipes": false, "finale": true}
+    "encheres": {"rythme": "calme", "equipes": false, "finale": true},
+    "petitbac": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -147,7 +149,13 @@
         "3": {"rate": 1, "defi_perdu": 0, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
         "4": {"rate": 1, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
         "5": {"rate": 1, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
+        "10": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}},
+      "petitbac": {"manches": 10, "doses": {
+        "3": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 1},
+        "4": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
+        "6": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 3},
+        "8": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
+        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 0, "fin_dernier": 1}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -205,7 +213,14 @@
         "3": {"rate": 1, "defi_perdu": 1, "adjuge": 0, "table": 0, "muet": 1, "fin_dernier": 0},
         "5": {"rate": 2, "defi_perdu": 1, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "7": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
+        "10": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}},
+      "petitbac": {"manches": 10, "doses": {
+        "3": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
+        "4": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 1, "fin_dernier": 1},
+        "5": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 1, "fin_dernier": 2},
+        "6": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 0, "fin_dernier": 3},
+        "8": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 0, "fin_dernier": 2},
+        "10": {"refusee": 1, "fausse_alerte": 0, "dernier": 0, "bac_distribue": 2, "fin_dernier": 1}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -276,7 +291,12 @@
         "5": {"rate": 2, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "6": {"rate": 3, "defi_perdu": 2, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "8": {"rate": 3, "defi_perdu": 3, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 4, "defi_perdu": 4, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}}
+        "10": {"rate": 4, "defi_perdu": 4, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0}}},
+      "petitbac": {"manches": 10, "doses": {
+        "3": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 1, "fin_dernier": 3},
+        "4": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 2, "fin_dernier": 1},
+        "5": {"refusee": 1, "fausse_alerte": 1, "dernier": 0, "bac_distribue": 2, "fin_dernier": 3},
+        "6": {"refusee": 1, "fausse_alerte": 0, "dernier": 1, "bac_distribue": 1, "fin_dernier": 1}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -348,7 +368,13 @@
         "5": {"rate": 5, "defi_perdu": 5, "adjuge": 1, "table": 0, "muet": 1, "fin_dernier": 0},
         "6": {"rate": 4, "defi_perdu": 4, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
         "8": {"rate": 5, "defi_perdu": 4, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0},
-        "10": {"rate": 5, "defi_perdu": 5, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0}}}
+        "10": {"rate": 5, "defi_perdu": 5, "adjuge": 2, "table": 1, "muet": 1, "fin_dernier": 0}}},
+      "petitbac": {"manches": 10, "doses": {
+        "3": {"refusee": 2, "fausse_alerte": 1, "dernier": 1, "bac_distribue": 3, "fin_dernier": 1},
+        "4": {"refusee": 2, "fausse_alerte": 2, "dernier": 1, "bac_distribue": 3, "fin_dernier": 1},
+        "5": {"refusee": 2, "fausse_alerte": 2, "dernier": 2, "bac_distribue": 1, "fin_dernier": 2},
+        "6": {"refusee": 3, "fausse_alerte": 1, "dernier": 2, "bac_distribue": 1, "fin_dernier": 2},
+        "8": {"refusee": 2, "fausse_alerte": 2, "dernier": 2, "bac_distribue": 1, "fin_dernier": 3}}}
     }}
   }
 }

@@ -60,6 +60,7 @@ jobs:
           - non_fuite_essai.py 300
           - encheres_essai.py 300
           - chaos_essai.py encheres --g 10 --max 20
+          - petitbac_essai.py 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

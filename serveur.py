@@ -125,6 +125,10 @@ from jeux.bombe import (
     bo_revenu, bo_traiter,
 )
 from jeux import encheres
+from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
+from jeux.petitbac import (
+    pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1678,6 +1682,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("en_minuteur",),
         programmer=encheres.en_programmer, etat_public=encheres.en_etat_public,
         min_joueurs=encheres.EN_JOUEURS_MIN, max_joueurs=encheres.EN_JOUEURS_MAX),
+    "petitbac": Jeu(
+        "petitbac", "Le Petit Bac du comptoir", "petitbac-3d-jeu.html", "pb_demarrer", _prefixe("pb_"),
+        pb_demarrer, pb_traiter, pb_instantane,
+        joueur_parti=pb_parti, joueur_revenu=pb_revenu, arrivee=pb_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("pb_minuteur",),
+        programmer=pb_programmer, etat_public=pb_etat_public,
+        min_joueurs=PB_JOUEURS_MIN, max_joueurs=PB_JOUEURS_MAX),
 }
 
 

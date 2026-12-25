@@ -66,6 +66,8 @@ TYPES = [
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
     "lg_demarrer", "lg_pret", "lg_nuit", "lg_potion", "lg_tir", "lg_voter", "lg_suivant",
+    # Le Petit Bac du comptoir
+    "pb_demarrer", "pb_ecrire", "pb_bac", "pb_contester", "pb_voter", "pb_suivant", "pb_distribuer",
     # Pichenette FC
     "pf_demarrer", "pf_formation", "pf_viser",
     # Casino
@@ -140,6 +142,7 @@ DEMARRER = {
     "quidenous": {"type": "qn_demarrer", "manches": 5},
     "mime": {"type": "mm_demarrer", "mots": 20},
     "baratin": {"type": "ba_demarrer", "manches": 5},
+    "petitbac": {"type": "pb_demarrer", "manches": 4},
     "tournee": {"type": "tr_demarrer", "tours": 5},
     "loupgarou": {"type": "lg_demarrer"},
     "pichenette": {"type": "pf_demarrer", "buts": 3},

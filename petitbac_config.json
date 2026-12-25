@@ -1,0 +1,47 @@
+{
+  "_note": "Le Petit Bac du comptoir : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {
+    "min": 3,
+    "max": 12
+  },
+  "manches": {
+    "defaut": 6,
+    "choix": [4, 6, 8, 10]
+  },
+  "categories_par_manche": 5,
+  "lettre_rare": 0.35,
+  "longueur_max": 32,
+  "delais": {
+    "_note": "'bac' : ce qui reste aux autres quand un joueur a tout rempli. 'reseau' : marge pour recevoir la dernière frappe des téléphones. 'controle' : relire les réponses, plus 'controle_joueur' par joueur, 'controle_max' au plus.",
+    "lettre": 5,
+    "ecriture": 60,
+    "bac": 10,
+    "reseau": 1.5,
+    "controle": 16,
+    "controle_joueur": 2,
+    "controle_max": 36,
+    "vote": 20,
+    "resultat": 20,
+    "absent": 3,
+    "retour": 10,
+    "arrivee": 20,
+    "apres_distribution": 8
+  },
+  "contestations": {
+    "_note": "Pour que la vérification reste courte : au plus tant par joueur et par manche, et tant pour toute la table.",
+    "par_joueur": 2,
+    "table": 6
+  },
+  "points": {
+    "partagee": 1,
+    "unique": 2
+  },
+  "gorgees": {
+    "_note": "'refusee' : par réponse refusée par la table. 'fausse_alerte' : à qui conteste une réponse que la table garde. 'dernier' : le moins de points de la manche. 'bac_distribue' : à donner, si le premier à tout remplir n'a que des réponses valables.",
+    "refusee": 1,
+    "fausse_alerte": 1,
+    "dernier": 1,
+    "bac_distribue": 2,
+    "fin_dernier": 3
+  }
+}

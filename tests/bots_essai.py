@@ -34,6 +34,7 @@ import pichenette
 import casino
 import tournee
 import undercover
+import petitbac
 import scrutin
 import encheres
 
@@ -51,6 +52,7 @@ mime._D.update(equipes=0.05)      # le choix des equipes
 bombe._D.update(depart=0.05, explosion=0.05)
 bombe._M.update(min=0.3, mode=0.6, max=1, grace=[0.05, 0.1], rab=0.2)
 scrutin.DELAI_CLOTURE = 0.05
+petitbac._D.update(lettre=0.05, ecriture=3, bac=0.5, reseau=0.05, vote=2)
 casino.CS_DELAI_ROULETTE = 0.1
 casino.CS_DELAI_BJ_FIN = 0.1
 casino.CS_DELAI_PAR_CARTE = 0.01
@@ -183,6 +185,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "encheres": lambda: partie(
         "ENCH", "encheres", {"type": "en_demarrer", "lots": 6}, 4,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "petitbac": lambda: partie(
+        "PBAC", "petitbac", {"type": "pb_demarrer", "manches": 4}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
