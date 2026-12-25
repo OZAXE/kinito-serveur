@@ -19,7 +19,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_config.json`, plateaux dans `tournee_plateaux.json` fabriqués par `tournee_plateaux.py`, mini-jeux dans
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
-  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`).
+  comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `baratin.py` (Le Baratin : chiffres
+  dans `baratin_config.json`, questions et sources dans `baratin_questions.py`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -90,6 +91,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 |---|---|---|
 | Kinito, Buckshot, Casino, Picopoly | tout de suite | voir ci-dessus |
 | Juste Pinte, Qui de nous ? | tout de suite | points du dernier, au moins 20 s pour répondre (`delais.arrivee`) |
+| Le Baratin | tout de suite | points du dernier, au moins 30 s ; rien à boire pour la question en cours s'il ne répond pas |
 | Royaumes | tout de suite, en dernier du tour de table | pièces du dernier ; il faut 6 régions par joueur (`regions_par_joueur_min`) et deux tours restants |
 | BeerBattle | tout de suite, tant que personne n'est éliminé | verre moyen, main neuve, case libre au hasard ; 6 au plus sur le petit plateau |
 | La Tournée | au prochain lancer de dés | pièces et capsules du dernier, sans objet |
@@ -157,6 +159,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Qui de nous ? | de la carte | les bons paris, puis ceux que les autres ont ratés |
 | Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+| Le Baratin | de la question | les points, puis les joueurs piégés |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -243,6 +246,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
     la révélation.
   - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
     avant de lancer les équipes, pour laisser les humains choisir la leur.
+  - Le Baratin : le bot reprend un mensonge de la maison, connaît la vraie réponse une fois sur vingt et vote au hasard.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -615,6 +619,30 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Si les présents laissent passer 4 tours de suite sans les lancer (plus s'ils sont plus de 4), la partie s'arrête. Un tour
   lancé sans mot trouvé, ou manqué par un téléphone en veille, ne compte pas : une équipe entière peut dormir, l'autre joue.
 
+## Le Baratin (fausses réponses, préfixe `ba_`)
+
+- 3 à 12 joueurs, page `baratin-3d-jeu.html`. Une phrase vraie et absurde, avec un trou : chacun invente de quoi le boucher,
+  puis cherche la vraie réponse parmi toutes. Chiffres dans `baratin_config.json`.
+- `baratin_questions.py` : 176 questions en 7 catégories. Une ligne = catégorie, phrase (« ... » marque le trou), vraie réponse,
+  variantes acceptées, 3 mensonges de la maison, le mot de la fin, la page où le fait a été lu (`SOURCES`). Une question
+  ajoutée doit avoir sa source ; `tests/baratin_essai.py` vérifie le reste.
+- `ba_demarrer` : `manches` (5, 7, 10 ou 15 ; défaut 7), `categories` (vide = toutes). Pas de question reposée le même soir
+  dans un salon (`ba_memoire`).
+- Phase `ecriture` (75 s, finit quand tous les présents ont écrit) : `ba_ecrire` (`texte`, 60 caractères au plus, `manche`).
+  Trois envois au plus, pour qu'on ne cherche pas la vraie réponse par essais. Celui qui l'écrit est prévenu, lui seul
+  (`ba_moi.trouve`) : 3 points, il ne vote pas, et doit encore inventer un mensonge. Fautes de frappe, accents et articles
+  sont tolérés (`est_vraie`) ; deux mensonges pareils n'en font qu'un, avec deux auteurs (`pareil`).
+- Phase `vote` (25 s, et 3 s par réponse) : `ba_etat.reponses` (textes mélangés, même présentation pour tous), `ba_voter`
+  (`choix`, modifiable, jamais le sien). La maison complète à 5 réponses.
+- Phase `revelation` (25 s, et 3 s par réponse) : `resultat.reponses` (`texte`, `vraie`, `auteurs`, `votes`), `ba_suivant`,
+  `ba_distribuer` (`pour`). Chaque page joue la révélation de son côté. Puis `fin` (`final`).
+- Points : 2 pour la vraie réponse, 1 par joueur piégé. Gorgées (`doses`) : `gorgees` tous les `coups` pièges (1 pour 1 par
+  défaut), 1 sans réponse, 2 à distribuer pour celui qui piège le plus de monde (2 au moins), 2 pour le dernier à la fin.
+- Secret : avant la révélation, l'état public n'a ni la vraie réponse, ni les auteurs, ni les votes. Chacun reçoit sa partie
+  dans `ba_moi`.
+- Grande Soirée : Le tuyau (objet, `ba_objet`) barre deux mensonges pour soi seul pendant le vote ; exploit à 3 joueurs piégés
+  d'un coup ; critère bonus « Le baratineur ». Les doses sont estimées avec des bots, qui se font piéger plus que des gens.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -919,6 +947,7 @@ python tests/justepinte_essai.py 300     # Juste Pinte : banque de questions, no
 python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles des joueurs), aveux, non-fuite des votes, désignés, paris, gorgées
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
+python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -964,6 +993,7 @@ node tests/conquete_navigateur.js [captures]    # Royaumes : partie Flash à 3 n
 node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à 3 navigateurs, dans le mille, classement, Rejouer
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
+node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

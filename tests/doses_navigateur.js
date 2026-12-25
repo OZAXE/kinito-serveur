@@ -5,13 +5,14 @@
 // Prérequis : serveur d'essai (tests/serveur_essai.py) et site sur le port 8765.
 // Usage : node tests/doses_navigateur.js [jeu ...]      (NIVEAU=tranquille, SECONDES=25)
 const { chromium } = require('playwright');
-const { equiper } = require('./outils_navigateur');
+const { equiper, pagePubliee } = require('./outils_navigateur');
 const CONFIG = require('../grande_soiree_config.json');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const NIVEAU = process.env.NIVEAU || 'moyenne';
 const SECONDES = +(process.env.SECONDES || 25);
-const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime'];
+const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime',
+  'baratin'];
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : TOUS;
 // Une phrase attendue en tête des règles, calculée sur les doses du niveau.
 const g = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
@@ -24,6 +25,7 @@ const ATTENDU = {
   quidenous: (d) => 'Le plus désigné : ' + g(d.designe),
   undercover: (d) => 'Infiltré démasqué : ' + g(d.demasque),
   mime: (d) => d.manche_max + ' au plus',
+  baratin: (d) => 'Piégé ' + (d.coups > 1 ? d.coups + ' fois' : 'par un mensonge') + ' : ' + g(d.gorgees),
 };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;
@@ -109,6 +111,7 @@ async function tester(nav, jeu, doses) {
   if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
   const nav = await chromium.launch();
   for (const jeu of JEUX) {
+    if (!await pagePubliee(SITE + jeu + '-3d-jeu.html')) { console.log('== ' + jeu + ' : page pas encore publiée, passé'); continue; }
     try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses['4'] || Object.entries(CONFIG.niveaux[NIVEAU].jeux[jeu].doses).filter(([n]) => +n <= 4).pop()[1]); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
   try { await tester(nav, JEUX[0], null); } catch (e) { verifier(false, 'sans réglage : ' + e.message); }

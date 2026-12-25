@@ -174,6 +174,9 @@ PARTIES = {
     "mime": lambda: partie(
         "MIME", "mime", {"type": "mm_demarrer", "mots": 20}, 4,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "baratin": lambda: partie(
+        "BARA", "baratin", {"type": "ba_demarrer", "manches": 5}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin"),
     "loupgarou": lambda: partie(
         "LOUP", "loupgarou", {"type": "lg_demarrer"}, 7,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=120),
