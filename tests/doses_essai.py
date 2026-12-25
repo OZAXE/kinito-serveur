@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import grande_soiree
 import serveur
-from doses import gorgees_dues, lire_doses
+from doses import gorgees_dues, lire_doses, pour_la_table
 
 DEMARRAGE = {j: serveur.JEUX[j].demarrage for j in grande_soiree.CONFIG["jeux"]}
 
@@ -56,13 +56,18 @@ async def principal():
     assert [gorgees_dues(d, a, b) for a, b in ((0, 2), (2, 7), (7, 8))] == [0, 2, 0]
     assert gorgees_dues({"coups": 0, "gorgees": 1}, 0, 2) == 2, "jamais de division par zero"
 
+    tables = {"manches": 15, "doses": {"4": {"a": 1}, "6": {"a": 2}, "10": {"a": 3}}}
+    assert [pour_la_table(tables, n)["doses"]["a"] for n in (2, 4, 5, 6, 9, 10, 15)] == [1, 1, 1, 2, 2, 3, 3]
+    assert pour_la_table(tables, 4)["manches"] == 15 and pour_la_table({}, 4) == {}
+
     for jeu in DEMARRAGE:
         _, salon, joueurs = await lancer(jeu, {})
         habituelles = dict(salon["etat"]["doses"])
         assert publie(joueurs[1]) == habituelles, jeu
         for nom, niveau in grande_soiree.CONFIG["niveaux"].items():
             options = niveau["jeux"][jeu]
-            assert set(options["doses"]) <= set(habituelles), (nom, jeu, "dose inconnue")
+            assert all(set(d) <= set(habituelles) for d in options["doses"].values()), (nom, jeu, "dose inconnue")
+            options = pour_la_table(options, 4)
             _, salon, joueurs = await lancer(jeu, options)
             assert salon.get("jeu") == jeu and publie(joueurs[1]) == {**habituelles, **options["doses"]}, (nom, jeu)
     print("ok : les huit jeux publient les doses de chaque niveau")

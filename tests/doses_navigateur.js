@@ -109,7 +109,7 @@ async function tester(nav, jeu, doses) {
   if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
   const nav = await chromium.launch();
   for (const jeu of JEUX) {
-    try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
+    try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses['4'] || Object.entries(CONFIG.niveaux[NIVEAU].jeux[jeu].doses).filter(([n]) => +n <= 4).pop()[1]); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
   try { await tester(nav, JEUX[0], null); } catch (e) { verifier(false, 'sans réglage : ' + e.message); }
   await nav.close();

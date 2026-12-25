@@ -53,9 +53,10 @@ def jouer(e, res, t=0, rng=random):
 
 
 def fixer(e, jeu="kinito"):
-    """Le meme jeu partout, sans evenement : un essai qui ne depend pas du tirage."""
+    """Le meme jeu partout, sans evenement ni choix : un essai qui ne depend pas du tirage."""
     e["programme"] = [jeu] * len(e["programme"])
     e["evenements"] = []
+    e["pauses_choix"] = {}
     return e
 
 
@@ -68,7 +69,9 @@ def essai_chiffres():
             verifier(False, f"gains à {n} : {g}")
     g = gs.gains_places({"a": 1, "b": 1, "c": 3, "d": 4})
     b = gs.gains(4)
-    verifier(g["a"] == g["b"] == int((b[0] + b[1]) / 2 + 0.5), "deux premiers ex aequo : la moyenne des deux places")
+    verifier(g["a"] == g["b"] == gs._rond((b[0] + b[1]) / 2), "deux premiers ex aequo : la moyenne des deux places")
+    verifier(not any(x % gs.CONFIG["pas"] for n in range(1, 21) for x in gs.gains_places({i: i // 3 for i in range(n)}, True).values()),
+             "que des gains ronds, ex aequo et dernier jeu compris")
     for n in range(2, 21):
         o = gs.options_paris(n, False)
         if o[-1]["id"] != "top1" or [x["place"] for x in o] != sorted({x["place"] for x in o}, reverse=True) \
@@ -99,25 +102,28 @@ def essai_podium():
     e = fixer(soiree(NOMS[:4], rng))
     j = e["j"]
     for p in j.values():
-        p["pieces"] = 20
-    gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 5}, 0)
-    gs.action(e, "Bea", {"type": "gs_miser", "pari": "top2", "montant": 4}, 0)
-    gs.action(e, "Dan", {"type": "gs_miser", "pari": "top1", "montant": 10}, 0)
+        p["pieces"] = 100
+    gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 25}, 0)
+    gs.action(e, "Bea", {"type": "gs_miser", "pari": "top2", "montant": 20}, 0)
+    gs.action(e, "Dan", {"type": "gs_miser", "pari": "top1", "montant": 50}, 0)
     gs.action(e, "Cyr", {"type": "gs_defier", "cible": "Al"}, 0)
     refus = gs.action(e, "Al", {"type": "gs_defier", "cible": "Cyr"}, 0)
     verifier(refus and refus[0]["msg"]["type"] == "gs_refus", "on ne défie pas celui qui nous a déjà défié")
-    verifier(gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 11}, 0)[0]["msg"]["type"] == "gs_refus",
+    verifier(gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 55}, 0)[0]["msg"]["type"] == "gs_refus",
              "mise au-dessus de la moitié : refusée")
+    gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 27}, 0)
+    verifier(j["cyr"]["mise"]["montant"] == 25, "une mise qui n'est pas ronde est arrondie en dessous")
+    gs.action(e, "Cyr", {"type": "gs_miser", "pari": None}, 0)
     b = gs.gains_places({"al": 1, "bea": 2, "cyr": 3, "dan": 4})
     top1 = next(o["mult"] for o in gs.options_paris(4, False) if o["id"] == "top1")
     top2 = next(o["mult"] for o in gs.options_paris(4, False) if o["id"] == "top2")
     ordres = jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}))
     defi = gs.CONFIG["niveaux"]["moyenne"]["defi"]
     verifier(ordres == [{"faire": "fermer_jeu"}] and e["phase"] == "podium", "le podium ferme le jeu")
-    verifier(j["al"]["pieces"] == 20 + b["al"] + 5 * (top1 - 1) + defi, "premier : gain, pari et défi gagnés")
-    verifier(j["bea"]["pieces"] == 20 + b["bea"] + 4 * (top2 - 1), "deuxième : gain et « top 2 » gagné")
-    verifier(j["cyr"]["pieces"] == 20 + b["cyr"] - defi, "troisième : il a perdu son défi")
-    verifier(j["dan"]["pieces"] == 20 + b["dan"] - 10, "dernier : gain, moins sa mise")
+    verifier(j["al"]["pieces"] == 100 + b["al"] + 25 * (top1 - 1) + defi, "premier : gain, pari et défi gagnés")
+    verifier(j["bea"]["pieces"] == 100 + b["bea"] + 20 * (top2 - 1), "deuxième : gain et « top 2 » gagné")
+    verifier(j["cyr"]["pieces"] == 100 + b["cyr"] - defi, "troisième : il a perdu son défi")
+    verifier(j["dan"]["pieces"] == 100 + b["dan"] - 50, "dernier : gain, moins sa mise")
     verifier(sum(len(p["objets"]) for p in j.values()) == 1 and len(j["dan"]["objets"]) == 1, "un objet, pour le dernier")
 
     # Prime sur le leader, assurance, double, absent.
@@ -125,18 +131,18 @@ def essai_podium():
     if e["phase"] == "vols":        # le dernier a gagne de quoi voler
         gs.expirer(e, e["echeance"], rng)
     for k in j:
-        j[k].update(pieces=20, etoiles=0, objets=[])
+        j[k].update(pieces=100, etoiles=0, objets=[])
     j["al"]["etoiles"] = 1
     j["bea"]["objets"], j["cyr"]["objets"] = ["assurance"], ["double"]
     gs.action(e, "Bea", {"type": "gs_objet", "objet": "assurance"}, 0)
     gs.action(e, "Cyr", {"type": "gs_objet", "objet": "double"}, 0)
     for n in ("Bea", "Cyr", "Dan"):
-        gs.action(e, n, {"type": "gs_miser", "pari": "top1", "montant": 5}, 0)
+        gs.action(e, n, {"type": "gs_miser", "pari": "top1", "montant": 25}, 0)
     b = gs.gains_places({"cyr": 1, "al": 2, "bea": 3})
     jouer(e, resultat({"Cyr": 1, "Al": 2, "Bea": 3}))
-    verifier(j["bea"]["pieces"] == 20 + b["bea"], "assurance : mise rendue")
-    verifier(j["cyr"]["pieces"] == 20 + b["cyr"] + 2 * 5 * (top1 - 1) + gs.CONFIG["prime_leader"], "double mise, et prime pour avoir battu le leader")
-    verifier(j["dan"]["pieces"] == 20, "absent du classement : ni gain ni perte, mise rendue")
+    verifier(j["bea"]["pieces"] == 100 + b["bea"], "assurance : mise rendue")
+    verifier(j["cyr"]["pieces"] == 100 + b["cyr"] + 2 * 25 * (top1 - 1) + gs.CONFIG["prime_leader"], "double mise, et prime pour avoir battu le leader")
+    verifier(j["dan"]["pieces"] == 100, "absent du classement : ni gain ni perte, mise rendue")
 
 
 def essai_vols():
@@ -148,8 +154,8 @@ def essai_vols():
         r = gs.action(e, nom, m, 0, rng)
         return bool(r) and r[0]["msg"]["type"] == "gs_refus"
     verifier(e["phase"] == "pause", "personne n'a de quoi voler : on mise tout de suite")
-    j["al"].update(pieces=60, objets=["vol_pieces", "espion"])
-    j["bea"].update(pieces=10, etoiles=1)
+    j["al"].update(pieces=200, objets=["vol_pieces", "espion"])
+    j["bea"].update(pieces=50, etoiles=1)
     verifier(refuse("Al", type="gs_objet", objet="vol_pieces", cible="Bea"), "aucun vol une fois les mises ouvertes")
     e["evenement"] = "pickpockets"
     e["phase"] = "podium"
@@ -163,16 +169,16 @@ def essai_vols():
     e["evenement"] = "pickpockets"
     n = gs.CONFIG["vol_pieces"]
     gs.action(e, "Al", {"type": "gs_objet", "objet": "vol_pieces", "cible": "Bea"}, 0, rng)
-    verifier(j["bea"]["pieces"] == 10 - n and j["al"]["pieces"] == 60 + n, "vol de pièces")
+    verifier(j["bea"]["pieces"] == 50 - n and j["al"]["pieces"] == 200 + n, "vol de pièces")
     verifier(e["phase"] == "vols", "Al peut encore voler une étoile : on l'attend")
     gs.action(e, "Al", {"type": "gs_voler_etoile", "cible": "Bea"}, 0, rng)
-    verifier(j["al"]["etoiles"] == 1 and not j["bea"]["etoiles"] and j["al"]["pieces"] == 60 + n - gs.CONFIG["vol_etoile"]["prix"],
+    verifier(j["al"]["etoiles"] == 1 and not j["bea"]["etoiles"] and j["al"]["pieces"] == 200 + n - gs.CONFIG["vol_etoile"]["prix"],
              "pendant l'événement, l'étoile se vole et le vol se paie")
     verifier(e["phase"] == "pause" and e["evenement"] is None and not j["bea"]["pret"], "plus rien à voler : les mises s'ouvrent")
     verifier(refuse("Al", type="gs_objet", objet="espion", cible="Bea"), "un seul objet par jeu, le vol compte")
-    j["al"]["pieces"] = 30
-    gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 15}, 0)
-    verifier(refuse("Al", type="gs_acheter_etoile") and j["al"]["pieces"] == 30, "une étoile ne se paie pas avec les pièces misées")
+    j["al"]["pieces"] = 120
+    gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 60}, 0)
+    verifier(refuse("Al", type="gs_acheter_etoile") and j["al"]["pieces"] == 120, "une étoile ne se paie pas avec les pièces misées")
 
 
 def essai_fin():
@@ -216,22 +222,88 @@ def essai_bonus():
     e = fixer(soiree(NOMS[:4], rng))
     j = e["j"]
     for p in j.values():
-        p["pieces"] = 20
+        p["pieces"] = 100
     j["dan"]["objets"] = ["assurance"]
     gs.action(e, "Dan", {"type": "gs_objet", "objet": "assurance"}, 0)
     gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 5}, 0)
-    gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 7}, 0)
+    gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 35}, 0)
     gs.action(e, "Al", {"type": "gs_defier", "cible": "Cyr"}, 0)
     jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}, Bea={"exploit": "ouf", "comptes": {"kinito": 4}}))
     gain = next(x["pari"]["delta"] for x in e["podium"]["lignes"] if x["nom"] == "Al")
     s = {k: p["stats"] for k, p in j.items()}
     verifier((s["al"]["parieur"], s["al"]["flambeur"], s["al"]["duelliste"], s["cyr"]["perdant"], s["bea"]["exploits"], s["dan"]["outille"])
-             == (1, gain, 1, 7, 1, 1), "paris, défis, pertes, exploits et objets sont comptés")
+             == (1, gain, 1, 35, 1, 1), "paris, défis, pertes, exploits et objets sont comptés")
     verifier((s["bea"]["kinito"], s["cyr"]["cible"], s["dan"]["poisse"], s["al"]["ambitieux"], s["al"]["fortune"]) == (4, 1, 1, 1, j["al"]["pieces"]),
              "ce que le jeu a compté, défis reçus, dernières places, paris « Premier » et fortune aussi")
 
 
 OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}
+
+
+def essai_choix():
+    print("--- Choisir le prochain jeu ---")
+    rng = random.Random(5)
+    noms = ["Al", "Bea", "Cyr", "Dan"]
+    for nb in gs.CONFIG["nb_jeux"]:
+        plans = [soiree(noms, random.Random(g), nb)["pauses_choix"] for g in range(60)]
+        verifier(all(p[str(nb - 1)] == "vote" and "0" not in p and len(p) == 1 + gs.CONFIG["choix"]["nombre"][str(nb)] for p in plans)
+                 and len({g for p in plans for g in p.values()}) == 3, f"{nb} jeux : jamais la première pause, toujours la dernière par vote, les trois sortes sortent")
+
+    def ouvrir(genre, objets=()):
+        e = soiree(noms, rng, 4)
+        e.update(evenements=[], pauses_choix={"1": genre})
+        e["programme"] = ["kinito", "buckshot", "mime", "menteur"]
+        jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}))
+        for p in e["j"].values():
+            p["objets"] = []
+        e["j"]["al"]["objets"] = list(objets)
+        gs.expirer(e, e["echeance"], rng)
+        return e
+
+    def choisir(e, nom, jeu):
+        return gs.action(e, nom, {"type": "gs_choisir", "jeu": jeu}, 100, rng)
+
+    e = ouvrir("vote")
+    pub = gs.vue_publique(e, e["echeance"] - 15)
+    jeux = [j["jeu"] for j in pub["choix"]["jeux"]]
+    verifier(e["phase"] == "choix" and len(set(jeux)) == 3 and "buckshot" in jeux and "kinito" not in jeux and pub["choix"]["par"] is None and pub["secondes"] == 15,
+             "vote : le jeu prévu et deux autres, aucun déjà joué, 15 secondes")
+    verifier(gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 1}, 0, rng) and not e["j"]["al"]["mise"],
+             "on ne mise pas avant de connaître le jeu")
+    autre = next(j for j in jeux if j != "buckshot")
+    choisir(e, "Al", "buckshot")
+    choisir(e, "Al", autre)
+    choisir(e, "Bea", autre)
+    choisir(e, "Cyr", "buckshot")
+    verifier(gs.vue_privee(e, "Al")["vote"] == autre and e["phase"] == "choix" and {j["jeu"]: j["voix"] for j in gs.vue_publique(e, 0)["choix"]["jeux"]}[autre] == 2, "on peut changer d'avis, les voix se comptent")
+    choisir(e, "Dan", "pas un jeu")
+    verifier(e["phase"] == "choix", "un jeu hors du choix est refusé")
+    choisir(e, "Dan", autre)
+    verifier(e["phase"] == "pause" and e["programme"][1] == autre and e["choix"] is None, "tous ont voté : la majorité l'emporte et les mises ouvrent")
+
+    e = ouvrir("dernier")
+    c = e["choix"]
+    verifier(gs.vue_publique(e, 0)["choix"]["par"] == "Dan" and gs.vue_privee(e, "Al")["pret"], "le dernier choisit, on n'attend que lui")
+    choisir(e, "Al", c["jeux"][0])
+    verifier(e["phase"] == "choix", "les autres ne choisissent pas à sa place")
+    c["jeux"] = ["buckshot", "mime", "quidenous"]
+    choisir(e, "Dan", "mime")
+    verifier(e["programme"] == ["kinito", "mime", "buckshot", "menteur"], "un jeu avancé échange sa place avec le jeu écarté")
+
+    objet = next(o for o, x in gs.OBJETS_JEUX.items() if x["jeu"] == "buckshot")
+    e = ouvrir("premier", [objet])
+    verifier(gs.vue_publique(e, 0)["choix"]["par"] == "Al", "le premier choisit")
+    e["choix"]["jeux"] = ["buckshot", "quidenous", "justepinte"]
+    choisir(e, "Al", "quidenous")
+    verifier("buckshot" not in e["programme"] and len(e["j"]["al"]["objets"]) == 1 and e["j"]["al"]["objets"][0] in gs.CONFIG["objets"]["types"],
+             "l'objet d'un jeu écarté devient un objet qui sert partout")
+
+    e = ouvrir("vote")
+    gs.expirer(e, e["echeance"], rng)
+    verifier(e["phase"] == "pause" and "hasard" in e["journal"][-1]["texte"], "personne ne vote : le hasard choisit")
+    e = ouvrir("dernier")
+    gs.recevoir_presents(e, [(n, False) for n in noms[:3]], 0, rng)
+    verifier(e["phase"] == "pause", "celui qui devait choisir est parti : la soirée continue")
 
 
 def essai_objets_jeux():
@@ -258,10 +330,11 @@ def essai_objets_jeux():
 
 def verifier_etat(e):
     json.dumps(e)
+    assert (e["phase"] == "choix") <= bool(e["choix"]), e
     for k, p in e["j"].items():
-        assert p["pieces"] >= 0 and p["etoiles"] >= 0, (k, p)
+        assert p["pieces"] >= 0 and not p["pieces"] % gs.CONFIG["pas"] and p["etoiles"] >= 0, (k, p)
         assert len(p["objets"]) <= gs.CONFIG["objets"]["poche"], p
-        assert not (p["mise"] and e["phase"] == "vols"), p
+        assert not (p["mise"] and e["phase"] in ("vols", "choix")), p
         if p["mise"]:
             assert 1 <= p["mise"]["montant"] <= p["pieces"], (k, p)
 
@@ -279,7 +352,7 @@ def verifier_secrets(e, t):
 
 def essai_hasard(nb):
     """Des soirees entieres, avec des actions absurdes, des departs, des retardataires et des redemarrages."""
-    genres = list(gs._ACTIONS_PAUSE) + ["gs_pret", "gs_cran", "gs_niveau", "gs_programme", "gs_attendre", "gs_lancer", "gs_finir_jeu", "gs_regler", "gs_bidon"]
+    genres = list(gs._ACTIONS_PAUSE) + ["gs_pret", "gs_cran", "gs_niveau", "gs_programme", "gs_attendre", "gs_lancer", "gs_finir_jeu", "gs_regler", "gs_bidon", "gs_choisir"]
     finies = 0
     for graine in range(nb):
         rng = random.Random(graine)
@@ -292,14 +365,14 @@ def essai_hasard(nb):
                 break
             t += rng.choice([1, 3, 10])
             x = rng.random()
-            if x < 0.6 and e["phase"] in ("vols", "pause"):
+            if x < 0.6 and e["phase"] in ("vols", "choix", "pause"):
                 p = rng.choice(list(e["j"].values()))
                 absurde = rng.choice([None, -3, 10 ** 9, "x", [], True, {}, 2.5])
                 m = {"type": rng.choice(genres), "pari": rng.choice(["top1", "top2", "top4", "camp", absurde]),
-                     "montant": rng.choice([1, 2, 5, 9, absurde]), "cible": rng.choice(NOMS + [absurde]),
+                     "montant": rng.choice([1, 5, 7, 25, 50, absurde]), "cible": rng.choice(NOMS + [absurde]),
                      "objet": rng.choice(p["objets"] + ["double", absurde]), "cran": rng.choice([0, 1, "sans", absurde]),
                      "niveau": rng.choice(gs.NIVEAUX + [absurde]), "jeux": rng.choice([absurde, e["programme"][e["numero"]:]]),
-                     "nb_jeux": absurde, "oui": rng.choice([True, False])}
+                     "nb_jeux": absurde, "jeu": rng.choice([absurde] + (e["choix"] or {"jeux": []})["jeux"]), "oui": rng.choice([True, False])}
                 gs.action(e, p["nom"], m, t, rng)
             elif x < 0.63:
                 ici ^= {rng.choice(NOMS)}
@@ -372,7 +445,7 @@ async def dire(code, joueur, genre, **m):
 async def essai_serveur():
     durees = gs.CONFIG["durees"]
     avant = dict(durees)
-    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
+    durees.update(lancement=0.1, fin_jeu=0.1, podium=60, vols=0.1, choix=0.1, pause=60, rejouer_min=10 ** 6)     # une seule partie par jeu
     code = "GSOI"
     j = await asseoir(code, NOMS[:4])
     al = j["Al"]
@@ -396,8 +469,8 @@ async def essai_serveur():
     e = couche.etat
     e["evenements"] = []
     verifier(e["phase"] == "pause", "la soirée commence par une pause")
-    await dire(code, al, "gs_miser", pari="top2", montant=3)
-    verifier(al["ws"].dernier("gs_etat")["moi"]["mise"]["montant"] == 3 and j["Bea"]["ws"].dernier("gs_etat")["moi"]["mise"] is None,
+    await dire(code, al, "gs_miser", pari="top2", montant=15)
+    verifier(al["ws"].dernier("gs_etat")["moi"]["mise"]["montant"] == 15 and j["Bea"]["ws"].dernier("gs_etat")["moi"]["mise"] is None,
              "chacun ne reçoit que sa mise")
     await dire(code, al, "demarrer", remplacer=True)
     verifier(salons[code]["etat"] is None and al["ws"].dernier("erreur") is not None, "aucun jeu ne se lance à la main pendant la soirée")
@@ -442,7 +515,7 @@ async def essai_serveur():
     for n in j:
         await dire(code, j[n], "gs_pret")
     await attendre(lambda: e["phase"] == "pause", "la pause suivante")
-    await dire(code, al, "gs_miser", pari="top2", montant=2)
+    await dire(code, al, "gs_miser", pari="top2", montant=10)
     await dire(code, al, "gs_lancer")
     await attendre(lambda: e["phase"] == "jeu", "le deuxième jeu")
     await serveur.sauvegarde.vider()
@@ -454,7 +527,7 @@ async def essai_serveur():
     salons.clear()
     await serveur.demarrage(stock)
     e = serveur.couches[code]["gs"].etat
-    verifier(e["phase"] == "pause" and e["attente"] and e["numero"] == 1 and e["j"]["al"]["mise"]["montant"] == 2,
+    verifier(e["phase"] == "pause" and e["attente"] and e["numero"] == 1 and e["j"]["al"]["mise"]["montant"] == 10,
              "après un redémarrage : retour à la pause du même jeu, mises gardées, sans chrono")
     j = await asseoir(code, NOMS[:4])
     verifier(j["Al"]["ws"].dernier("gs_etat")["attente"], "les téléphones retrouvent la soirée")
@@ -485,7 +558,7 @@ async def essai_bots():
     """Les huit vrais jeux a la suite, joues par des bots, arretes par le temps et classes pour de vrai."""
     durees, graine = gs.CONFIG["durees"], random.getstate()
     avant, tick = dict(durees), serveur.BOT_TICK
-    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, pause=0.3, lancement=0.1)
+    durees.update(jeu=2, arret_max=2, fin_jeu=0.1, podium=0.3, vols=0.1, choix=0.1, pause=0.3, lancement=0.1)
     serveur.BOT_TICK = 0.1
     code = "GSBO"
     chef = (await asseoir(code, ["Admin01"]))["Admin01"]
@@ -497,6 +570,8 @@ async def essai_bots():
     await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=jeux)
     await dire(code, chef, "gs_lancer")
     e = serveur.couches[code]["gs"].etat
+    # Le vote du dernier jeu peut en reprendre un deja joue : ici, on veut voir les huit.
+    e["pauses_choix"].pop("7")
     vus, fin = {}, time.time() + 120
     while e["phase"] not in ("final", "fermee") and time.time() < fin:
         await asyncio.sleep(0.05)
@@ -526,6 +601,7 @@ if __name__ == "__main__":
     essai_fin()
     essai_bonus()
     essai_objets_jeux()
+    essai_choix()
     essai_hasard(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
     asyncio.run(principal())
     print("Tout est bon." if not echecs else f"{echecs} échec(s).")

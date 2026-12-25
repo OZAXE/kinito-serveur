@@ -9,15 +9,17 @@
     "fin_jeu": 8,
     "podium": 25,
     "vols": 20,
+    "choix": 15,
     "pause": 60,
     "lancement": 5,
     "rejouer_min": 300
   },
-  "pieces_depart": 10,
-  "gains": [10, 8, 7, 6, 5, 4, 3, 3],
+  "pas": 5,
+  "pieces_depart": 55,
+  "gains": [55, 45, 40, 35, 30, 20, 15, 15],
   "gain_dernier_jeu": 2,
   "etoile_dernier_jeu": 1,
-  "prime_leader": 3,
+  "prime_leader": 15,
   "paris": {
     "moitie": 2,
     "quart": 3,
@@ -25,9 +27,9 @@
     "equipe": 2,
     "mise_max": 0.5
   },
-  "etoile": {"prix": 18},
-  "vol_etoile": {"prix": 23},
-  "vol_pieces": 8,
+  "etoile": {"prix": 100},
+  "vol_etoile": {"prix": 130},
+  "vol_pieces": 45,
   "objets": {
     "poche": 2,
     "bu_minimum": 4,
@@ -44,6 +46,16 @@
     "nombre": {"4": 1, "6": 2, "8": 2},
     "types": {
       "pickpockets": {"titre": "La nuit des pickpockets", "texte": "Avant les mises, les étoiles se volent.", "vol_etoile": true}
+    }
+  },
+  "choix": {
+    "nombre": {"4": 1, "6": 1, "8": 2},
+    "jeux": 3,
+    "dernier_jeu": "vote",
+    "types": {
+      "vote": {"titre": "La table vote", "texte": "Quel jeu maintenant ? La majorité l'emporte.", "poids": 3},
+      "dernier": {"titre": "Le dernier choisit", "texte": "Le dernier du classement choisit le prochain jeu.", "poids": 3},
+      "premier": {"titre": "Le premier choisit", "texte": "Le premier du classement choisit le prochain jeu.", "poids": 1}
     }
   },
   "bonus_fin": {
@@ -85,46 +97,191 @@
     "mime": {"rythme": "calme", "equipes": true, "finale": false}
   },
   "niveaux": {
-    "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
-      "kinito": {"doses": {"pourcent": 5, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0}},
-      "buckshot": {"doses": {"coups": 3, "gorgees": 1}},
-      "beerbattle": {"doses": {"coups": 15, "gorgees": 1}},
-      "menteur": {"doses": {"clic": 0, "balle": 1}},
-      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1}},
-      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0}},
-      "undercover": {"doses": {"demasque": 1, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1}},
-      "mime": {"mots": 20, "doses": {"manche_max": 1, "faute": 1}}
+    "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {
+        "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
+        "7": {"pourcent": 5, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
+        "8": {"pourcent": 8, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
+        "10": {"pourcent": 12, "cul_sec": 3, "cinquante_et_un": 0, "pari": 0}}},
+      "buckshot": {"doses": {
+        "2": {"coups": 6, "gorgees": 1},
+        "3": {"coups": 5, "gorgees": 1},
+        "4": {"coups": 5, "gorgees": 2},
+        "5": {"coups": 3, "gorgees": 1},
+        "6": {"coups": 2, "gorgees": 1}}},
+      "beerbattle": {"doses": {
+        "3": {"coups": 20, "gorgees": 1},
+        "7": {"coups": 15, "gorgees": 1},
+        "8": {"coups": 10, "gorgees": 1}}},
+      "menteur": {"doses": {
+        "2": {"clic": 0, "balle": 1}}},
+      "justepinte": {"manches": 15, "doses": {
+        "2": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1}}},
+      "quidenous": {"manches": 15, "doses": {
+        "3": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0},
+        "10": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1}}},
+      "undercover": {"doses": {
+        "3": {"demasque": 1, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1},
+        "7": {"demasque": 2, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1},
+        "8": {"demasque": 2, "civil": 0, "accusateur": 0, "perdant": 1, "white": 2},
+        "10": {"demasque": 5, "civil": 1, "accusateur": 0, "perdant": 6, "white": 6}}},
+      "mime": {"mots": 20, "doses": {
+        "4": {"manche_max": 1, "faute": 1},
+        "7": {"manche_max": 1, "faute": 2},
+        "10": {"manche_max": 1, "faute": 3}}}
     }},
-    "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
-      "kinito": {"doses": {"pourcent": 9, "cul_sec": 3, "cinquante_et_un": 0, "pari": 0}},
-      "buckshot": {"doses": {"coups": 2, "gorgees": 1}},
-      "beerbattle": {"doses": {"coups": 9, "gorgees": 1}},
-      "menteur": {"doses": {"clic": 0, "balle": 2}},
-      "justepinte": {"manches": 15, "doses": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 2}},
-      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1}},
-      "undercover": {"doses": {"demasque": 1, "civil": 1, "accusateur": 0, "perdant": 1, "white": 2}},
-      "mime": {"mots": 20, "doses": {"manche_max": 2, "faute": 1}}
+    "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {
+        "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
+        "5": {"pourcent": 6, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
+        "6": {"pourcent": 9, "cul_sec": 3, "cinquante_et_un": 0, "pari": 0},
+        "7": {"pourcent": 10, "cul_sec": 4, "cinquante_et_un": 0, "pari": 0},
+        "8": {"pourcent": 13, "cul_sec": 4, "cinquante_et_un": 0, "pari": 0},
+        "10": {"pourcent": 16, "cul_sec": 5, "cinquante_et_un": 0, "pari": 0}}},
+      "buckshot": {"doses": {
+        "2": {"coups": 5, "gorgees": 1},
+        "3": {"coups": 3, "gorgees": 1},
+        "4": {"coups": 5, "gorgees": 3},
+        "5": {"coups": 2, "gorgees": 1},
+        "6": {"coups": 3, "gorgees": 2}}},
+      "beerbattle": {"doses": {
+        "3": {"coups": 12, "gorgees": 1},
+        "5": {"coups": 10, "gorgees": 1},
+        "7": {"coups": 8, "gorgees": 1},
+        "8": {"coups": 6, "gorgees": 1}}},
+      "menteur": {"doses": {
+        "2": {"clic": 0, "balle": 1},
+        "3": {"clic": 0, "balle": 2},
+        "6": {"clic": 0, "balle": 1}}},
+      "justepinte": {"manches": 15, "doses": {
+        "2": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1},
+        "7": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 2},
+        "8": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 4},
+        "10": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 1}}},
+      "quidenous": {"manches": 15, "doses": {
+        "3": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0},
+        "7": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 1},
+        "8": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3},
+        "10": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 5}}},
+      "undercover": {"doses": {
+        "3": {"demasque": 1, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1},
+        "4": {"demasque": 2, "civil": 0, "accusateur": 0, "perdant": 1, "white": 2},
+        "5": {"demasque": 2, "civil": 1, "accusateur": 0, "perdant": 1, "white": 3},
+        "7": {"demasque": 2, "civil": 1, "accusateur": 0, "perdant": 2, "white": 3},
+        "8": {"demasque": 3, "civil": 1, "accusateur": 0, "perdant": 2, "white": 4},
+        "10": {"demasque": 4, "civil": 2, "accusateur": 1, "perdant": 5, "white": 7}}},
+      "mime": {"mots": 20, "doses": {
+        "4": {"manche_max": 1, "faute": 2},
+        "5": {"manche_max": 2, "faute": 1},
+        "10": {"manche_max": 2, "faute": 2}}}
     }},
-    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 5, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
-      "kinito": {"doses": {"pourcent": 18, "cul_sec": 6, "cinquante_et_un": 0, "pari": 0}},
-      "buckshot": {"doses": {"coups": 1, "gorgees": 1}},
-      "beerbattle": {"doses": {"coups": 5, "gorgees": 1}},
-      "menteur": {"doses": {"clic": 1, "balle": 2}},
-      "justepinte": {"manches": 15, "doses": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 3}},
-      "quidenous": {"manches": 15, "doses": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3}},
-      "undercover": {"doses": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 2, "white": 3}},
-      "mime": {"mots": 20, "doses": {"manche_max": 4, "faute": 1}}
+    "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
+      "kinito": {"doses": {
+        "2": {"pourcent": 3, "cul_sec": 1, "cinquante_et_un": 0, "pari": 0},
+        "3": {"pourcent": 5, "cul_sec": 2, "cinquante_et_un": 0, "pari": 0},
+        "4": {"pourcent": 9, "cul_sec": 3, "cinquante_et_un": 0, "pari": 0},
+        "5": {"pourcent": 13, "cul_sec": 4, "cinquante_et_un": 0, "pari": 0},
+        "6": {"pourcent": 16, "cul_sec": 5, "cinquante_et_un": 0, "pari": 0},
+        "7": {"pourcent": 20, "cul_sec": 6, "cinquante_et_un": 0, "pari": 0},
+        "8": {"pourcent": 22, "cul_sec": 7, "cinquante_et_un": 0, "pari": 0},
+        "10": {"pourcent": 27, "cul_sec": 9, "cinquante_et_un": 0, "pari": 0}}},
+      "buckshot": {"doses": {
+        "2": {"coups": 3, "gorgees": 1},
+        "3": {"coups": 2, "gorgees": 1},
+        "4": {"coups": 3, "gorgees": 2},
+        "6": {"coups": 1, "gorgees": 1}}},
+      "beerbattle": {"doses": {
+        "3": {"coups": 8, "gorgees": 1},
+        "4": {"coups": 7, "gorgees": 1},
+        "5": {"coups": 6, "gorgees": 1},
+        "6": {"coups": 5, "gorgees": 1},
+        "8": {"coups": 7, "gorgees": 2}}},
+      "menteur": {"doses": {
+        "2": {"clic": 0, "balle": 2},
+        "3": {"clic": 0, "balle": 3},
+        "5": {"clic": 0, "balle": 4},
+        "6": {"clic": 0, "balle": 3},
+        "8": {"clic": 1, "balle": 2}}},
+      "justepinte": {"manches": 15, "doses": {
+        "2": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 0, "fin_dernier": 1},
+        "5": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 1},
+        "6": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 2},
+        "7": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 0, "fin_dernier": 2},
+        "10": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 3}}},
+      "quidenous": {"manches": 15, "doses": {
+        "3": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 0},
+        "5": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 3},
+        "6": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 5},
+        "8": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 2},
+        "10": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}}},
+      "undercover": {"doses": {
+        "3": {"demasque": 2, "civil": 0, "accusateur": 0, "perdant": 1, "white": 1},
+        "4": {"demasque": 1, "civil": 0, "accusateur": 1, "perdant": 1, "white": 1},
+        "5": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 1, "white": 3},
+        "6": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 2, "white": 3},
+        "7": {"demasque": 3, "civil": 1, "accusateur": 1, "perdant": 3, "white": 4},
+        "8": {"demasque": 4, "civil": 2, "accusateur": 1, "perdant": 3, "white": 5},
+        "10": {"demasque": 5, "civil": 2, "accusateur": 3, "perdant": 5, "white": 7}}},
+      "mime": {"mots": 20, "doses": {
+        "4": {"manche_max": 4, "faute": 1},
+        "5": {"manche_max": 6, "faute": 1},
+        "6": {"manche_max": 5, "faute": 1},
+        "7": {"manche_max": 5, "faute": 2},
+        "8": {"manche_max": 6, "faute": 2},
+        "10": {"manche_max": 10, "faute": 3}}}
     }},
-    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
-      "kinito": {"doses": {"pourcent": 34, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0}},
-      "buckshot": {"doses": {"coups": 1, "gorgees": 2}},
-      "beerbattle": {"doses": {"coups": 2, "gorgees": 1}},
-      "menteur": {"doses": {"clic": 2, "balle": 4}},
-      "justepinte": {"manches": 15, "doses": {"dernier": 3, "avant_dernier": 1, "sans_reponse": 3, "mille_distribue": 3, "fin_dernier": 4}},
-      "quidenous": {"manches": 15, "doses": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
-      "undercover": {"doses": {"demasque": 4, "civil": 2, "accusateur": 3, "perdant": 4, "white": 6}},
-      "mime": {"mots": 20, "doses": {"manche_max": 12, "faute": 2}}
+      "kinito": {"doses": {
+        "2": {"pourcent": 12, "cul_sec": 4, "cinquante_et_un": 0, "pari": 0},
+        "3": {"pourcent": 19, "cul_sec": 6, "cinquante_et_un": 0, "pari": 0},
+        "4": {"pourcent": 19, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0},
+        "5": {"pourcent": 32, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0},
+        "6": {"pourcent": 43, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0},
+        "7": {"pourcent": 50, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0}}},
+      "buckshot": {"doses": {
+        "2": {"coups": 3, "gorgees": 2},
+        "3": {"coups": 1, "gorgees": 1},
+        "4": {"coups": 2, "gorgees": 3},
+        "6": {"coups": 1, "gorgees": 2}}},
+      "beerbattle": {"doses": {
+        "3": {"coups": 4, "gorgees": 1},
+        "4": {"coups": 3, "gorgees": 1},
+        "5": {"coups": 5, "gorgees": 2},
+        "6": {"coups": 2, "gorgees": 1},
+        "8": {"coups": 3, "gorgees": 2}}},
+      "menteur": {"doses": {
+        "2": {"clic": 1, "balle": 2},
+        "3": {"clic": 1, "balle": 3},
+        "4": {"clic": 1, "balle": 5},
+        "5": {"clic": 2, "balle": 4},
+        "7": {"clic": 2, "balle": 5},
+        "8": {"clic": 2, "balle": 6}}},
+      "justepinte": {"manches": 15, "doses": {
+        "2": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 1, "fin_dernier": 1},
+        "3": {"dernier": 1, "avant_dernier": 0, "sans_reponse": 1, "mille_distribue": 2, "fin_dernier": 2},
+        "4": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 2},
+        "5": {"dernier": 2, "avant_dernier": 0, "sans_reponse": 2, "mille_distribue": 2, "fin_dernier": 2},
+        "6": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 1, "fin_dernier": 2},
+        "7": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 2, "fin_dernier": 3},
+        "8": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 3, "fin_dernier": 3},
+        "10": {"dernier": 3, "avant_dernier": 1, "sans_reponse": 3, "mille_distribue": 3, "fin_dernier": 4}}},
+      "quidenous": {"manches": 15, "doses": {
+        "3": {"designe": 1, "mauvais_pari": 0, "sans_vote": 1, "jamais_distribue": 1, "fin_dernier": 5},
+        "4": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 4},
+        "5": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5},
+        "6": {"designe": 3, "mauvais_pari": 0, "sans_vote": 3, "jamais_distribue": 3, "fin_dernier": 5},
+        "7": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}}},
+      "undercover": {"doses": {
+        "3": {"demasque": 2, "civil": 0, "accusateur": 1, "perdant": 2, "white": 2},
+        "4": {"demasque": 3, "civil": 1, "accusateur": 2, "perdant": 2, "white": 4},
+        "5": {"demasque": 3, "civil": 2, "accusateur": 3, "perdant": 3, "white": 5},
+        "6": {"demasque": 4, "civil": 2, "accusateur": 3, "perdant": 4, "white": 6},
+        "7": {"demasque": 6, "civil": 3, "accusateur": 4, "perdant": 6, "white": 7},
+        "8": {"demasque": 6, "civil": 4, "accusateur": 4, "perdant": 6, "white": 7}}},
+      "mime": {"mots": 20, "doses": {
+        "4": {"manche_max": 10, "faute": 3},
+        "10": {"manche_max": 10, "faute": 2}}}
     }}
   }
 }

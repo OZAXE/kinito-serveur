@@ -200,12 +200,18 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
   Kinito : `pourcent` du tableau (0 = la difficulté), `cul_sec` et Cal 12 `balle` : 0 = un vrai cul sec.
-  Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 53, davantage à
-  4 joueurs qu'à 8. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+  Mesuré par bots (8 / 12 / 20 / 50 visées par personne et par heure, pauses comprises) , de 4 à 8
+  joueurs : 9 à 12 / 11 à 15 / 19 à 22 / 44 à 50. `doses` est rangé par taille de table (la plus grande qui ne dépasse pas le
+  nombre de présents, `pour_la_table`) : à 4, chacun est servi deux fois plus souvent qu'à 8, donc par plus petites doses. Hardcore : « quasiment une gorgée par minute » de jeu (Enzo), soit 50 par heure avec les pauses. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
+- Pièces : tout est multiple de `pas` (5), prix, gains, défis et mises. Un ex aequo touche la moyenne arrondie, une mise de 7 devient 5.
+  Pour changer un chiffre, garder un multiple de `pas`.
 - `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
 - Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
   sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
   10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
+- Choix du prochain jeu (phase `choix`, entre les vols et les mises, 15 s, config `choix`) : certaines pauses, la table vote, ou le dernier
+  ou le premier choisit entre trois jeux ; jamais à la première, toujours par vote pour le dernier jeu. Sans réponse, le hasard. L'objet
+  d'un jeu qui ne se jouera plus est échangé contre un objet qui sert partout.
 - Étoiles bonus : 2 critères tirés parmi ceux de `bonus_fin` à la fin (`stats` par joueur ; ceux d'un jeu viennent du champ `comptes` de son `X_rangs`) ; à trois ex aequo ou plus, le critère ne sort pas.
 - Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
 
@@ -974,7 +980,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
-node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60)
+node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
