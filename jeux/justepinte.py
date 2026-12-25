@@ -8,9 +8,9 @@ import time
 import suivi
 from justepinte import (
     JP_JOUEURS_MAX, JP_JOUEURS_MIN, jp_action, jp_arreter as jp_stopper, jp_etat_public, jp_expirer, jp_initialiser,
-    jp_prochaine_echeance,
+    jp_objet, jp_prochaine_echeance,
 )
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -143,3 +143,13 @@ async def jp_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _fourchette(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir jp_objet."""
+    evenements = jp_objet(salons[code_salon]["etat"], joueur["index"], time.time())
+    return await objets.appliquer(code_salon, evenements, jp_publier)
+
+
+objets.declarer("justepinte_fourchette", "justepinte", "La fourchette",
+                "Pendant une question, deux bornes autour de la bonne réponse, pour toi seul.", _fourchette, secret=True)

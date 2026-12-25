@@ -8,9 +8,9 @@ import time
 import suivi
 from quidenous import (
     QN_CONFIG, QN_JOUEURS_MAX, QN_JOUEURS_MIN, qn_action, qn_arreter as qn_stopper, qn_carte_perso, qn_etat_public, qn_expirer, qn_initialiser,
-    qn_prochaine_echeance,
+    qn_objet, qn_prochaine_echeance,
 )
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -175,3 +175,14 @@ async def qn_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _secours(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir qn_objet."""
+    evenements = qn_objet(salons[code_salon]["etat"], joueur["index"], cible, time.time())
+    return await objets.appliquer(code_salon, evenements, qn_publier)
+
+
+objets.declarer("quidenous_secours", "quidenous", "Roue de secours",
+                "Pendant un vote, un second pari sur la même carte : un seul bon suffit.", _secours,
+                cible=True, soi=True, secret=True)

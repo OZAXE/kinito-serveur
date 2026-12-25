@@ -57,3 +57,11 @@ def _index_vise(salon, cible):
 async def dire(joueur, texte):
     """Ce que l objet apprend a son joueur, et a lui seul."""
     await envoyer(joueur, {"type": "gs_objet_effet", "texte": texte})
+
+
+async def appliquer(code_salon, evenements, publier):
+    """Pour les jeux a moteur pur : la phrase du refus, ou None apres avoir publie les evenements."""
+    if evenements and evenements[0]["msg"]["type"] == "erreur":
+        return evenements[0]["msg"]["message"]
+    await publier(code_salon, evenements)
+    return None
