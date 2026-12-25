@@ -859,7 +859,7 @@ async def bb_temps_ecoule(code_salon, salon, forcer=False):
     mieux = min((rangs[i]["cle"] for i in en_lice), default=None)
     noms = [salon["joueurs"][i]["nom"] for i in en_lice if rangs[i]["cle"] == mieux]
     etat["phase"] = "fini"
-    etat["gagnant_nom"] = " et ".join(noms) or "Personne"
+    etat["gagnant_nom"] = " et ".join([", ".join(noms[:-1])] * (len(noms) > 1) + noms[-1:]) or "Personne"
     etat["temps_ecoule"] = True
     etat["message"] = "Temps écoulé : le verre le moins rempli gagne."
     await diffuser(code_salon, bb_etat_public(salon))
