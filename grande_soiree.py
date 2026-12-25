@@ -238,7 +238,7 @@ def _programme_valide(jeux, nb):
 def nouvelle(code, table, hote, t):
     return {
         "code": code, "table": table, "hote": hote, "cree": t, "version": 1, "phase": "attente",
-        "niveau": CONFIG["niveau_defaut"], "nb_jeux": CONFIG["nb_jeux_defaut"], "programme": [], "auto": True,
+        "niveau": CONFIG["niveau_defaut"], "nb_jeux": CONFIG["nb_jeux_defaut"], "nb_choisi": False, "programme": [], "auto": True,
         "numero": 0, "echeance": t + OUBLI, "attente": False, "j": {}, "ordre": [], "bots_ont_joue": False,
         "evenements": [], "evenement": None, "leader": None, "podium": None, "final": None, "journal": [],
         "resultats": [], "resultat": None, "fin_a": None, "arret": 0, "encore": False, "joues": 0,
@@ -582,11 +582,11 @@ def _donner_objets(etat, places, fond, lignes_jeu, lignes, rng):
         if lignes[k]["raison_objet"]:
             continue
         lignes[k]["raison_objet"] = raison
-        if len(etat["j"][k]["objets"]) >= c["poche"]:
-            lignes[k]["poche_pleine"] = True
-            continue
         objet = _tirer_objet(etat, rng)
-        etat["j"][k]["objets"].append(objet)
+        if len(etat["j"][k]["objets"]) >= c["poche"]:
+            lignes[k]["poche_pleine"] = True        # montre, mais perdu
+        else:
+            etat["j"][k]["objets"].append(objet)
         lignes[k]["objet"] = {"id": objet, "titre": _type(objet)["titre"], "jeu": _type(objet).get("jeu")}
 
 
@@ -718,11 +718,16 @@ def action(etat, nom, m, t, rng=random):
 def _action_hote(etat, nom, genre, m, t, rng):
     phase = etat["phase"]
     if genre == "gs_regler" and phase == "attente":
+        if isinstance(m.get("niveau"), str) and m["niveau"] in NIVEAUX and m["niveau"] != etat["niveau"]:
+            etat["niveau"] = m["niveau"]
+            # Un niveau ou l on boit beaucoup se joue plus court, sauf si l hote a choisi lui-meme.
+            nb = _niveau(etat).get("nb_jeux_defaut", CONFIG["nb_jeux_defaut"])
+            if not etat["nb_choisi"] and nb != etat["nb_jeux"]:
+                etat.update(nb_jeux=nb, auto=True)
         if m.get("nb_jeux") in CONFIG["nb_jeux"] and not isinstance(m["nb_jeux"], bool):
+            etat["nb_choisi"] = True
             if m["nb_jeux"] != etat["nb_jeux"]:
                 etat.update(nb_jeux=m["nb_jeux"], auto=True)
-        if isinstance(m.get("niveau"), str) and m["niveau"] in NIVEAUX:
-            etat["niveau"] = m["niveau"]
         if m.get("programme") is not None:
             if not _programme_valide(m["programme"], etat["nb_jeux"]):
                 return _refus(nom, f"Il faut {etat['nb_jeux']} jeux dans le programme.")
@@ -951,6 +956,7 @@ def vue_publique(etat, t):
         "type": "gs_etat", "phase": etat["phase"], "version": etat["version"], "hote": etat["hote"], "table": etat["table"],
         "niveau": etat["niveau"], "nb_jeux": etat["nb_jeux"], "numero": etat["numero"] + 1,
         "programme": [{"jeu": j, "titre": titre(j), "etat": etape(i), "equipes": _equipes(j)} for i, j in enumerate(etat["programme"])],
+        "avertissement": niveau.get("avertissement") if etat["phase"] == "attente" and etat["nb_jeux"] > niveau.get("nb_jeux_defaut", 99) else None,
         "secondes": _secondes(etat, t), "attente": etat["phase"] == "pause" and etat["attente"],
         "arret_demande": etat["phase"] == "jeu" and etat["arret"] > 0,
         "joueurs": [{"nom": p["nom"], "pieces": p["pieces"], "etoiles": p["etoiles"], "objets": len(p["objets"]) + p["caches"],

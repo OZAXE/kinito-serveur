@@ -47,6 +47,7 @@ jobs:
           - quidenous_essai.py 300
           - va_et_vient_essai.py
           - chaos_essai.py undercover,mime,quidenous,justepinte,loupgarou --g 10 --max 20
+          - objets_parole_essai.py
           - mime_essai.py 300
           - tournee_essai.py 300
           - direct_essai.py

@@ -94,15 +94,16 @@
       "undercover": {"doses": {"demasque": 2, "civil": 1, "accusateur": 1, "perdant": 2, "white": 3}},
       "mime": {"mots": 20, "doses": {"manche_max": 4, "faute": 1}}
     }},
-    "hardcore": {"titre": "Hardcore", "gorgees_heure": 35, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "jeux": {
-      "kinito": {"doses": {"pourcent": 27, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0}},
-      "buckshot": {"doses": {"coups": 2, "gorgees": 3}},
-      "beerbattle": {"doses": {"coups": 3, "gorgees": 1}},
-      "menteur": {"doses": {"clic": 1, "balle": 4}},
-      "justepinte": {"manches": 15, "doses": {"dernier": 2, "avant_dernier": 1, "sans_reponse": 2, "mille_distribue": 2, "fin_dernier": 4}},
-      "quidenous": {"manches": 15, "doses": {"designe": 2, "mauvais_pari": 0, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
-      "undercover": {"doses": {"demasque": 3, "civil": 2, "accusateur": 2, "perdant": 3, "white": 5}},
-      "mime": {"mots": 20, "doses": {"manche_max": 10, "faute": 2}}
+    "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 10, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
+                 "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
+      "kinito": {"doses": {"pourcent": 34, "cul_sec": 0, "cinquante_et_un": 0, "pari": 0}},
+      "buckshot": {"doses": {"coups": 1, "gorgees": 2}},
+      "beerbattle": {"doses": {"coups": 2, "gorgees": 1}},
+      "menteur": {"doses": {"clic": 2, "balle": 4}},
+      "justepinte": {"manches": 15, "doses": {"dernier": 3, "avant_dernier": 1, "sans_reponse": 3, "mille_distribue": 3, "fin_dernier": 4}},
+      "quidenous": {"manches": 15, "doses": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}},
+      "undercover": {"doses": {"demasque": 4, "civil": 2, "accusateur": 3, "perdant": 4, "white": 6}},
+      "mime": {"mots": 20, "doses": {"manche_max": 12, "faute": 2}}
     }}
   }
 }

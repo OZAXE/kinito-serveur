@@ -85,6 +85,26 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
       await tom.reload();
       verifier(!!await voit(tom, 'Jeu 2 sur 4'), 'un téléphone rechargé retrouve la pause');
     }
+    if (jeu === 3) {
+      const poche = (nom, champs) => fetch('http://127.0.0.1:8000/test/gs_poche/' + code + '/' + encodeURIComponent(nom) + '?' + new URLSearchParams(champs));
+      await poche('Enzo', { pieces: 200, etoiles: 0, objets: 'vol_pieces', evenement: 'pickpockets' });
+      await poche('Léa', { pieces: 12, etoiles: 1 });
+      // L'annonce passe quelques secondes en bandeau, hors de l'écran lu par voit().
+      const annonce = motif => attendreQue(() => lea.evaluate(m => new RegExp(m, 'i').test([...document.getElementById('grande-soiree').shadowRoot.children]
+        .filter(x => x.tagName !== 'STYLE').map(x => x.innerText).join(' ')), motif), 8000);
+      const feuille = async (bouton, ...choix) => {
+        await toucher(enzo, bouton);
+        for (const c of choix) { await attendre(450); await toucher(enzo, c); }
+      };
+      await feuille('^ *Étoile|Acheter', 'Acheter une étoile');
+      verifier(!!await annonce('Enzo achète une étoile'), 'une étoile achetée, la table le sait');
+      await feuille('^ *Étoile', 'Voler celle de Léa');
+      verifier(!!await annonce('Enzo vole une étoile à Léa'), 'une étoile volée pendant l\'événement');
+      await feuille('^ *Objets', 'Main dans la poche', 'Léa');
+      verifier(!!await annonce('Enzo vole \\d+ pièces? à Léa'), 'des pièces volées avec un objet');
+      await photo(lea, '5-vols');
+      await photo(enzo, '6-voleur');
+    }
     for (const p of tous) await toucher(p, 'prêt|sans miser');
     const pages = await attendreQue(async () => {
       const { jeu: enCours } = await (await fetch('http://127.0.0.1:8000/test/etat/' + code)).json();

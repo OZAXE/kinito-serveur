@@ -36,5 +36,12 @@
     "mille_distribue": 3,
     "fin_dernier": 3
   },
+  "fourchette": {
+    "_note": "Objet de Grande Soirée. Largeur des bornes : 'part' de la réponse, ou 'annees' pour une année. 'place' : où tombe la réponse entre les bornes (0 = en bas, 1 = en haut).",
+    "part": 0.8,
+    "annees": 30,
+    "ecart_min": 4,
+    "place": [0.15, 0.85]
+  },
   "valeur_max": 1000000000000
 }

@@ -5,8 +5,8 @@
   "mots": { "choix": [20, 30, 40], "defaut": 30, "grande_table": 13, "defaut_grande": 40 },
   "_abandon": "Quand il reste au plus tant de mots, celui qui joue peut en abandonner un : un mot introuvable empechait la manche de finir.",
   "abandon": { "restants_max": 3 },
-  "_delais": "equipes : choix des equipes ; pret : le joueur attendu doit lancer son tour ; absent : le meme delai si son telephone est deconnecte ; tour : temps pour faire deviner ; manche : bilan d une manche.",
-  "delais": { "equipes": 90, "pret": 40, "absent": 15, "tour": 40, "manche": 25 },
+  "_delais": "equipes : choix des equipes ; pret : le joueur attendu doit lancer son tour ; absent : le meme delai si son telephone est deconnecte ; tour : temps pour faire deviner ; manche : bilan d une manche ; rallonge : objet de Grande Soirée.",
+  "delais": { "equipes": 90, "pret": 40, "absent": 15, "tour": 40, "manche": 25, "rallonge": 10 },
   "_gorgees": "Fin de manche : l equipe derriere boit l ecart, au plus `manche_max`. faute : dire le mot interdit (ou parler pendant le mime).",
   "gorgees": { "manche_max": 3, "faute": 1 }
 }

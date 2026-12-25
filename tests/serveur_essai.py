@@ -392,6 +392,15 @@ if os.environ.get("ENQ_RAPIDE"):
     enquete.CONFIG["sabotage"]["delai_publication"] = [1, 2]
 
 
+@serveur.app.get("/test/gs_finir/{code}")
+async def gs_finir(code: str):
+    """Grande Soiree : le jeu en cours s arrete et se classe tout de suite."""
+    from jeux import classement
+    async with serveur.verrou(serveur.salons[code]):
+        await classement.forcer(code)
+    return {"ok": True}
+
+
 @serveur.app.get("/test/pe/{code}/{nom}/{n}")
 async def crediter(code: str, nom: str, n: int):
     soiree = serveur.soiree_de(code)
@@ -455,8 +464,8 @@ async def bots(code: str, tours: int):
 
 
 @serveur.app.get("/test/gs_poche/{code}/{nom}")
-async def gs_poche(code: str, nom: str, objets: str = ""):
-    """Grande Soiree : remplit la poche d un joueur (identifiants separes par des virgules)."""
+async def gs_poche(code: str, nom: str, objets: str = "", pieces: int = -1, etoiles: int = -1, evenement: str = ""):
+    """Grande Soiree : la poche d un joueur (objets separes par des virgules), ses pieces, ses etoiles, l evenement."""
     import grande_soiree
     soiree = serveur.soiree_de(code)
     couche = serveur.couches.get(soiree, {}).get("gs")
@@ -465,6 +474,11 @@ async def gs_poche(code: str, nom: str, objets: str = ""):
     async with serveur.verrou_soiree(soiree):
         p = couche.etat["j"][grande_soiree.cle(nom)]
         p["objets"], p["objet"] = [x for x in objets.split(",") if x], None
+        if pieces >= 0:
+            p["pieces"] = pieces
+        if etoiles >= 0:
+            p["etoiles"] = etoiles
+        couche.etat["evenement"] = evenement or couche.etat["evenement"]
         couche.etat["version"] += 1
         await couche._montrer(serveur._contexte(soiree, couche))
     return {"ok": True}

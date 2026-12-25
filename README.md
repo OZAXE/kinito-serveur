@@ -201,6 +201,9 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   Mesuré par bots (8 / 12 / 20 / 35 visées par personne et par heure, pauses comprises) : environ 10 / 14 / 24 / 40, davantage à
   4 joueurs qu'à 8. `python tests/soiree_rythme.py` le revérifie, `python tests/soiree_equilibre.py` vérifie pièces et étoiles.
 - `"rejouer": true` : un jeu fini avec au moins `rejouer_min` secondes d'avance est relancé, et les places s'additionnent.
+- Objets des jeux de parole : La fourchette (Juste Pinte, deux bornes pour soi seul), Roue de secours (Qui de nous, second pari
+  sur la carte), Encore un mot (Undercover, un joueur redonne un indice avant le vote, rien sur les rôles) et Rallonge (Mime,
+  10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
 - Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
 
 ## Bots du mode test (pseudo Admin01)
@@ -926,6 +929,7 @@ python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et cla
 python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
 python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
 python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
+python tests/objets_parole_essai.py      # Grande Soirée : objets de Juste Pinte, Qui de nous, Undercover et Mime, règles puis vrai serveur
 python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape

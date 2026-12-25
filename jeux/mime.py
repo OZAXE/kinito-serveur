@@ -7,9 +7,9 @@ import time
 
 from mime import (
     MM_EQUIPES, MM_JOUEURS_MAX, MM_JOUEURS_MIN, mm_action, mm_arreter as mm_stopper, mm_etat_public, mm_expirer,
-    mm_initialiser, mm_prochaine_echeance,
+    mm_initialiser, mm_objet, mm_prochaine_echeance,
 )
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     bt_envoyer_prive, diffuser, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -142,3 +142,13 @@ async def mm_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _rallonge(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir mm_objet."""
+    evenements = mm_objet(salons[code_salon]["etat"], joueur["index"], time.time())
+    return await objets.appliquer(code_salon, evenements, mm_publier)
+
+
+objets.declarer("mime_rallonge", "mime", "Rallonge",
+                "Pendant un tour de ton équipe, 10 secondes de plus au chrono.", _rallonge)

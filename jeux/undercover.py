@@ -7,9 +7,9 @@ import time
 
 from undercover import (
     UC_JOUEURS_MAX, UC_JOUEURS_MIN, uc_action, uc_ajouter_joueur, uc_arreter as uc_stopper, uc_etat_public,
-    uc_expirer, uc_initialiser, uc_mot, uc_prochaine_echeance,
+    uc_expirer, uc_initialiser, uc_mot, uc_objet, uc_prochaine_echeance,
 )
-from jeux import classement
+from jeux import classement, objets
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
     salons, signaler, verrou,
@@ -158,3 +158,13 @@ async def uc_traiter(code_salon, joueur, message):
     else:
         for e in evenements:
             await bt_envoyer_prive(salon, e["a"], e["msg"])
+
+
+async def _encore(code_salon, joueur, cible):
+    """Objet de Grande Soiree : voir uc_objet."""
+    evenements = uc_objet(salons[code_salon]["etat"], joueur["index"], cible, time.time())
+    return await objets.appliquer(code_salon, evenements, uc_publier)
+
+
+objets.declarer("undercover_encore", "undercover", "Encore un mot",
+                "Pendant les indices, un joueur doit en redonner un avant le vote.", _encore, cible=True)
