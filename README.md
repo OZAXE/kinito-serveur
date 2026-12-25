@@ -24,7 +24,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dictionnaire lu par `bombe_mots.py`), `petitbac.py` (Le Petit Bac du
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
-  `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`),
+  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -767,6 +768,30 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Équilibre : `bourse_essai.py` compare cinq façons de jouer et la part de mensonges, à relancer si un chiffre change.
 - Grande Soirée : objet `bourse_carnet` (un tuyau de plus), exploits : tout vendre juste avant un krach, ou 60 € en une séance.
 
+## Le Casse (braquer ensemble, puis se partager le butin, préfixe `ca_`)
+
+- 3 à 12 joueurs, page `casse-3d-jeu.html`, identifiant `casse`. Chiffres, cibles, rôles et objectifs dans `casse_config.json`.
+- `ca_demarrer` : `coups` (3, 4 ou 6 ; défaut 6, environ une demi-heure ; 3 en Grande Soirée, environ un quart d'heure).
+- Phases (`ca_etat.phase`) : pour chaque coup, trois fois `salle` puis `obstacles`, ensuite `fouille` et `verdict` si quelqu'un
+  s'est servi, `partage` et `mains` jusqu'à ce que la table soit vide ou que la police arrive, `bilan`, puis `fin` (`final`).
+  `attente` s'il reste moins de deux présents.
+- Actions : `ca_placer` (`obstacle`), `ca_choisir` (`choix` : `bosser` ou `servir`), `ca_montrer` (`cible` : un joueur à la
+  fouille, un lot au partage, -1 pour personne ou rien), `ca_suivant`.
+- Salle : la force d'un obstacle est secrète, chacun en connaît un morceau et le dit à voix haute. Un rôle compte double sur
+  son obstacle, le guetteur repère un obstacle de plus. Obstacle raté : le lot est perdu, la police avance d'un cran.
+- Bosser rapporte toujours une brique, même si le coup rate. Se servir en met trois en poche et retire une force à l'équipe : la
+  table voit où ça a volé, jamais qui.
+- Fouille : deux voix au moins. Coupable : ses poches reviennent sur la table, il boit et regarde le premier tour du partage.
+  Innocent : il touche trois briques et ses accusateurs boivent.
+- Partage : seul sur un lot, on l'emporte ; à plusieurs, celui qui a le moins ; à égalité, bagarre, et la police avance.
+- Police au complet avant le partage : coup raté, seul le salaire est payé, donc le classement reste ouvert.
+- Classement : briques, puis fois au boulot, puis moins de gorgées.
+- Secret : objectif, forces repérées, choix et poches ne partent qu'à leur joueur (`ca_prive`). Les objectifs se dévoilent au bilan,
+  une fois jugés.
+- Équilibre : `casse_essai.py` compare les façons de jouer, à relancer si un chiffre change.
+- Grande Soirée : objet `casse_plans` (les plans du bâtiment : toutes les forces de la salle), exploits : 16 briques en un coup, ou
+  trois objectifs remplis. Étoile bonus « Les doigts de fée ».
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1119,6 +1144,7 @@ python tests/poste_essai.py 150           # Le Poste-frontière : rôles, secret
 python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
 python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
 python tests/bourse_essai.py 300         # La Bourse du comptoir : ordres, rumeurs, krach, non-fuite des tuyaux, et l'équilibre (personne ne s'envole, mentir se dose)
+python tests/casse_essai.py 300          # Le Casse : salles, fouille, partage, objectifs, non-fuite, et l'équilibre (se servir toujours ne paie pas, se parler paie)
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1172,6 +1198,7 @@ node tests/poste_navigateur.js [captures]  # Le Poste-frontière : 7 téléphone
 node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
 node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
 node tests/bourse_navigateur.js [captures] # La Bourse du comptoir : 4 puis 5 téléphones, tuyaux secrets, ordres, rumeur, krach annoncé, Rejouer
+node tests/casse_navigateur.js [captures] # Le Casse : 4 puis 5 téléphones, objectifs secrets, fouille, bagarre au partage, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
