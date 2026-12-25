@@ -5,6 +5,8 @@ import asyncio
 import random
 
 import paris
+import suivi
+from jeux import classement
 from jeux.table import (
     asseoir_spectateurs, diffuser, envoyer, envoyer_indices, personne_a_table, salons, signaler, verrou,
 )
@@ -186,6 +188,7 @@ def bb_plateau_vide(etat):
 def bb_appliquer_gorgees(etat, cible, nombre):
     """Ajoute des gorgees a un joueur, l elimine si 20 atteint."""
     etat["verres"][cible] += nombre
+    suivi.noter(etat, "bues", cible, nombre)
     if etat["verres"][cible] >= BB_VERRE_MAX:
         etat["verres"][cible] = BB_VERRE_MAX
         etat["elimine"][cible] = True
@@ -219,7 +222,11 @@ async def bb_annoncer_coup(code_salon, salon, diffuser, auteur, cible, gorgees, 
         "gros": gorgees >= BB_GROS_COUP,
         "ko": salon["etat"]["elimine"][cible],
     })
+    if auteur is not None and auteur != cible:
+        suivi.noter(salon["etat"], "servies", auteur, gorgees)
+        suivi.noter(salon["etat"], "sorties", auteur, 1 if salon["etat"]["elimine"][cible] else 0)
     if salon["etat"]["elimine"][cible]:
+        suivi.sortir(salon["etat"], [cible])
         resultat = paris.resoudre(salon["etat"]["paris"], [cible])
         if resultat:
             await diffuser(code_salon, {"type": "bb_paris_resultat", **resultat})
@@ -271,6 +278,7 @@ def bb_etat_public(salon):
         "gorgees_tournee": BB_GORGEES_TOURNEE,
         "paris": etat["paris"],
         "partis": [i in bb_absents(salon) for i in range(etat["nb_joueurs"])],
+        "temps_ecoule": etat.get("temps_ecoule", False),     # Grande Soiree : plusieurs joueurs encore debout
         "message": etat.get("message", ""),
     }
  
@@ -655,9 +663,20 @@ async def bb_finir_tour(code_salon, salon, diffuser):
     if all(t >= BB_TOURS_AVANT_TOURNEE for i, t in enumerate(etat["tours"])
            if not etat["elimine"][i] and i not in absents):
         etat["derniere_tournee"] = True
+    bb_passer_la_main(salon, absents)
+    return texte
+
+
+def bb_passer_la_main(salon, absents):
+    """Au joueur suivant. Quand la main repasse par le debut de la table, un tour de table est fini."""
+    etat = salon["etat"]
+    avant = etat["joueur_courant"]
     bb_joueur_suivant(etat, absents)
     etat["action_faite"] = False
-    return texte
+    if suivi.actif(etat):
+        etat["suivi"]["tour_fini"] = etat["joueur_courant"] <= avant
+        if etat["suivi"]["tour_fini"]:
+            suivi.ronde(etat, absents, [i for i, x in enumerate(etat["elimine"]) if x])
 
 
 def bb_joueur_suivant(etat, absents=()):
@@ -741,7 +760,7 @@ async def bb_joueur_parti(code_salon, index):
     if message is not None:
         etat["message"] = salon["joueurs"][index]["nom"] + " est parti : " + message
     await diffuser(code_salon, bb_etat_public(salon))
-    if message is None:
+    if message is None or await bb_temps_ecoule(code_salon, salon):
         return
     await bb_envoyer_mains(code_salon, salons)
  
@@ -763,8 +782,7 @@ def bb_debloquer(salon):
         bb_avancer_placement(salon)
         return "il est placé d'office."
     if etat["phase"] == "jeu" and etat["joueur_courant"] in absents:
-        bb_joueur_suivant(etat, absents)
-        etat["action_faite"] = False
+        bb_passer_la_main(salon, absents)
         return "son tour passe."
     return None
 
@@ -814,6 +832,8 @@ async def bb_verifier_victoire(code_salon, salons, diffuser):
     if len(survivants) <= 1:
         await bb_declarer_vainqueur(code_salon, salon, survivants[0] if survivants else None)
         return True
+    if await bb_temps_ecoule(code_salon, salon):
+        return True
     # Une elimination peut laisser un seul present face a des absents, ou plus
     # personne en lice a table : sans ce delai, la partie ne finissait jamais.
     # Deja en route, il n est pas rearme : chaque coup le repousserait.
@@ -822,15 +842,72 @@ async def bb_verifier_victoire(code_salon, salons, diffuser):
     return False
 
 
+async def bb_temps_ecoule(code_salon, salon, forcer=False):
+    """
+    Grande Soiree : le temps est ecoule et le tour de table est fini (chacun a
+    joue autant). Les verres les moins remplis gagnent. Vrai si la partie s arrete.
+    """
+    etat = salon["etat"]
+    if etat["phase"] == "fini" or not suivi.arret_demande(etat):
+        return False
+    if not forcer and not (etat["phase"] == "jeu" and etat["suivi"].get("tour_fini") and not etat["action_faite"]):
+        return False
+    annuler_bb_seul(salon)
+    absents = bb_absents(salon)
+    en_lice = [i for i, x in enumerate(etat["elimine"]) if not x and i not in absents]
+    rangs = bb_rangs(etat)
+    mieux = min((rangs[i]["cle"] for i in en_lice), default=None)
+    noms = [salon["joueurs"][i]["nom"] for i in en_lice if rangs[i]["cle"] == mieux]
+    etat["phase"] = "fini"
+    etat["gagnant_nom"] = " et ".join(noms) or "Personne"
+    etat["temps_ecoule"] = True
+    etat["message"] = "Temps écoulé : le verre le moins rempli gagne."
+    await diffuser(code_salon, bb_etat_public(salon))
+    await diffuser(code_salon, {"type": "bb_victoire", "gagnant": etat["gagnant_nom"]})
+    await signaler(code_salon, "beerbattle", "victoire", gagnants=noms)
+    await classement.cloturer(code_salon)
+    return True
+
+
+async def bb_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule : on finit le tour de table en cours."""
+    await bb_temps_ecoule(code_salon, salons[code_salon], forcer)
+
+
+def bb_rangs(etat):
+    """
+    Grande Soiree : le vainqueur, puis ceux qui sont en lice (le verre le moins
+    rempli, puis le plus de gorgees servies), puis les elimines, le dernier sorti devant.
+    """
+    rangs = {}
+    for i in range(etat["nb_joueurs"]):
+        k = suivi.ordre_sortie(etat, i)
+        servies, sorties = suivi.lire(etat, "servies", i), suivi.lire(etat, "sorties", i)
+        if i == etat["suivi"].get("vainqueur"):
+            cle, detail = (0,), "Dernier debout"
+        elif k is None:
+            cle = (1, etat["verres"][i], -servies)
+            detail = f"Encore debout, verre à {etat['verres'][i]}, {classement.nombre(servies, 'servie', 'servies')}"
+        else:
+            cle = (2, -k)
+            detail = "Premier éliminé" if k == 0 else f"{classement.ordinal(k + 1)} éliminé"
+        rangs[i] = {"cle": cle, "detail": detail, "gorgees": suivi.lire(etat, "bues", i),
+                    "exploit": f"{sorties} joueurs éliminés" if sorties >= 2 else None}
+    return rangs
+
+
 async def bb_declarer_vainqueur(code_salon, salon, gagnant):
     etat = salon["etat"]
     annuler_bb_seul(salon)
+    if gagnant is not None and suivi.actif(etat):
+        etat["suivi"]["vainqueur"] = gagnant
     nom = salon["joueurs"][gagnant]["nom"] if gagnant is not None else "Personne"
     etat["phase"] = "fini"
     etat["gagnant_nom"] = nom
     await diffuser(code_salon, {"type": "bb_victoire", "gagnant": nom})
     await signaler(code_salon, "beerbattle", "victoire",
                    gagnants=[nom] if gagnant is not None else [])
+    await classement.cloturer(code_salon)
 
 
 # --- Seul present ---

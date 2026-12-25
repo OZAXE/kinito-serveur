@@ -5,10 +5,12 @@ Les regles sont dans menteur.py, a la racine.
 import asyncio
 import time
 
+import suivi
 from menteur import (
-    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_etat_public, mt_expirer,
-    mt_initialiser, mt_main, mt_prochaine_echeance,
+    MT_JOUEURS_MAX, MT_JOUEURS_MIN, mt_action, mt_ajouter_joueur, mt_arreter as mt_stopper, mt_cle, mt_etat_public,
+    mt_expirer, mt_initialiser, mt_main, mt_prochaine_echeance,
 )
+from jeux import classement
 from jeux.table import (
     asseoir_spectateurs, bt_envoyer_prive, diffuser, envoyer, envoyer_indices, personne_a_table,
     salons, signaler, verrou,
@@ -52,6 +54,9 @@ def mt_asseoir(salon):
     etat = salon["etat"]
     if etat["phase"] != "revelation":
         return False
+    # Grande Soiree : arrive apres une elimination, il serait classe devant sans avoir joue.
+    if suivi.actif(etat) and not all(etat["vivants"]):
+        return False
     # Un absent encore en vie recoit des cartes : sa place compte aussi.
     absents = sum(1 for v, p in zip(etat["vivants"], etat["partis"]) if v and p)
     return asseoir_spectateurs(salon, MT_JOUEURS_MAX - absents, mt_ajouter_joueur)
@@ -81,6 +86,28 @@ async def mt_publier(code_salon, evenements):
         noms = [j["nom"] for j in salon["joueurs"]]
         await signaler(code_salon, "menteur", "victoire",
                        gagnants=[noms[g]] if g is not None and g < len(noms) else [])
+        await classement.cloturer(code_salon)
+
+
+async def mt_arreter(code_salon, forcer=False):
+    """Grande Soiree, temps ecoule."""
+    await classement.appliquer(code_salon, mt_stopper, mt_publier, forcer)
+
+
+def mt_rangs(etat):
+    """Grande Soiree : voir mt_cle."""
+    rangs = {}
+    for i in range(etat["nb_joueurs"]):
+        cle, duels = mt_cle(etat, i), suivi.lire(etat, "duels", i)
+        if cle[0] == 0:
+            detail = (f"En vie, {classement.nombre(etat['tirs'][i], 'tir', 'tirs')}, "
+                      f"{classement.nombre(duels, 'duel gagné', 'duels gagnés')}")
+        else:
+            detail = "Premier à tomber" if cle[1] == 0 else f"{classement.ordinal(1 - cle[1])} à tomber"
+        rangs[i] = {"cle": cle, "detail": detail,
+                    "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] else classement.CUL_SEC),
+                    "exploit": f"{duels} duels gagnés" if duels >= 3 else None}
+    return rangs
 
 
 def mt_programmer(code_salon):
