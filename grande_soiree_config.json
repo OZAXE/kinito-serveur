@@ -89,7 +89,8 @@
       "encheres": {"titre": "La grande gueule", "texte": "Le plus d'enchères réussies aux Enchères"},
       "petitbac": {"titre": "L'original", "texte": "Le plus de réponses uniques au Petit Bac"},
       "pacte": {"titre": "Le Judas", "texte": "Le plus de trahisons réussies au Pacte"},
-      "eclair": {"titre": "Le touche-à-tout", "texte": "Le plus d'épreuves gagnées aux Épreuves éclair"}
+      "eclair": {"titre": "Le touche-à-tout", "texte": "Le plus d'épreuves gagnées aux Épreuves éclair"},
+      "bourse": {"titre": "Le délit d'initié", "texte": "Le plus de joueurs bernés à la Bourse du comptoir"}
     }
   },
   "jeux": {
@@ -106,7 +107,8 @@
     "encheres": {"rythme": "calme", "equipes": false, "finale": true},
     "petitbac": {"rythme": "calme", "equipes": false, "finale": true},
     "pacte": {"rythme": "calme", "equipes": false, "finale": true},
-    "eclair": {"rythme": "calme", "equipes": false, "finale": true}
+    "eclair": {"rythme": "calme", "equipes": false, "finale": true},
+    "bourse": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -166,7 +168,9 @@
         "2": {"dernier": 0, "manche": 1},
         "4": {"dernier": 0, "manche": 2},
         "6": {"dernier": 0, "manche": 3},
-        "8": {"dernier": 0, "manche": 4}}}
+        "8": {"dernier": 0, "manche": 4}}},
+      "bourse": {"seances": 12, "doses": {
+        "3": {"berne": 0, "menteur": 0, "krach": 2, "renfloue": 1, "fin_dernier": 1}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -241,7 +245,13 @@
         "4": {"dernier": 0, "manche": 3},
         "5": {"dernier": 0, "manche": 4},
         "7": {"dernier": 1, "manche": 0},
-        "8": {"dernier": 1, "manche": 1}}}
+        "8": {"dernier": 1, "manche": 1}}},
+      "bourse": {"seances": 12, "doses": {
+        "3": {"berne": 1, "menteur": 0, "krach": 2, "renfloue": 0, "fin_dernier": 2},
+        "5": {"berne": 1, "menteur": 0, "krach": 2, "renfloue": 1, "fin_dernier": 2},
+        "6": {"berne": 1, "menteur": 0, "krach": 1, "renfloue": 1, "fin_dernier": 2},
+        "8": {"berne": 1, "menteur": 0, "krach": 2, "renfloue": 1, "fin_dernier": 1},
+        "10": {"berne": 1, "menteur": 0, "krach": 1, "renfloue": 1, "fin_dernier": 2}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -326,7 +336,13 @@
         "4": {"dernier": 1, "manche": 0},
         "5": {"dernier": 1, "manche": 2},
         "7": {"dernier": 1, "manche": 4},
-        "8": {"dernier": 1, "manche": 5}}}
+        "8": {"dernier": 1, "manche": 5}}},
+      "bourse": {"seances": 12, "doses": {
+        "3": {"berne": 0, "menteur": 1, "krach": 2, "renfloue": 1, "fin_dernier": 2},
+        "5": {"berne": 1, "menteur": 1, "krach": 2, "renfloue": 1, "fin_dernier": 3},
+        "6": {"berne": 1, "menteur": 1, "krach": 1, "renfloue": 1, "fin_dernier": 3},
+        "8": {"berne": 1, "menteur": 1, "krach": 2, "renfloue": 1, "fin_dernier": 3},
+        "10": {"berne": 1, "menteur": 1, "krach": 2, "renfloue": 1, "fin_dernier": 2}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -419,7 +435,14 @@
         "5": {"dernier": 2, "manche": 4},
         "6": {"dernier": 3, "manche": 1},
         "7": {"dernier": 3, "manche": 5},
-        "8": {"dernier": 4, "manche": 1}}}
+        "8": {"dernier": 4, "manche": 1}}},
+      "bourse": {"seances": 12, "doses": {
+        "3": {"berne": 3, "menteur": 2, "krach": 5, "renfloue": 2, "fin_dernier": 4},
+        "4": {"berne": 2, "menteur": 3, "krach": 3, "renfloue": 2, "fin_dernier": 4},
+        "5": {"berne": 3, "menteur": 3, "krach": 5, "renfloue": 2, "fin_dernier": 4},
+        "6": {"berne": 2, "menteur": 2, "krach": 5, "renfloue": 2, "fin_dernier": 3},
+        "8": {"berne": 2, "menteur": 3, "krach": 5, "renfloue": 2, "fin_dernier": 4},
+        "10": {"berne": 3, "menteur": 2, "krach": 4, "renfloue": 2, "fin_dernier": 4}}}
     }}
   }
 }

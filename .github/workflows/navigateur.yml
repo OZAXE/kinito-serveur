@@ -36,7 +36,8 @@ jobs:
                encheres_navigateur,
                petitbac_navigateur,
                pacte_navigateur,
-               eclair_navigateur]
+               eclair_navigateur,
+               bourse_navigateur]
     steps:
       - uses: actions/checkout@v5
       - name: Site publié (table-de-jeu, main)

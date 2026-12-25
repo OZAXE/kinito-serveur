@@ -33,6 +33,7 @@ JEUX_CLASSES = {
     "petitbac": ("petitbac", "pb", False),
     "pacte": ("pacte", "pa", False),
     "eclair": ("eclair", "ec", False),
+    "bourse": ("bourse", "br", False),
 }
 
 _fin = None

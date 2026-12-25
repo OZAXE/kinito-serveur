@@ -1335,3 +1335,52 @@ def cerveau_eclair(etat, i, mem):
     if etat["phase"] in ("presentation", "resultats") and not etat["suivants"][i]:
         return lent({"type": "ec_suivant"}, 3.0, 7.0)
     return None
+
+
+# =============================================================
+# LA BOURSE DU COMPTOIR (acheter, vendre, mentir)
+# Le bot lit ce qu il verrait a l ecran : les cours, la surchauffe, SON tuyau, les
+# rumeurs et la reputation de leurs auteurs. Jamais le mouvement a venir.
+# =============================================================
+@jeu("bourse")
+def cerveau_bourse(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "br_suivant"}, 4.0, 8.0)
+    if etat["phase"] != "marche" or etat["valides"][i]:
+        return None
+    if mem.get("br_seance") != etat["seance"]:
+        mem.update(br_seance=etat["seance"], br_parle=random.random() < 0.6)
+    tuyaux = etat["tuyaux"].get(str(i), [])
+    if mem["br_parle"] and tuyaux and not any(r["joueur"] == i for r in etat["rumeurs"]):
+        t = tuyaux[0]
+        sens, boisson = t["sens"], t["boisson"]
+        if random.random() < 0.4:            # il ment
+            sens = {"monte": "baisse", "baisse": "monte", "krach": "monte"}[sens]
+            boisson = random.randrange(len(etat["prix"])) if boisson is None else boisson
+        return lent({"type": "br_rumeur", "sens": sens, "boisson": boisson}, 4.0, 12.0)
+    if str(i) not in etat["ordres"]:
+        return lent({"type": "br_ordres", "cave": _br_cave(etat, i, tuyaux)}, 5.0, 14.0)
+    return lent({"type": "br_valider"}, 2.0, 5.0)
+
+
+def _br_cave(etat, i, tuyaux):
+    prix, risque = etat["prix"], etat["chaleur"] / 100
+    if any(t["sens"] == "krach" for t in tuyaux):
+        return [0] * len(prix)
+    note = [(12 - p) * 0.15 - risque * p / 2 + random.uniform(-0.8, 0.8) for p in prix]
+    for t in tuyaux:
+        note[t["boisson"]] += 4 if t["sens"] == "monte" else -5
+    for r in etat["rumeurs"]:
+        j = r["joueur"]
+        if j != i and r["boisson"] is not None:
+            confiance = (etat["vraies"][j] + 1) / (etat["vraies"][j] + etat["fausses"][j] + 2)
+            note[r["boisson"]] += (4 * confiance - 1.4) * (1 if r["sens"] == "monte" else -1)
+    cave = [0] * len(prix)
+    argent = etat["argent"][i] + sum(q * p for q, p in zip(etat["cave"][i], prix))
+    for b in sorted(range(len(prix)), key=lambda b: -note[b]):
+        while note[b] > 0.3 and sum(cave) < 10 and argent >= prix[b]:
+            cave[b] += 1
+            argent -= prix[b]
+    return cave

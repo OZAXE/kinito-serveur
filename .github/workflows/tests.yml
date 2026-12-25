@@ -63,6 +63,7 @@ jobs:
           - petitbac_essai.py 300
           - pacte_essai.py 300
           - eclair_essai.py 300
+          - bourse_essai.py 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

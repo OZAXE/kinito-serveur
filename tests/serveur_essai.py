@@ -134,6 +134,10 @@ async def etat(code: str):
         # Epreuves eclair : l epreuve, les points et les scores en cours.
         "ec": {k: e.get(k) for k in ("epreuve", "nb_epreuves", "points", "gorgees", "minijeu", "scores", "doubles", "resultat", "final")}
               if salon.get("jeu") == "eclair" else None,
+        # La Bourse du comptoir : les tuyaux, les cours a venir et les ordres, pour verifier que rien ne fuit.
+        "br": {k: e.get(k) for k in ("seance", "nb_seances", "prix", "mouvements", "krach", "tuyaux", "ordres", "argent", "cave",
+                                     "fortunes", "rumeurs", "chaleur", "valides", "suivants", "gorgees", "cloture", "actu", "final")}
+              if salon.get("jeu") == "bourse" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),

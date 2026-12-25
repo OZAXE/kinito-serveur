@@ -1,0 +1,50 @@
+{
+  "_note": "La Bourse du comptoir : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/bourse_essai.py, « equilibre »). Durées en secondes, prix en euros.",
+  "joueurs": {"min": 3, "max": 12},
+  "seances": {"defaut": 20, "choix": [8, 12, 20]},
+  "delais": {
+    "marche": 55,
+    "premier": 35,
+    "scelle": 3,
+    "cloture": 8,
+    "bilan": 20,
+    "absent": 3,
+    "retour": 10,
+    "attente": 60
+  },
+  "boissons": [
+    {"id": "biere", "titre": "Bière", "le": "La bière", "icone": "🍺", "prix": 8},
+    {"id": "vin", "titre": "Vin", "le": "Le vin", "icone": "🍷", "prix": 10},
+    {"id": "rhum", "titre": "Rhum", "le": "Le rhum", "icone": "🏴‍☠️", "prix": 10},
+    {"id": "tequila", "titre": "Tequila", "le": "La tequila", "icone": "🌵", "prix": 12},
+    {"id": "whisky", "titre": "Whisky", "le": "Le whisky", "icone": "🥃", "prix": 12},
+    {"id": "champagne", "titre": "Champagne", "le": "Le champagne", "icone": "🍾", "prix": 14}
+  ],
+  "argent": 100,
+  "cave": 10,
+  "prix": {"min": 2, "max": 40, "normal": 12},
+  "mouvements": {"petit": 1, "moyen": 3, "gros": 5, "poids": [3, 4, 3], "rappel": 0.03, "bord": 0.15},
+  "pression": {"bouteilles": 1, "max": 2},
+  "chaleur": {"debut": 3, "par_seance": 3, "par_bouteille": 2, "max": 60, "inities_des": 5},
+  "commission": {"vraie": 2, "fausse": 10},
+  "plancher": 50,
+  "exploit": 60,
+  "actus": {
+    "tous_les": 3,
+    "remise": 4,
+    "types": [
+      {"id": "double", "titre": "Fuite générale", "texte": "Tout le monde reçoit deux tuyaux."},
+      {"id": "happy", "titre": "Happy hour", "texte": "Une boisson est bradée, à cette séance seulement."},
+      {"id": "folle", "titre": "Séance folle", "texte": "Les cours bougent deux fois plus."},
+      {"id": "muet", "titre": "Silence en salle", "texte": "Interdit de parler : seules les rumeurs circulent."},
+      {"id": "pub", "titre": "Tout le monde écoute", "texte": "Chaque joueur qui suit ta rumeur te rapporte le double."}
+    ]
+  },
+  "gorgees": {
+    "berne": 1,
+    "menteur": 1,
+    "krach": 2,
+    "renfloue": 1,
+    "fin_dernier": 3
+  }
+}
