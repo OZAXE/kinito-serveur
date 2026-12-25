@@ -25,7 +25,7 @@ jobs:
                tournee_ensemble_navigateur,
                suivre_navigateur,
                blocages_navigateur, blocages_tables_navigateur,
-               direct_navigateur,
+               direct_navigateur, grande_soiree_navigateur,
                a_toi_navigateur, echanges_navigateur,
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
                justepinte_navigateur, quidenous_navigateur, mime_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur, casino_navigateur, navigateur, soiree_navigateur, enquete_navigateur,
