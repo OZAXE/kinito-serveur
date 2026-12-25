@@ -71,7 +71,7 @@ phase() {  # phase "<tests>" VAR=valeur... : démarre le serveur seulement si un
   demarrer "$@"
   for t in $tests; do jouer "$t"; done
 }
-phase "$NORMAUX" DELAI_SILENCE=12 GS_REJOUER_MIN=1000000   # objets_parole arrête chaque jeu au bout d'une minute
+phase "$NORMAUX" DELAI_SILENCE=12 GS_REJOUER_MIN=1000000 GS_SANS_CHOIX=1   # objets_parole arrête chaque jeu au bout d'une minute
 phase "$LENTS" DELAI_SILENCE=30 ENQ_RAPIDE=1
 phase "$LG_LENT" DELAI_SILENCE=30 LG_NUIT=240
 # Un jeu que l'hôte écourte s'arrête au bout de 3 s, même au milieu d'une manche.
