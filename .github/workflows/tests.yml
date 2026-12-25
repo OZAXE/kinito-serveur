@@ -31,10 +31,11 @@ jobs:
           - enquete_essai.py
           - recipients_essai.py
           - vote_essai.py
-          - grande_soiree_essai.py
           - classement_essai.py
           - doses_essai.py
           - soiree_equilibre.py --soirees 400
+          - grande_soiree_essai.py
+          - objets_essai.py
           - casino_essai.py
           - undercover_essai.py
           - beerbattle_kinito_essai.py

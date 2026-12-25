@@ -376,8 +376,8 @@ import enquete  # noqa: E402
 # 15 s), le test solo echouait par malchance une fois sur vingt.
 enquete.CONFIG["vitesses"]["demo"]["pe_auto_heure"] = 240
 
-# Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM (secondes) raccourcissent une soiree a regarder ou a tester.
-for _nom in ("jeu", "pause", "podium"):
+# Grande Soiree : GS_JEU, GS_PAUSE, GS_PODIUM, GS_ARRET_MAX, GS_FIN_JEU (secondes) raccourcissent une soiree a regarder ou a tester.
+for _nom in ("jeu", "pause", "podium", "arret_max", "fin_jeu"):
     if os.environ.get("GS_" + _nom.upper()):
         grande_soiree.CONFIG["durees"][_nom] = float(os.environ["GS_" + _nom.upper()])
         if _nom == "jeu":
@@ -452,6 +452,22 @@ async def bots(code: str, tours: int):
                     ev += enquete.jouer_bot(couche.etat, j["nom"], _t.time(), _r.Random())
         await couche._publier(serveur._contexte(soiree, couche), ev)
     return {"ok": True, "plis": sum(len(enquete._perso(couche.etat, j["nom"])["archive"]) for j in couche.etat["joueurs"] if j.get("bot"))}
+
+
+@serveur.app.get("/test/gs_poche/{code}/{nom}")
+async def gs_poche(code: str, nom: str, objets: str = ""):
+    """Grande Soiree : remplit la poche d un joueur (identifiants separes par des virgules)."""
+    import grande_soiree
+    soiree = serveur.soiree_de(code)
+    couche = serveur.couches.get(soiree, {}).get("gs")
+    if couche is None:
+        return {"ok": False}
+    async with serveur.verrou_soiree(soiree):
+        p = couche.etat["j"][grande_soiree.cle(nom)]
+        p["objets"], p["objet"] = [x for x in objets.split(",") if x], None
+        couche.etat["version"] += 1
+        await couche._montrer(serveur._contexte(soiree, couche))
+    return {"ok": True}
 
 
 @serveur.app.get("/test/solution/{code}")

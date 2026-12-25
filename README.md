@@ -164,6 +164,21 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 - **Retardataire à Cal 12** : en Grande Soirée, il ne s'assoit plus après la première élimination.
 - Un nouveau jeu classé = `X_arreter(code, forcer)`, `X_rangs(etat)`, un appel à `cloturer` à la fin, une ligne dans `JEUX_CLASSES`.
 
+## Objets joués pendant un jeu, en Grande Soirée (`jeux/objets.py`)
+
+Le moteur de la soirée tient la poche et appelle `objets.jouer(...)` ; chaque jeu déclare les siens avec `objets.declarer(...)`.
+Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais annoncé à la table.
+
+| Jeu | Objet | Effet | Quand | Secret |
+|---|---|---|---|---|
+| Kinito | Dés pipés | Rejoue ses dés une fois (jamais 31 ni 51) | Entre le lancer et l'annonce | oui |
+| Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
+| BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
+| Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+
+Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+
 ## Grande Soirée (préfixe `gs_`)
 
 Un mode qui enchaîne les jeux à une table : pièces selon la place, paris secrets, défis, étoiles, vols, objets, un vainqueur.
@@ -911,6 +926,7 @@ python tests/classement_essai.py 12      # Grande Soirée : arrêt propre et cla
 python tests/doses_essai.py             # gorgées des huit jeux selon le niveau de la Grande Soirée
 python tests/soiree_equilibre.py       # Grande Soirée : retour du dernier, avantage du meilleur, étoiles (400 soirées simulées)
 python tests/soiree_rythme.py          # Grande Soirée : gorgées par personne et par heure, par jeu et par niveau (bots, 3 min)
+python tests/objets_essai.py             # Grande Soirée : objets joués pendant un jeu, et exploits
 python tests/recipients_essai.py         # tirage des récipients : boucle, secret, révélation, sauvegarde
 python tests/non_fuite_essai.py 300         # parties au hasard : rien ne trahit le tueur, à chaque étape
 python tests/simulation.py --partage 0.5    # équilibre : victoires du tueur, accusations, gorgées/h
@@ -951,6 +967,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
+node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil
 bash tests/ci_navigateur.sh ../table-de-jeu [test ...]  # lance serveur d essai + site, enchaîne les tests navigateur
