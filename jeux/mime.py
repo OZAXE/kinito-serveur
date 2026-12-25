@@ -92,7 +92,8 @@ def mm_rangs(etat):
                     "equipe": MM_EQUIPES[equipe],
                     "detail": f"{MM_EQUIPES[equipe]}, {final['totaux'][equipe]} à {final['totaux'][1 - equipe]}",
                     "gorgees": etat["gorgees"][i],
-                    "exploit": f"Meilleur mime, {etat['trouves'][i]} mots" if mieux else None}
+                    "exploit": f"Meilleur mime, {etat['trouves'][i]} mots" if mieux else None,
+                    "comptes": {"mime": etat["trouves"][i]}}
     return rangs
 
 

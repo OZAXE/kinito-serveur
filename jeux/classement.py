@@ -118,14 +118,14 @@ def classer(salon):
     for j in salon["joueurs"]:
         i = j["index"]
         ligne = {"index": i, "nom": j["nom"], "place": None, "equipe": None, "statut": "spectateur",
-                 "detail": "A regardé la partie", "gorgees": 0, "exploit": None}
+                 "detail": "A regardé la partie", "gorgees": 0, "exploit": None, "comptes": {}}
         if i not in rangs:
             if not j.get("parti"):
                 spectateurs.append(ligne)
             continue
         r = rangs[i]
         ligne.update(statut="joue", equipe=r.get("equipe"), detail=r["detail"], gorgees=r["gorgees"],
-                     exploit=r["exploit"])
+                     exploit=r["exploit"], comptes=r.get("comptes", {}))
         cle = (0, *r["cle"])
         if j.get("parti") and suivi.deserteur(etat, i):
             ligne.update(statut="parti", detail="Parti en cours de jeu", exploit=None)
@@ -159,7 +159,11 @@ def cumuler(resultats):
     lignes, spectateurs = [], []
     for toutes in par_nom.values():
         jouees = [x for x in toutes if x["place"] is not None]
-        ligne = dict(toutes[-1], gorgees=sum(x["gorgees"] for x in toutes),
+        comptes = {}
+        for x in toutes:
+            for critere, n in x.get("comptes", {}).items():
+                comptes[critere] = comptes.get(critere, 0) + n
+        ligne = dict(toutes[-1], gorgees=sum(x["gorgees"] for x in toutes), comptes=comptes,
                      exploit=", ".join(dict.fromkeys(x["exploit"] for x in toutes if x["exploit"])) or None)
         if not jouees:
             spectateurs.append(ligne)

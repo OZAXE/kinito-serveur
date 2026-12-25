@@ -126,7 +126,7 @@ def qn_rangs(etat):
         rangs[i] = {"cle": (-points, -suivi.lire(etat, "rarete", i)),
                     "detail": classement.nombre(points, "bon pari", "bons paris"),
                     "gorgees": etat["gorgees"][i],
-                    "exploit": "Seul à avoir deviné" if seul else None}
+                    "exploit": "Seul à avoir deviné" if seul else None, "comptes": {"quidenous": points}}
     return rangs
 
 

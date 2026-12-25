@@ -510,6 +510,7 @@ def kinito_rangs(etat):
                       f"{classement.nombre(duels, 'duel gagné', 'duels gagnés')}",
             "gorgees": suivi.lire(etat, "bues", i),
             "exploit": f"{demasques} menteurs démasqués" if demasques >= 3 else None,
+            "comptes": {"kinito": demasques},
         }
     return rangs
 

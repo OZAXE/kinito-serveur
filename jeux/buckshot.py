@@ -461,6 +461,7 @@ def bt_rangs(etat):
                       f"{classement.nombre(servies, 'servie', 'servies')}",
             "gorgees": etat["gorgees"][i],
             "exploit": f"S'est visé {audaces} fois sans rien prendre" if audaces >= 4 else None,
+            "comptes": {"buckshot": audaces},
         }
     return rangs
 

@@ -914,7 +914,7 @@ def bb_rangs(etat):
             cle = (2, -k)
             detail = "Premier éliminé" if k == 0 else f"{classement.ordinal(k + 1)} éliminé"
         rangs[i] = {"cle": cle, "detail": detail, "gorgees": suivi.lire(etat, "bues", i),
-                    "exploit": f"{sorties} joueurs éliminés" if sorties >= 2 else None}
+                    "exploit": f"{sorties} joueurs éliminés" if sorties >= 2 else None, "comptes": {"beerbattle": sorties}}
     return rangs
 
 

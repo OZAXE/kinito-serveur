@@ -558,6 +558,7 @@ def _podium(etat, resultat, t, rng):
         if not m:
             continue
         rendu = k not in places or nul
+        _compter(p, "ambitieux", int(m["pari"] == "top1" and not rendu))
         gagne = not rendu and places[k] <= m["place"]
         delta = 0
         if gagne:
@@ -577,6 +578,7 @@ def _podium(etat, resultat, t, rng):
         c = etat["j"][k]["defi"]
         if c is None or k not in places or c not in places or places[k] == places[c]:
             continue
+        _compter(etat["j"][c], "cible")
         haut, bas = (k, c) if places[k] < places[c] else (c, k)
         montant = min(niveau["defi"], etat["j"][bas]["pieces"])
         etat["j"][bas]["pieces"] -= montant
@@ -602,13 +604,19 @@ def _podium(etat, resultat, t, rng):
     if places and not nul:
         fond = max(places.values())
         for k in places:
-            if lignes_jeu[k].get("exploit"):
-                _compter(etat["j"][k], "exploits")
+            p = etat["j"][k]
+            _compter(p, "exploits", int(bool(lignes_jeu[k].get("exploit"))))
+            _compter(p, "regulier", int(places[k] <= 3))
+            _compter(p, "poisse", int(places[k] == fond))
+            # Ce que le jeu a compte lui-meme : menteurs demasques, reponses dans le mille...
+            for critere, n in (lignes_jeu[k].get("comptes") or {}).items():
+                _compter(p, critere, n)
         if not dernier:
             _donner_objets(etat, places, fond, lignes_jeu, lignes, rng)
 
     for k, p in etat["j"].items():
         p["pire_rang"] = max(p["pire_rang"], _rang(etat, k))
+        p["stats"]["fortune"] = max(p["stats"].get("fortune", 0), p["pieces"])
     for k, ligne in lignes.items():
         ligne["total"] = etat["j"][k]["pieces"]
         etat["j"][k].update(mise=None, defi=None, objet=None, caches=0, espion=None, pret=etat["j"][k]["bot"])

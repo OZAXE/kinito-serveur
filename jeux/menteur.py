@@ -106,7 +106,7 @@ def mt_rangs(etat):
             detail = "Premier à tomber" if cle[1] == 0 else f"{classement.ordinal(1 - cle[1])} à tomber"
         rangs[i] = {"cle": cle, "detail": detail,
                     "gorgees": etat["gorgees"][i] + (0 if etat["vivants"][i] else classement.CUL_SEC),
-                    "exploit": f"{duels} duels gagnés" if duels >= 3 else None}
+                    "exploit": f"{duels} duels gagnés" if duels >= 3 else None, "comptes": {"menteur": duels}}
     return rangs
 
 

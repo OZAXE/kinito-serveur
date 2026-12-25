@@ -193,7 +193,8 @@ def essai_fin():
 
 def essai_bonus():
     types = gs.CONFIG["bonus_fin"]["types"]
-    verifier(len(types) == 10, "dix critères")
+    comptes = {"kinito", "buckshot", "beerbattle", "menteur", "justepinte", "quidenous", "mime"}
+    verifier(len(types) == 22 and comptes <= set(types), "vingt-deux critères, dont sept propres à un jeu")
     vus = set()
     for graine in range(200):
         e = fixer(soiree(NOMS[:4], random.Random(graine)))
@@ -221,11 +222,13 @@ def essai_bonus():
     gs.action(e, "Al", {"type": "gs_miser", "pari": "top1", "montant": 5}, 0)
     gs.action(e, "Cyr", {"type": "gs_miser", "pari": "top1", "montant": 7}, 0)
     gs.action(e, "Al", {"type": "gs_defier", "cible": "Cyr"}, 0)
-    jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}, Bea={"exploit": "ouf"}))
+    jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}, Bea={"exploit": "ouf", "comptes": {"kinito": 4}}))
     gain = next(x["pari"]["delta"] for x in e["podium"]["lignes"] if x["nom"] == "Al")
     s = {k: p["stats"] for k, p in j.items()}
     verifier((s["al"]["parieur"], s["al"]["flambeur"], s["al"]["duelliste"], s["cyr"]["perdant"], s["bea"]["exploits"], s["dan"]["outille"])
              == (1, gain, 1, 7, 1, 1), "paris, défis, pertes, exploits et objets sont comptés")
+    verifier((s["bea"]["kinito"], s["cyr"]["cible"], s["dan"]["poisse"], s["al"]["ambitieux"], s["al"]["fortune"]) == (4, 1, 1, 1, j["al"]["pieces"]),
+             "ce que le jeu a compté, défis reçus, dernières places, paris « Premier » et fortune aussi")
 
 
 OBJET_ESSAI = {"jeu": "kinito", "titre": "Essai", "texte": "", "cible": True, "secret": True}

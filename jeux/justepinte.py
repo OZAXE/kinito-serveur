@@ -94,7 +94,7 @@ def jp_rangs(etat):
         rangs[i] = {"cle": (-points, -mille),
                     "detail": f"{classement.nombre(points, 'point', 'points')}, {mille} dans le mille",
                     "gorgees": etat["gorgees"][i],
-                    "exploit": f"{mille} fois dans le mille" if mille >= 3 else None}
+                    "exploit": f"{mille} fois dans le mille" if mille >= 3 else None, "comptes": {"justepinte": mille}}
     return rangs
 
 

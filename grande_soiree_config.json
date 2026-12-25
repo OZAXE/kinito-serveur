@@ -59,7 +59,19 @@
       "outille": {"titre": "Le bricoleur", "texte": "Le plus d'objets utilisés"},
       "remontee": {"titre": "La remontada", "texte": "La plus belle remontée au classement"},
       "chasseur": {"titre": "Le tombeur", "texte": "Le plus de fois devant le leader"},
-      "perdant": {"titre": "Le panier percé", "texte": "Le plus de pièces perdues en paris"}
+      "perdant": {"titre": "Le panier percé", "texte": "Le plus de pièces perdues en paris"},
+      "regulier": {"titre": "Le métronome", "texte": "Le plus de places dans les trois premiers"},
+      "poisse": {"titre": "La lanterne rouge", "texte": "Le plus de dernières places"},
+      "cible": {"titre": "L'ennemi public", "texte": "Le plus de défis reçus"},
+      "fortune": {"titre": "Le crésus", "texte": "La plus grosse fortune de la soirée"},
+      "ambitieux": {"titre": "Le vantard", "texte": "Le plus de paris « Premier »"},
+      "kinito": {"titre": "Le détecteur de mensonges", "texte": "Le plus de menteurs démasqués au Kinito"},
+      "buckshot": {"titre": "La tête brûlée", "texte": "Le plus de tirs à vide sur soi au Buckshot"},
+      "beerbattle": {"titre": "Le videur", "texte": "Le plus de joueurs éliminés à BeerBattle"},
+      "menteur": {"titre": "La gâchette", "texte": "Le plus de duels gagnés à Cal 12"},
+      "justepinte": {"titre": "L'œil du patron", "texte": "Le plus de réponses dans le mille au Juste Pinte"},
+      "quidenous": {"titre": "Le confident", "texte": "Le plus de bons paris à Qui de nous"},
+      "mime": {"titre": "Le mime d'or", "texte": "Le plus de mots fait deviner au Mime du comptoir"}
     }
   },
   "jeux": {
