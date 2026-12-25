@@ -582,11 +582,11 @@ def _donner_objets(etat, places, fond, lignes_jeu, lignes, rng):
         if lignes[k]["raison_objet"]:
             continue
         lignes[k]["raison_objet"] = raison
-        if len(etat["j"][k]["objets"]) >= c["poche"]:
-            lignes[k]["poche_pleine"] = True
-            continue
         objet = _tirer_objet(etat, rng)
-        etat["j"][k]["objets"].append(objet)
+        if len(etat["j"][k]["objets"]) >= c["poche"]:
+            lignes[k]["poche_pleine"] = True        # montre, mais perdu
+        else:
+            etat["j"][k]["objets"].append(objet)
         lignes[k]["objet"] = {"id": objet, "titre": _type(objet)["titre"], "jeu": _type(objet).get("jeu")}
 
 
