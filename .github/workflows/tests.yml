@@ -50,6 +50,8 @@ jobs:
           - objets_parole_essai.py
           - mime_essai.py 300
           - baratin_essai.py 300
+          - bombe_essai.py 300
+          - chaos_essai.py bombe --g 10 --max 20
           - tournee_essai.py 300
           - direct_essai.py
           - loupgarou_essai.py 300

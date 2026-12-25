@@ -1183,3 +1183,22 @@ def cerveau_baratin(etat, i, mem):
         if not etat["suivants"][i]:
             return lent({"type": "ba_suivant"}, 6.0, 10.0)
     return None
+
+
+# =============================================================
+# LA BOMBE (mots contre la montre)
+# Le bot pioche un mot du dictionnaire ; il hesite plus longtemps sur une syllabe
+# corsee, et se trompe parfois.
+# =============================================================
+@jeu("bombe")
+def cerveau_bombe(etat, i, mem):
+    if etat["phase"] != "meche" or etat["joueur"] != i:
+        return None
+    from bombe_mots import EXEMPLES, SYLLABES, reduire, un_mot
+    syllabe = etat["syllabe"]
+    corse = syllabe in SYLLABES["corse"]
+    if random.random() < 0.12:
+        return lent({"type": "bo_proposer", "mot": "bla" + syllabe.lower() + "zut", "passe": etat["passe"]}, 1.5, 4.0)
+    mots = [m for m in EXEMPLES[syllabe] if reduire(m) not in etat["dits"]]
+    mot = random.choice(mots) if mots and random.random() < 0.8 else un_mot(syllabe, etat["dits"])
+    return lent({"type": "bo_proposer", "mot": mot or "?", "passe": etat["passe"]}, 3.0, 13.0 if corse else 8.0)

@@ -18,6 +18,7 @@ const PAGES = {
   justepinte: 'justepinte-3d-jeu.html', quidenous: 'quidenous-3d-jeu.html', tournee: 'tournee-3d-jeu.html',
   loupgarou: 'loupgarou-3d-jeu.html', pichenette: 'pichenette-3d-jeu.html', mime: 'mime-3d-jeu.html',
   baratin: 'baratin-3d-jeu.html',
+  bombe: 'bombe-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)
@@ -82,7 +83,7 @@ async function tester(nav, jeu) {
   await cliquerTexte(p.mainFrame(), /^Fermer$/);
   const lance = await attendreQue(async () => {
     if ((await etat(code)).en_partie) return true;
-    await cliquerTexte(p.mainFrame(), /D.marrer la partie|D.marrer le quiz|Ouvrir le casino|Lancer la partie|Coup d.envoi/);
+    await cliquerTexte(p.mainFrame(), /D.marrer la partie|D.marrer le quiz|Ouvrir le casino|Lancer la partie|Coup d.envoi|Allumer la m.che/);
     await attendre(1500);
     await cliquerTexte(p.mainFrame(), /^Remplacer$/);
     return false;

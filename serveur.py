@@ -120,6 +120,10 @@ from jeux.baratin import (
     BA_JOUEURS_MAX, BA_JOUEURS_MIN, ba_asseoir, ba_demarrer, ba_etat_public, ba_instantane, ba_parti, ba_programmer,
     ba_revenu, ba_traiter,
 )
+from jeux.bombe import (
+    BO_JOUEURS_MAX, BO_JOUEURS_MIN, bo_arrivee, bo_demarrer, bo_etat_public, bo_instantane, bo_parti, bo_programmer,
+    bo_revenu, bo_traiter,
+)
 
 # Stockage durable (base Neon si DATABASE_URL est defini) et couches
 # paralleles d une soiree (l Enquete).
@@ -1659,6 +1663,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ba_minuteur",),
         programmer=ba_programmer, etat_public=ba_etat_public,
         min_joueurs=BA_JOUEURS_MIN, max_joueurs=BA_JOUEURS_MAX),
+    "bombe": Jeu(
+        "bombe", "La Bombe", "bombe-3d-jeu.html", "bo_demarrer", _prefixe("bo_"),
+        bo_demarrer, bo_traiter, bo_instantane,
+        joueur_parti=bo_parti, joueur_revenu=bo_revenu, arrivee=bo_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bo_minuteur",),
+        programmer=bo_programmer, etat_public=bo_etat_public,
+        min_joueurs=BO_JOUEURS_MIN, max_joueurs=BO_JOUEURS_MAX),
 }
 
 

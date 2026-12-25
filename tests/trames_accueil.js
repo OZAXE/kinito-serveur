@@ -23,6 +23,7 @@ const CADRAGES = {
   telephone: { clarte: 0.65 },
   tournee: { x: 0.3, y: 0, part: 0.5, clarte: 0.65 },
   bingo: { clarte: 2.2 },
+  bombe: { x: 0.42, y: 0.55, part: 0.78 },
 };
 
 const [dossier, ...choix] = process.argv.slice(2);

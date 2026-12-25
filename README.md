@@ -20,7 +20,8 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `tournee_minijeux.json`), `loupgarou.py` (Loup-Garou : chiffres dans `loupgarou_config.json`), `pichenette.py`
   (Pichenette FC : règles et physique, chiffres et formations dans `pichenette_config.json`), `mime.py` (Le Mime du
   comptoir : chiffres dans `mime_config.json`, mots dans `mime_mots.py`), `baratin.py` (Le Baratin : chiffres
-  dans `baratin_config.json`, questions et sources dans `baratin_questions.py`).
+  dans `baratin_config.json`, questions et sources dans `baratin_questions.py`), `bombe.py` (La Bombe : chiffres dans `bombe_config.json`, syllabes dans `bombe_syllabes.json`,
+  dictionnaire lu par `bombe_mots.py`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
   jamais planter à cause de la base.
@@ -90,6 +91,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Jeu | Quand il entre | Avec quoi |
 |---|---|---|
 | Kinito, Buckshot, Casino, Picopoly | tout de suite | voir ci-dessus |
+| La Bombe | tout de suite, la bombe viendra à son tour | points du dernier |
 | Juste Pinte, Qui de nous ? | tout de suite | points du dernier, au moins 20 s pour répondre (`delais.arrivee`) |
 | Le Baratin | tout de suite | points du dernier, au moins 30 s ; rien à boire pour la question en cours s'il ne répond pas |
 | Royaumes | tout de suite, en dernier du tour de table | pièces du dernier ; il faut 6 régions par joueur (`regions_par_joueur_min`) et deux tours restants |
@@ -160,6 +162,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Undercover | du tour (une élimination) | le camp gagnant, à égalité ; partie pas finie : le camp qui a perdu la plus petite part des siens |
 | Mime du comptoir | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
 | Le Baratin | de la question | les points, puis les joueurs piégés |
+| La Bombe | de la bombe (elle explose vite) | les points, puis le moins d'explosions |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
 - **Absent** à la fin et pendant plus de la moitié du jeu : `parti`, derrière tous les autres. Une coupure ne coûte rien.
@@ -178,9 +181,10 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Buckshot | Œil de lynx | Voit la prochaine cartouche | À son tour de tirer | oui |
 | BeerBattle | Nouvelle donne | Change toutes ses cartes (deux au moins) | Au début de son tour | non |
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
+| La Bombe | Patate chaude | Refile la bombe à qui on veut, sans écrire de mot | Quand on tient la bombe | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
-au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12.
+au Buckshot, 2 joueurs éliminés à BeerBattle, 3 duels gagnés à Cal 12, ne jamais exploser (ou un mot de 12 lettres) à La Bombe.
 
 ## Grande Soirée (préfixe `gs_`)
 
@@ -247,6 +251,8 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Le Mime du comptoir : le bot trouve, passe ou fait une faute au hasard, sans lire le mot ; il attend 25 à 40 s
     avant de lancer les équipes, pour laisser les humains choisir la leur.
   - Le Baratin : le bot reprend un mensonge de la maison, connaît la vraie réponse une fois sur vingt et vote au hasard.
+  - La Bombe : le bot cherche un mot courant parmi les exemples de la syllabe, plus ou moins vite, et se trompe parfois.
+    Il ne connaît pas la durée de la mèche.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -643,6 +649,25 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Grande Soirée : Le tuyau (objet, `ba_objet`) barre deux mensonges pour soi seul pendant le vote ; exploit à 3 joueurs piégés
   d'un coup ; critère bonus « Le baratineur ». Les doses sont estimées avec des bots, qui se font piéger plus que des gens.
 
+## La Bombe (mots contre la montre, préfixe `bo_`)
+
+- 3 à 12 joueurs, page `bombe-3d-jeu.html`, identifiant `bombe`. Une syllabe s'affiche, celui qui tient la bombe écrit un
+  mot qui la contient, elle passe au suivant avec une autre syllabe. Tous les chiffres sont dans `bombe_config.json`.
+- `bo_demarrer` : `bombes` (10, 15 ou 20 ; défaut 15, 20 en Grande Soirée). Phases (`bo_etat.phase`) : `depart` (6 s),
+  `meche`, `explosion` (9 s), `fin` (`final`). Actions : `bo_proposer` (`mot`, et `passe` pour qu'un double envoi ne compte
+  qu'une fois) et `bo_frappe` (ce qui se tape, montré aux autres, jamais enregistré).
+- **La durée de la mèche est un secret** (14 à 50 s, le plus souvent vers 26) : `delai` vaut `null` pendant `meche` et aucun message ne la
+  laisse deviner. `depuis` (temps écoulé) est public. `bombe_essai` et `bombe_navigateur` le vérifient.
+- Celui qui reçoit la bombe a toujours 3 à 5 s devant lui. Celui qui se déconnecte avec la bombe la garde 6 s et peut
+  exploser ; un absent est sauté. Le retardataire entre tout de suite, avec les points du dernier.
+- Points : un mot 1, 9 lettres ou plus 2, et 3 à chaque autre présent quand la bombe explose. Gorgées (`doses`) : `explosion`
+  (3) pour celui qui explose, `fin_dernier` (2) ; `toutes: k` = on ne boit qu'une explosion sur k, pour les petites tables.
+- Syllabes : 705, en trois niveaux (111 faciles, 260 moyennes, 334 corsées) selon la fréquence des mots qui les
+  contiennent, chacune avec des mots d'exemple. Elles se corsent au fil de la partie et ne reviennent pas d'une partie à l'autre.
+- Dictionnaire : `bombe_mots.txt.xz`, 421 351 formes (pluriels, conjugaisons), 763 Ko, tiré du dictionnaire français de
+  **Grammalecte (licence MPL 2.0)** par le paquet npm `dictionary-fr`. Accents, majuscules et tirets ne comptent pas. Il est
+  gardé en un seul bloc de 4,8 Mo en mémoire. `python tests/bombe_dictionnaire.py` le refabrique.
+
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
 - 2 à 8 joueurs, page `tournee-3d-jeu.html`. Trois plateaux dans `tournee_plateaux.json` (fabriqué par
@@ -948,6 +973,7 @@ python tests/quidenous_essai.py 300      # Qui de nous ? : cartes (dont celles d
 python tests/va_et_vient_essai.py        # un téléphone qui part et revient sans arrêt ne fige aucun jeu à parole ou à vote
 python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes, manches, non-fuite du mot, gorgées, absents
 python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
+python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -984,7 +1010,7 @@ node tests/salon_navigateur.js              # les 14 jeux 3D : entrée, salle d'
 node tests/menteur_annonces_navigateur.js   # Cal 12 (ex-Menteur) : MENTEUR !, VRAI / MENSONGE, tir, visibles de tous
 node tests/kinito_buckshot_navigateur.js [captures]  # Kinito : dés et verdict après « Menteur ! », pari ; Buckshot : cinq manches, perdant, Rejouer
 node tests/beerbattle_navigateur.js         # BeerBattle : dernière tournée, gros coups et K.O. annoncés en grand
-node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
+node tests/singe_navigateur.js [jeu ...]     # les six jeux de table, Loup-Garou, Undercover, Mime, La Bombe, Qui de nous ?, Juste Pinte, Casino, Gribouillophone : appuis au hasard, coupures, serveur redémarré
 node tests/blocages_navigateur.js            # La Tournée et Royaumes : un duelliste ou le créateur du salon s en va, la table continue
 node tests/blocages_tables_navigateur.js     # Cal 12 : Rejouer, arriver après la fin ; Kinito : la caméra sort du gobelet
 node tests/retardataires_navigateur.js [jeu ...] # un joueur arrive en pleine partie dans 10 jeux : son écran et celui de la table
@@ -994,6 +1020,7 @@ node tests/justepinte_navigateur.js [captures] # Le Juste Pinte : 5 questions à
 node tests/quidenous_navigateur.js [captures]  # Qui de nous ? : 5 cartes à 3 navigateurs, vote, pari, à découvert, titre, Rejouer
 node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 téléphones, mot secret, correction, retardataire, Rejouer
 node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
+node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

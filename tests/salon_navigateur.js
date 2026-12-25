@@ -14,6 +14,7 @@ const JEUX = {
   justepinte: { min: 2, lancer: 'Démarrer le quiz' }, quidenous: { min: 3 }, tournee: { min: 2 },
   mime: { min: 4 }, loupgarou: { min: 4 }, pichenette: { min: 2, lancer: 'Coup d’envoi' },
   baratin: { min: 3 },
+  bombe: { min: 3, lancer: 'Allumer la mèche' },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps

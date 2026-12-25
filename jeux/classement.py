@@ -28,6 +28,7 @@ JEUX_CLASSES = {
     "undercover": ("undercover", "uc", True),
     "mime": ("mime", "mm", True),
     "baratin": ("baratin", "ba", False),
+    "bombe": ("bombe", "bo", False),
 }
 
 _fin = None

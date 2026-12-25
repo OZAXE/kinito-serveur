@@ -26,6 +26,7 @@ NORMAUX="$NORMAUX objets_parole_navigateur"
 NORMAUX="$NORMAUX doses_navigateur"
 NORMAUX="$NORMAUX objets_jeu_navigateur"
 NORMAUX="$NORMAUX baratin_navigateur"
+NORMAUX="$NORMAUX bombe_navigateur"
 GS_LENT="grande_soiree_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.

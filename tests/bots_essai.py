@@ -28,6 +28,7 @@ import menteur
 import justepinte
 import quidenous
 import mime
+import bombe
 import loupgarou
 import pichenette
 import casino
@@ -46,6 +47,8 @@ tournee._D.update(deplacement_base=0.05, deplacement_par_joueur=0.01, deplacemen
                   deplacement_par_effet=0.0, duel_fin=0.05, apres_distribution=0.05)
 undercover.UC_DELAI_REVELATION = 0.05
 mime._D.update(equipes=0.05)      # le choix des equipes
+bombe._D.update(depart=0.05, explosion=0.05)
+bombe._M.update(min=0.3, mode=0.6, max=1, grace=[0.05, 0.1], rab=0.2)
 scrutin.DELAI_CLOTURE = 0.05
 casino.CS_DELAI_ROULETTE = 0.1
 casino.CS_DELAI_BJ_FIN = 0.1
@@ -227,6 +230,9 @@ PARTIES = {
     "telephone": lambda: partie(
         "TELE", "telephone", {"type": "td_demarrer", "vitesse": "rapide"}, 3,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=240, extra=hote_telephone),
+    "bombe": lambda: partie(
+        "BOMB", "bombe", {"type": "bo_demarrer", "bombes": 10}, 3,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 
 

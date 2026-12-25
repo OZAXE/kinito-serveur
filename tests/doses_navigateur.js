@@ -12,7 +12,8 @@ const API = 'http://127.0.0.1:8000';
 const NIVEAU = process.env.NIVEAU || 'moyenne';
 const SECONDES = +(process.env.SECONDES || 25);
 const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime',
-  'baratin'];
+  'baratin',
+  'bombe'];
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : TOUS;
 // Une phrase attendue en tête des règles, calculée sur les doses du niveau.
 const g = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
@@ -26,6 +27,7 @@ const ATTENDU = {
   undercover: (d) => 'Infiltré démasqué : ' + g(d.demasque),
   mime: (d) => d.manche_max + ' au plus',
   baratin: (d) => 'Piégé ' + (d.coups > 1 ? d.coups + ' fois' : 'par un mensonge') + ' : ' + g(d.gorgees),
+  bombe: (d) => 'Dernier de la partie : ' + g(d.fin_dernier),
 };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;
@@ -72,7 +74,7 @@ async function tester(nav, jeu, doses) {
   for (let i = 0; i < 3; i++) await fetch(`${API}/salon/${code}/bots/ajouter?par=Admin01`);
   const lance = await attendreQue(async () => {
     if ((await etat(code)).en_partie) return true;
-    await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie/);
+    await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie|Allumer la m.che/);
     await attendre(1200);
     return false;
   }, 60000);

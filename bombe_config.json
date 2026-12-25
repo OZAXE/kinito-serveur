@@ -1,0 +1,22 @@
+{
+  "_note": "La Bombe : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {"min": 3, "max": 12},
+  "bombes": {"defaut": 15, "choix": [10, 15, 20]},
+  "meche": {
+    "_note": "Durée tirée au hasard entre min et max, le plus souvent autour de mode. SECRET : elle ne part vers aucun téléphone. grace : qui vient de recevoir la bombe a au moins ce temps, sans dépasser rab en tout.",
+    "min": 14, "mode": 26, "max": 50,
+    "grace": [3, 5],
+    "rab": 8,
+    "reprise": [10, 20]
+  },
+  "delais": {"depart": 6, "explosion": 9, "absent": 6},
+  "points": {"mot": 1, "mot_long": 2, "survivant": 3},
+  "lettres_mot_long": 9,
+  "lettres_exploit": 12,
+  "difficulte": {
+    "_note": "Part des syllabes de chaque paquet, à la première puis à la dernière bombe (glisse de l'une à l'autre).",
+    "debut": {"facile": 0.85, "moyen": 0.15, "corse": 0},
+    "fin": {"facile": 0.2, "moyen": 0.45, "corse": 0.35}
+  },
+  "gorgees": {"explosion": 3, "toutes": 1, "fin_dernier": 2}
+}
