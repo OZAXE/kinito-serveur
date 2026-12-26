@@ -16,8 +16,7 @@ const GEL = +(process.env.GEL || 25) * 1000;     // 55 s pour les jeux à chrono
 // Ces cinq-là jouent 25 s au lieu de 40, pour que l'ensemble tienne dans le temps de la CI.
 const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepinte: 35, bombe: 60,
   petitbac: 70, pacte: 60,
-  bourse: 105,
-  casse: 105 ,
+  casse: 105,
   bourse: 105, blackout: 110,
   patrons: 120,
   eclair: 70,            // un mini-jeu seul dure jusqu à 63 s, consigne et marge comprises
@@ -39,8 +38,8 @@ const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
+const ENSEMBLE = 2;      // jeux essayés en même temps : un par un, la liste dépasse les 15 min de la CI
 let echecs = 0;
-function verifier(ok, quoi) { console.log((ok ? '   OK    ' : '   ÉCHEC ') + quoi); if (!ok) echecs++; }
 async function attendreQue(test, delai) {
   const fin = Date.now() + delai;
   while (Date.now() < fin) { try { const r = await test(); if (r) return r; } catch (e) { /* on réessaie */ } await attendre(250); }
@@ -66,10 +65,10 @@ const appuyer = page => page.evaluate(() => {
   return texte;
 });
 
-async function tester(nav, jeu) {
+async function tester(nav, jeu, dire) {
+  const verifier = (ok, quoi) => { dire((ok ? '   OK    ' : '   ÉCHEC ') + quoi); if (!ok) echecs++; };
   const gel = Math.max(GEL, (LONGS[jeu] || 0) * 1000);
   const duree = +(process.env.DUREE || (LONGS[jeu] ? 25 : 40)) * 1000;
-  console.log('== ' + jeu);
   const { code } = await lire('/creer-salon');
   const erreurs = [], pages = [];
   const adresse = (PAGES[jeu] || jeu + '-3d-jeu.html') + '?salon=' + code;
@@ -120,20 +119,20 @@ async function tester(nav, jeu) {
   }
   verifier(Date.now() - change < gel, `la partie avance sans arrêt (${coups} coups, plus longue attente ${Math.round(pire / 1000)} s)`);
   if (Date.now() - change >= gel) {
-    console.log(JSON.stringify(await lire('/test/empreinte/' + code)).slice(0, 1500));
-    for (const p of pages) console.log('      écran : ' + (await p.evaluate(() => (document.querySelector('#message, #rappel') || {}).textContent + ' | ' + document.querySelector('#panneau, #vue').innerText)).replace(/\s+/g, ' ').slice(0, 300));
+    dire(JSON.stringify(await lire('/test/empreinte/' + code)).slice(0, 1500));
+    for (const p of pages) dire('      écran : ' + (await p.evaluate(() => (document.querySelector('#message, #rappel') || {}).textContent + ' | ' + document.querySelector('#panneau, #vue').innerText)).replace(/\s+/g, ' ').slice(0, 300));
   }
-  if (process.env.DETAIL) console.log(appuis, 'sorties de page :', sorties);
+  if (process.env.DETAIL) dire(JSON.stringify(appuis) + ' sorties de page : ' + sorties);
 
   // Le serveur oublie la partie, comme après une nouvelle version.
   // (Un site publié avant ce retour automatique ne sait pas le faire : on ne le lui demande pas.)
   const sait = (await (await fetch(SITE + 'commun/soiree.js')).text()).includes('suivrePartie');
   for (const p of pages) if (!p.url().includes(adresse)) await p.goto(SITE + adresse).catch(() => {});
-  if (sait) await lire('/test/oublier/' + code); else console.log('   (site sans retour automatique : passé)');
+  if (sait) await lire('/test/oublier/' + code); else dire('   (site sans retour automatique : passé)');
   for (const p of sait ? pages : []) {
     const attente = await attendreQue(() => p.evaluate(() => /salle d’attente/i.test(document.querySelector('#panneau, #vue').innerText)), 25000);
     verifier(attente, 'serveur redémarré : retour en salle d’attente');
-    if (!attente) console.log('      écran : ' + (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 500));
+    if (!attente) dire('      écran : ' + (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 500));
   }
   verifier(!erreurs.length, 'aucune erreur dans les pages' + (erreurs.length ? ' : ' + [...new Set(erreurs)].slice(0, 5).join('\n') : ''));
   for (const p of pages) await p.context().close();
@@ -141,10 +140,16 @@ async function tester(nav, jeu) {
 
 (async () => {
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const jeu of JEUX) {
-    if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu);
-    else console.log('== ' + jeu + '\n   page pas encore publiée : passé');
-  }
+  const file = [...JEUX];
+  await Promise.all(Array.from({ length: ENSEMBLE }, async () => {
+    for (let jeu = file.shift(); jeu; jeu = file.shift()) {
+      const lignes = ['== ' + jeu];      // affichées d'un bloc, pour ne pas mélanger deux jeux
+      try {
+        if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu, t => lignes.push(t));
+        else lignes.push('   page pas encore publiée : passé');
+      } finally { console.log(lignes.join('\n')); }
+    }
+  }));
   await nav.close();
   console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est bon.');
   process.exit(echecs ? 1 : 0);
