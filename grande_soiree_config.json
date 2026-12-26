@@ -96,7 +96,8 @@
       "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"},
       "patrons": {"titre": "Le roi de la rue", "texte": "Le plus de soirées à faire la meilleure recette aux Patrons de bar"},
       "comptoirs": {"titre": "La grosse mise", "texte": "Le plus de duels gagnés avec une mise doublée à la Guerre des comptoirs"},
-      "faussaire": {"titre": "La main sûre", "texte": "Le plus de tableaux sauvés ou volés en Faussaire"}
+      "faussaire": {"titre": "La main sûre", "texte": "Le plus de tableaux sauvés ou volés en Faussaire"},
+      "curseur": {"titre": "Le transmetteur", "texte": "Le plus de points rapportés par ses indices au Curseur"}
     }
   },
   "jeux": {
@@ -120,7 +121,8 @@
     "blackout": {"rythme": "calme", "equipes": false, "finale": true},
     "patrons": {"rythme": "calme", "equipes": false, "finale": true},
     "comptoirs": {"rythme": "calme", "equipes": false, "finale": true},
-    "faussaire": {"rythme": "calme", "equipes": false, "finale": true}
+    "faussaire": {"rythme": "calme", "equipes": false, "finale": true},
+    "curseur": {"rythme": "calme", "equipes": true, "finale": false}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -209,7 +211,9 @@
         "5": {"pris": 1, "vole": 0, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "7": {"pris": 2, "vole": 1, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "8": {"pris": 3, "vole": 1, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
-        "10": {"pris": 2, "vole": 1, "berne": 1, "distribue": 0, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
+        "10": {"pris": 2, "vole": 1, "berne": 1, "distribue": 0, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}},
+      "curseur": {"manches": 10, "doses": {
+        "4": {"rate": 2, "mille": 1, "pari_rate": 0, "fin_perdants": 1}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -319,7 +323,9 @@
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 3, "vole": 1, "berne": 0, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "5": {"pris": 3, "vole": 1, "berne": 1, "distribue": 1, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
-        "10": {"pris": 3, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
+        "10": {"pris": 3, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}},
+      "curseur": {"manches": 10, "doses": {
+        "4": {"rate": 2, "mille": 1, "pari_rate": 1, "fin_perdants": 1}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -441,7 +447,9 @@
         "5": {"pris": 5, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "7": {"pris": 5, "vole": 1, "berne": 1, "distribue": 5, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "8": {"pris": 6, "vole": 1, "berne": 2, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
-        "10": {"pris": 6, "vole": 2, "berne": 2, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
+        "10": {"pris": 6, "vole": 2, "berne": 2, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}},
+      "curseur": {"manches": 10, "doses": {
+        "4": {"rate": 3, "mille": 2, "pari_rate": 1, "fin_perdants": 2}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -572,7 +580,9 @@
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 9, "vole": 3, "berne": 3, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},
         "5": {"pris": 9, "vole": 3, "berne": 3, "distribue": 7, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},
-        "8": {"pris": 10, "vole": 4, "berne": 4, "distribue": 8, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2}}}
+        "8": {"pris": 10, "vole": 4, "berne": 4, "distribue": 8, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2}}},
+      "curseur": {"manches": 10, "doses": {
+        "4": {"rate": 6, "mille": 5, "pari_rate": 3, "fin_perdants": 4}}}
     }}
   }
 }

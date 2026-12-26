@@ -49,6 +49,7 @@ const JEUX = {
   comptoirs: { page: 'comptoirs-3d-jeu.html', bots: 1, tours: 24, attente: 2500, vue: [-1.3, 2.2, 3.9, -0.15, 0, 0.1, 44] },
   // Dans la salle d'attente, la toile montre un dessin fini : une pinte, un trait par couleur.
   faussaire: { page: 'faussaire-3d-jeu.html', bots: 3, tours: 0, salle: true, vue: [-0.6, 1.7, 3.6, 0, 1.2, -0.6, 44] },
+  curseur: { page: 'curseur-3d-jeu.html', bots: 7, tours: 3, attente: 26000, vue: [-0.7, 1.7, 5.0, 0, 1.05, -0.3, 44] },
 };
 // Les jeux « En parallèle » n'ont pas de table : ils ont leur propre prise de vue (plus bas).
 const PARALLELES = { enquete: photographierEnquete, bingo: photographierBingo, tirage: photographierTirage };

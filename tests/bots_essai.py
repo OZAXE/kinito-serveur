@@ -46,6 +46,7 @@ import blackout
 import patrons
 import comptoirs
 import faussaire
+import curseur
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -65,6 +66,7 @@ bourse._D.update(scelle=0.05, cloture=0.05)
 blackout._D.update(scelle=0.05, cloture=0.05)
 patrons._D.update(scelle=0.05, soiree=0.05)
 comptoirs._D.update(scelle=0.05, film=0.05, pas=0.02, verdict=0.05)
+curseur._D.update(cloture=0.1)
 scrutin.DELAI_CLOTURE = 0.05
 poste._D.update(guichet_minimum=0)
 casse._D.update(scelle=0.05, obstacles=0.05, verdict=0.05, mains=0.05)
@@ -284,6 +286,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "faussaire": lambda: partie(
         "FAUS", "faussaire", {"type": "fa_demarrer", "manches": 3}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "curseur": lambda: partie(
+        "CURS", "curseur", {"type": "cu_demarrer", "manches": 3}, 5,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 

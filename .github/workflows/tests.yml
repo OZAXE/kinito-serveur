@@ -75,6 +75,8 @@ jobs:
           - chaos_essai.py comptoirs --g 10 --max 20
           - faussaire_essai.py 300
           - chaos_essai.py faussaire --g 10 --max 20
+          - curseur_essai.py 300
+          - chaos_essai.py curseur --g 10 --max 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -43,7 +43,8 @@ jobs:
                blackout_navigateur,
                patrons_navigateur,
                comptoirs_navigateur,
-               faussaire_navigateur]
+               faussaire_navigateur,
+               curseur_navigateur]
     steps:
       - uses: actions/checkout@v5
       - name: Site publié (table-de-jeu, main)

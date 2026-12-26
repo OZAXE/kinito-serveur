@@ -80,6 +80,8 @@ TYPES = [
     "gc_demarrer", "gc_paquet", "gc_jouer", "gc_doubler", "gc_repondre", "gc_abandonner", "gc_parier", "gc_suivant",
     # Le Faussaire
     "fa_demarrer", "fa_suivant", "fa_trait", "fa_direct", "fa_voter", "fa_prolonger", "fa_deviner", "fa_distribuer",
+    # Le Curseur
+    "cu_demarrer", "cu_camp", "cu_melanger", "cu_lancer", "cu_choisir", "cu_donner", "cu_bouger", "cu_valider", "cu_parier", "cu_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -177,6 +179,7 @@ DEMARRER = {
     "patrons": {"type": "lp_demarrer", "semaines": 1},
     "comptoirs": {"type": "gc_demarrer", "duels": 2},
     "faussaire": {"type": "fa_demarrer", "manches": 3},
+    "curseur": {"type": "cu_demarrer", "manches": 3},
 }
 
 
@@ -203,7 +206,7 @@ async def scenario(jeu, duree, graine):
             pass
 
     # Le Loup-Garou, le Mime et le Poste-frontiere se jouent a 4 au moins : un robot de plus.
-    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu in ("loupgarou", "mime", "poste") else ()):
+    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu in ("loupgarou", "mime", "poste", "curseur") else ()):
         ws = await websockets.connect(f"ws://127.0.0.1:{PORT}/ws/{code}/{nom}", ping_interval=None)
         connexions.append(ws)
         asyncio.ensure_future(lire(ws))

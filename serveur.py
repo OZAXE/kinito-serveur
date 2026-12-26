@@ -144,6 +144,7 @@ from jeux import encheres
 from jeux import poste
 from jeux import casse, comptoirs
 from jeux import faussaire
+from jeux import curseur
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1775,6 +1776,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("fa_minuteur",),
         programmer=faussaire.fa_programmer, etat_public=faussaire.fa_etat_public,
         min_joueurs=faussaire.FA_JOUEURS_MIN, max_joueurs=faussaire.FA_JOUEURS_MAX),
+    "curseur": Jeu(
+        "curseur", "Le Curseur", "curseur-3d-jeu.html", "cu_demarrer", _prefixe("cu_"),
+        curseur.cu_demarrer, curseur.cu_traiter, curseur.cu_instantane,
+        joueur_parti=curseur.cu_parti, joueur_revenu=curseur.cu_revenu, arrivee=curseur.cu_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("cu_minuteur",),
+        programmer=curseur.cu_programmer, etat_public=curseur.cu_etat_public,
+        min_joueurs=curseur.CU_JOUEURS_MIN, max_joueurs=curseur.CU_JOUEURS_MAX),
 }
 
 

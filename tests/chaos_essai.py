@@ -109,6 +109,7 @@ DEM = {
     "patrons": [{"type": "lp_demarrer", "semaines": 1}],
     "comptoirs": [{"type": "gc_demarrer", "duels": 2}],
     "faussaire": [{"type": "fa_demarrer", "manches": 3}],
+    "curseur": [{"type": "cu_demarrer", "manches": 3}],
 }
 PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur": "mt_", "casino": "cs_", "undercover": "uc_", "telephone": "td_",
            "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_", "mime": "mm_",
@@ -124,7 +125,8 @@ PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur
            "blackout": "bl_",
            "patrons": "lp_",
            "comptoirs": "gc_",
-           "faussaire": "fa_"}
+           "faussaire": "fa_",
+           "curseur": "cu_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter", "tr_distribuer", "tr_duel"], "pichenette": ["pf_objet"]}
 
 
