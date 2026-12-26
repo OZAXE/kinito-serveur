@@ -143,6 +143,7 @@ from jeux.bombe import (
 from jeux import encheres
 from jeux import poste
 from jeux import casse, comptoirs
+from jeux import faussaire
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1767,6 +1768,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("gc_minuteur",),
         programmer=comptoirs.gc_programmer, etat_public=comptoirs.gc_etat_public,
         min_joueurs=comptoirs.GC_JOUEURS_MIN, max_joueurs=comptoirs.GC_JOUEURS_MAX),
+    "faussaire": Jeu(
+        "faussaire", "Le Faussaire", "faussaire-3d-jeu.html", "fa_demarrer", _prefixe("fa_"),
+        faussaire.fa_demarrer, faussaire.fa_traiter, faussaire.fa_instantane,
+        joueur_parti=faussaire.fa_parti, joueur_revenu=faussaire.fa_revenu, arrivee=faussaire.fa_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("fa_minuteur",),
+        programmer=faussaire.fa_programmer, etat_public=faussaire.fa_etat_public,
+        min_joueurs=faussaire.FA_JOUEURS_MIN, max_joueurs=faussaire.FA_JOUEURS_MAX),
 }
 
 

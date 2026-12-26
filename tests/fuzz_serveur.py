@@ -78,6 +78,8 @@ TYPES = [
     "lp_demarrer", "lp_ordres", "lp_valider", "lp_suivant", "lp_tournee", "lp_accuser",
     # La Guerre des comptoirs
     "gc_demarrer", "gc_paquet", "gc_jouer", "gc_doubler", "gc_repondre", "gc_abandonner", "gc_parier", "gc_suivant",
+    # Le Faussaire
+    "fa_demarrer", "fa_suivant", "fa_trait", "fa_direct", "fa_voter", "fa_prolonger", "fa_deviner", "fa_distribuer",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -174,6 +176,7 @@ DEMARRER = {
     "blackout": {"type": "bl_demarrer", "annees": 3},
     "patrons": {"type": "lp_demarrer", "semaines": 1},
     "comptoirs": {"type": "gc_demarrer", "duels": 2},
+    "faussaire": {"type": "fa_demarrer", "manches": 3},
 }
 
 

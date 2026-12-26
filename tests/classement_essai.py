@@ -30,6 +30,7 @@ import casse
 import blackout
 import patrons
 import comptoirs
+import faussaire
 import justepinte
 import menteur
 import mime
@@ -65,6 +66,7 @@ bourse._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, 
 blackout._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
 patrons._D.update(journee=0.6, premier=0.2, scelle=0.02, soiree=0.05, bilan=0.1, absent=0.05)
 comptoirs._D.update(compo=0.3, compo_suite=0.3, scelle=0.02, tour=0.3, tour_fin=0.3, reponse=0.1, pas=0.01, film=0.05, verdict=0.05, bilan=0.1, bilan_absent=0.05)
+faussaire._D.update(annonce=0.2, trait=0.2, trait_absent=0.03, vote=0.3, devine=0.2, revelation=0.1, absent=0.05, retour=0.1, apres_distribution=0.1)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -90,6 +92,7 @@ DEMARRAGES = {
     "blackout": ({"type": "bl_demarrer", "annees": 7}, 3, 12),
     "patrons": ({"type": "lp_demarrer", "semaines": 3}, 3, 12),
     "comptoirs": ({"type": "gc_demarrer", "duels": 2}, 2, 12),
+    "faussaire": ({"type": "fa_demarrer", "manches": 10}, 4, 12),
 }
 
 

@@ -45,6 +45,7 @@ import bourse
 import blackout
 import patrons
 import comptoirs
+import faussaire
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -280,6 +281,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "comptoirs": lambda: partie(
         "COMP", "comptoirs", {"type": "gc_demarrer", "duels": 2}, 5,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "faussaire": lambda: partie(
+        "FAUS", "faussaire", {"type": "fa_demarrer", "manches": 3}, 6,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 

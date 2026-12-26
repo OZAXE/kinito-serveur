@@ -39,6 +39,7 @@ JEUX_CLASSES = {
     "blackout": ("blackout", "bl", False),
     "patrons": ("patrons", "lp", False),
     "comptoirs": ("comptoirs", "gc", False),
+    "faussaire": ("faussaire", "fa", False),
 }
 
 _fin = None

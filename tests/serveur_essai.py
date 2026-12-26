@@ -158,6 +158,11 @@ async def etat(code: str):
         "gc": {k: e.get(k) for k in ("manche", "nb_manches", "paquets", "prets", "duels", "paris", "points", "victoires", "gorgees",
                                      "suivants", "final")}
               if salon.get("jeu") == "comptoirs" else None,
+        # Le Faussaire : le mot, le role et l ordre, pour jouer depuis les pages et verifier que rien ne fuit.
+        "fa": {**{k: e.get(k) for k in ("manche", "nb_manches", "faussaire", "ordre", "passage", "nb_tours", "traits", "votes",
+                                        "propositions", "points", "gorgees", "resultat", "final")},
+               "mot": e["tirage"][min(e["manche"], len(e["tirage"]) - 1)][1]}
+              if salon.get("jeu") == "faussaire" and e else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),

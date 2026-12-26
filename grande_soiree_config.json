@@ -95,7 +95,8 @@
       "casse": {"titre": "Les doigts de fée", "texte": "Le plus de fois où l'on s'est servi au Casse sans se faire fouiller"},
       "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"},
       "patrons": {"titre": "Le roi de la rue", "texte": "Le plus de soirées à faire la meilleure recette aux Patrons de bar"},
-      "comptoirs": {"titre": "La grosse mise", "texte": "Le plus de duels gagnés avec une mise doublée à la Guerre des comptoirs"}
+      "comptoirs": {"titre": "La grosse mise", "texte": "Le plus de duels gagnés avec une mise doublée à la Guerre des comptoirs"},
+      "faussaire": {"titre": "La main sûre", "texte": "Le plus de tableaux sauvés ou volés en Faussaire"}
     }
   },
   "jeux": {
@@ -118,7 +119,8 @@
     "casse": {"rythme": "calme", "equipes": false, "finale": true},
     "blackout": {"rythme": "calme", "equipes": false, "finale": true},
     "patrons": {"rythme": "calme", "equipes": false, "finale": true},
-    "comptoirs": {"rythme": "calme", "equipes": false, "finale": true}
+    "comptoirs": {"rythme": "calme", "equipes": false, "finale": true},
+    "faussaire": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -201,7 +203,13 @@
         "10": {"tournee": 1, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 1},
         "12": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
+        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
+      "faussaire": {"manches": 10, "doses": {
+        "4": {"pris": 1, "vole": 0, "berne": 0, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "5": {"pris": 1, "vole": 0, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "7": {"pris": 2, "vole": 1, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "8": {"pris": 3, "vole": 1, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "10": {"pris": 2, "vole": 1, "berne": 1, "distribue": 0, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -307,7 +315,11 @@
         "10": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 2},
         "12": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 1, "fin_dernier": 2}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
+        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
+      "faussaire": {"manches": 10, "doses": {
+        "4": {"pris": 3, "vole": 1, "berne": 0, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "5": {"pris": 3, "vole": 1, "berne": 1, "distribue": 1, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "10": {"pris": 3, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -423,7 +435,13 @@
         "10": {"tournee": 2, "refus": 1, "victime": 1, "pris": 3, "accuse_faux": 1, "fin_dernier": 3},
         "12": {"tournee": 3, "refus": 1, "victime": 1, "pris": 2, "accuse_faux": 1, "fin_dernier": 4}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}}
+        "2": {"mise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}},
+      "faussaire": {"manches": 10, "doses": {
+        "4": {"pris": 4, "vole": 1, "berne": 1, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "5": {"pris": 5, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "7": {"pris": 5, "vole": 1, "berne": 1, "distribue": 5, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "8": {"pris": 6, "vole": 1, "berne": 2, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
+        "10": {"pris": 6, "vole": 2, "berne": 2, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -550,7 +568,11 @@
         "10": {"tournee": 6, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 2, "fin_dernier": 6},
         "12": {"tournee": 7, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 3, "fin_dernier": 6}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 3, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}}
+        "2": {"mise": 3, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}},
+      "faussaire": {"manches": 10, "doses": {
+        "4": {"pris": 9, "vole": 3, "berne": 3, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},
+        "5": {"pris": 9, "vole": 3, "berne": 3, "distribue": 7, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},
+        "8": {"pris": 10, "vole": 4, "berne": 4, "distribue": 8, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2}}}
     }}
   }
 }
