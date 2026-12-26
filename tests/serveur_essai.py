@@ -315,7 +315,8 @@ async def cu_echeance(code: str, secondes: float):
 async def cf_regler(code: str, quoi: str, valeur: str):
     """
     Le Coup de feu : « fin » (la phase s arrete dans tant de secondes), « imprevu » (celui-ci, dans une
-    demi-seconde), « imprevus » (la liste du service a venir) ou « patience » (des secondes en plus par commande).
+    demi-seconde), « imprevus » (la liste du service a venir), « caisse » (des euros), « service » (0 : le premier)
+    ou « patience » (des secondes en plus par commande).
     """
     import time
     salon = serveur.salons.get(code)
@@ -330,6 +331,8 @@ async def cf_regler(code: str, quoi: str, valeur: str):
             e["echeance"] = min(e["echeance"], time.time() + 0.5)
         elif quoi == "imprevus":
             e["imprevus"] = valeur.split(",")
+        elif quoi in ("caisse", "service"):
+            e[quoi] = int(valeur)
         elif quoi == "patience":
             for c in filter(None, e["commandes"]):
                 c["fin"] += float(valeur)

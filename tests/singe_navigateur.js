@@ -22,7 +22,8 @@ const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepin
   eclair: 70,            // un mini-jeu seul dure jusqu à 63 s, consigne et marge comprises
   comptoirs: 125,
   faussaire: 80,       // le vote dure 75 s
-  curseur: 95 };
+  curseur: 95,
+  coupdefeu: 60 };
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
   loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3,
   baratin: 3,
@@ -38,7 +39,8 @@ const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2
   patrons: 3,
   comptoirs: 2,
   faussaire: 4,
-  curseur: 4 };
+  curseur: 4,
+  coupdefeu: 3 };
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));

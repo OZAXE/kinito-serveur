@@ -25,7 +25,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
   `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`),
-  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `faussaire.py` (Le Faussaire : chiffres dans `faussaire_config.json`, mots par thème dans `faussaire_mots.py`), `curseur.py` (Le Curseur : chiffres dans `curseur_config.json`, paires dans `curseur_paires.py`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `coupdefeu.py` (Le Coup de feu : boutons dans `coupdefeu_carte.py`, chiffres dans `coupdefeu_config.json`), `faussaire.py` (Le Faussaire : chiffres dans `faussaire_config.json`, mots par thème dans `faussaire_mots.py`), `curseur.py` (Le Curseur : chiffres dans `curseur_config.json`, paires dans `curseur_paires.py`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -111,6 +111,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | La Guerre des comptoirs | au duel suivant | les points du dernier |
 | Le Faussaire | au tableau suivant (il regarde celui en cours) | les points du dernier |
 | Le Curseur | tout de suite, dans l'équipe la moins nombreuse | aucun point à lui : le score est celui de l'équipe ; on ne l'attend pas pour le bilan en cours |
+| Le Coup de feu | tout de suite, même en plein service, avec un poste | les points du dernier |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -184,6 +185,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | La Guerre des comptoirs | du duel | les points (mises gagnées et bons paris), puis les duels gagnés |
 | Le Faussaire | du tableau | les points, puis les fois où il s'est échappé en Faussaire, puis les bons votes |
 | Le Curseur | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
+| Le Coup de feu | le service en cours est le dernier | selon ce que chacun a apporté : ingrédients donnés, commandes servies, erreurs |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -211,6 +213,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | La Guerre des comptoirs | L'antisèche | Toute la main de l'adversaire, pour soi seul | Pendant son duel | oui |
 | Le Faussaire | La loupe | Artiste : le nom d'un innocent. Faussaire : la première lettre du mot | Pendant le dessin ou le vote, si on joue ce tableau | oui |
 | Le Curseur | Le manomètre | De quel côté de l'aiguille est la zone, pour soi seul | Quand son équipe règle l'aiguille, sauf le Brasseur | oui |
+| Le Coup de feu | Le tablier du chef | Ses points comptent double pendant 30 secondes | Pendant un service | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -292,6 +295,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Les Patrons de bar : le bot estime la foule qui viendra chez lui, règle son prix, ses fûts et son équipe, et sabote parfois le premier.
   - La Guerre des comptoirs : le bot essaie ses coups contre des réponses imaginées, sans lire la main d'en face, et double quand il se croit devant.
   - Le Faussaire : le bot dessine une courbe au hasard (visible en direct) et vote un peu plus souvent juste qu'au hasard. Il ne dessine pas vraiment le mot : une partie avec des bots sert à essayer l'écran, pas à deviner.
+  - Le Coup de feu : les bots n'entendent pas les cris, ils réagissent avec un retard et des oublis réglés à la main. Leur commande s'écrit sur les écrans.
   - Le Curseur : le bot qui devine vise près de la zone, avec une erreur, puisqu'il n'entend pas l'indice ; ses résultats ne disent rien de la difficulté pour des humains.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
@@ -909,6 +913,27 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Brasseur absent : 15 s, puis un coéquipier prend sa place avec une autre zone.
 - Grande Soirée : objet `curseur_manometre`, exploit : meilleur Brasseur. Étoile bonus « Le transmetteur ».
 
+## Le Coup de feu (coopératif, préfixe `cf_`)
+
+- 2 à 12 joueurs dans la même pièce et la même équipe, page `coupdefeu-3d-jeu.html`, identifiant `coupdefeu`. Règles dans
+  `coupdefeu.py`, chiffres dans `coupdefeu_config.json`, boutons et noms de commandes dans `coupdefeu_carte.py`.
+- `cf_demarrer` : `difficulte` (`tranquille`, `normal`, `enfer`), qui ne change que la patience des clients. Environ 14 min.
+- Phases (`cf_etat.phase`) : `briefing` (45 s le premier, 30 s ensuite), `service` (120 s), `tournee` (15 s, service parfait
+  seulement), `bilan` (14 s), `attente` (moins de deux présents : le temps est gelé, 60 s), `fin` (`final`).
+- Briefing : `cf_role` (cinq rôles, places limitées selon le nombre de joueurs), `cf_voter` (une amélioration payée par la caisse
+  commune, ou `garder`), `cf_pret`. Un imprévu par service dès le deuxième, deux au dernier.
+- Service : une commande s'affiche chez un joueur, ses ingrédients sont sur les postes des autres. `cf_appuyer` (`bouton`, `valeur`
+  pour un dosage) sert la commande la plus pressée qui en a besoin. Pour rien : 1 point de moins, poste bloqué 3 s.
+  `cf_pouvoir` (rôle), `cf_pousser` (fût vide). « Rester appuyé » n'est vérifié que par la page.
+- Trop de clients partis (`limite`), ou moins de clients servis qu'il n'y en a en même temps : service raté, une vie en moins sur trois.
+- Gorgées : service raté 2 pour tous ; parfait 3 pour qui la table désigne ; sinon 1 pour le plus maladroit ; bar fermé 3 pour tous.
+- Secret : le poste et la commande ne partent que dans `cf_prive`. Le Chef de salle reçoit en plus les postes (`carte`). Les bots
+  ne parlent pas : ce qu'ils crieraient est dans `cris`, visible de tous.
+- Sans un geste pendant 25 s, on ne compte plus (`endormis`) : ses boutons ne sont plus demandés. N'importe quel appui, ou `cf_present`,
+  le ramène.
+- Points : 1 par ingrédient donné, 1 par ingrédient d'une commande à soi servie, 1 de moins par erreur. Ils font l'employé du mois et le
+  classement en Grande Soirée. Objet `coupdefeu_tablier`, étoile bonus « La voix qui porte ».
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1267,6 +1292,7 @@ python tests/patrons_essai.py 200        # Les Patrons de bar : foule, cave, éq
 python tests/comptoirs_essai.py 300      # La Guerre des comptoirs : cartes, bars, mise, tournoi, paris, non-fuite, et l'équilibre des cartes et des paquets (par duels entre bots)
 python tests/faussaire_essai.py 300      # Le Faussaire : mots, traits, vote, dernier mot, points, gorgées, non-fuite du rôle et du mot, retardataires, objet
 python tests/curseur_essai.py 300        # Le Curseur : zones, équipes, validation, pari, non-fuite de la zone, gorgées, absents
+python tests/coupdefeu_essai.py          # Le Coup de feu : règles à la main, parties au hasard, non-fuite, difficulté de 2 à 12 joueurs
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1327,6 +1353,7 @@ node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 tél
 node tests/comptoirs_navigateur.js [captures] # La Guerre des comptoirs : 3 puis 4 téléphones, paquet, poses secrètes, double, abandon, pari, retardataire, Rejouer
 node tests/faussaire_navigateur.js [captures] # Le Faussaire : 4 puis 5 téléphones, rôle caché, trait en direct, vote, dernier mot, distribution, page rechargée, Rejouer, La loupe
 node tests/curseur_navigateur.js [captures] # Le Curseur : 4 puis 5 téléphones, zone secrète, aiguille glissée, pari, chrono, retardataire, Rejouer
+node tests/coupdefeu_navigateur.js [captures] # Le Coup de feu : 4 puis 5 téléphones, commandes, rôles, imprévus, rechargement, service raté, Rejouer
 node tests/tables_pleines_navigateur.js [captures] # Bourse, Black-out, Patrons, Casse à douze sur un petit téléphone : liste et panneau, choix visible au partage
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer

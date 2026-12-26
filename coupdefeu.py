@@ -573,7 +573,7 @@ def _finir_service(etat, ev, maintenant, rate=False):
     if rate:
         etat["vies"] -= 1
         boit = [_boire(etat, i, etat["doses"]["rate"]) for i in range(n)]
-    else:
+    elif not parfait:                # service parfait : on ne cherche pas de coupable, la table designe
         pire = max(etat["casses_service"])
         maladroits = [i for i in range(n) if pire and etat["casses_service"][i] == pire]
         for i in maladroits:
