@@ -855,17 +855,21 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 ## La Guerre des comptoirs (duels de cartes, préfixe `gc_`)
 
 - 2 à 12 joueurs, page `comptoirs-3d-jeu.html`, identifiant `comptoirs`. Cartes, bars, paquets et chiffres dans `comptoirs_config.json`.
-- `gc_demarrer` : `duels` (1, 2, 3 ou 5 par joueur ; défaut 3 ; 2 en Grande Soirée). Tous les duels d'une manche se jouent en même temps.
+- `gc_demarrer` : `duels` (1, 2, 3 ou 5 par joueur ; défaut 3 ; 2 en Grande Soirée), `niveau`
+  (`tranquille`, `facile`, `moyenne` par défaut, `hardcore`). Tous les duels d'une manche se jouent en même temps.
 - Phases (`gc_etat.phase`) : `compo` (choisir 12 cartes sur 26 : 120 s, puis 45 s), `duels` (chaque duel a son chrono : 50 s par tour,
   65 au dernier), `bilan` (25 s), `fin` (`final`) ; `attente` (60 s) à moins de deux présents.
 - Un duel : trois bars tirés parmi douze, un dévoilé à chacun des trois premiers tours. Six tours, N pièces au tour N. Quatre places par
   bar et par joueur. Les poses sont secrètes et simultanées ; celles de qui mène se révèlent en premier. Deux bars sur trois gagnent ; à
   égalité, la force totale départage.
-- La mise : 2 points et 2 gorgées, doublée deux fois au plus. L'autre a 15 s pour suivre (`gc_repondre`), le silence vaut oui ; s'il
+- Les gorgées : une table par niveau (`niveaux` de `comptoirs_config.json`), publiée dans `gc_etat.doses` ; la Grande Soirée envoie ses propres doses.
+- Un bar pris (`prise`) : à la fin des tours 1 à 5, passer devant dans un bar fait boire l'autre, et ceux qui ont parié sur lui. À égalité, le bar
+  reste à son dernier meneur. `gc_etat.duels[].prise` donne le tour, les bars pris par côté et ce que chacun boit. Dose 0 en Grande Soirée.
+- La mise : 2 points et les gorgées du niveau, doublée deux fois au plus. L'autre a 15 s pour suivre (`gc_repondre`), le silence vaut oui ; s'il
   abandonne, il perd la mise d'avant. Qui a doublé ne peut plus le refaire avant que l'autre l'ait fait.
 - Actions : `gc_paquet` (`cartes`, `pret`), `gc_jouer` (`tour`, `poses` [{`u`, `bar`}] qui remplace tout, `pret`), `gc_doubler`,
   `gc_repondre` (`suivre`), `gc_abandonner`, `gc_parier` (`duel`, `cote`), `gc_suivant`.
-- Nombre impair : le joueur sans duel, chacun son tour, parie sur un gagnant jusqu'au tour 3 (bon : 3 points, raté : 1 gorgée).
+- Nombre impair : le joueur sans duel, chacun son tour, parie sur un gagnant jusqu'au tour 3 (bon : 3 points, raté : `pari_rate`).
 - Révélation : `gc_film` donne les étapes, avec les places et les totaux après chacune ; `gc_etat` suit. La page montre la suite à la fin du film.
 - Secret : main, poses, pioche et paquet ne partent qu'à leur joueur (`gc_prive`). Une carte cachée au Clandestin part sans son nom.
 - Absent deux tours, ou présent mais muet trois tours : forfait.

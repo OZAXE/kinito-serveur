@@ -18,7 +18,8 @@ import comptoirs_duel as D
 import comptoirs_robot as R
 
 COMPTES = ("noms", "partis", "paquets", "prets", "suivants", "points", "gorgees", "victoires", "ecarts", "flambes", "plus_gros", "fois_libre")
-MISE, BOIT = G._P["mise"], G._G["mise"]
+DOSES = G.GC_CONFIG["niveaux"][G.GC_CONFIG["niveau_defaut"]]
+MISE, BOIT = G._P["mise"], DOSES["mise"]
 
 
 # =============================================================
@@ -357,6 +358,44 @@ def mise():
     print("La mise, l'abandon et le forfait : OK.")
 
 
+def bars_pris():
+    # Passer devant dans un bar fait boire l autre et son parieur ; le garder, ou une egalite, non.
+    for niveau, dose in ((None, DOSES["prise"]), ("bidon", DOSES["prise"]), (["x"], DOSES["prise"]), ("tranquille", 0), ("hardcore", 2)):
+        e = G.gc_initialiser(["A", "B", "C"], 0, niveau=niveau)
+        for i in range(3):
+            G.gc_action(e, i, {"type": "gc_paquet", "pret": True}, 1)
+        G.gc_expirer(e, e["echeance"])
+        d = e["duels"][0]
+        a, b = d["joueurs"]
+        libre = 3 - a - b
+        G.gc_action(e, libre, {"type": "gc_parier", "duel": 0, "cote": 1}, 1)
+
+        def tour(moi, lui):
+            for c, lots in enumerate((moi, lui)):
+                d["cotes"][c]["places"] = [[{"u": 900 + 10 * c + k, "id": "pilier", "b": 0, "t": 1}] if k in lots else [] for k in range(3)]
+            d["bars"] = ["bistrot"] * 3
+            G._bars_pris(e, 0, d["tour"])
+            return e["gorgees"][a], e["gorgees"][b], e["gorgees"][libre]
+        assert tour((0, 1), ()) == (0, 2 * dose, 2 * dose) and d["prise"]["pris"] == [[0, 1], []]
+        assert tour((0, 1), (1,)) == (0, 2 * dose, 2 * dose), "une egalite ne fait pas boire"
+        assert tour((0, 1), ()) == (0, 2 * dose, 2 * dose), "il l avait deja"
+        assert tour((0,), (1, 2)) == (2 * dose, 2 * dose, 2 * dose) and d["prise"]["boit"] == [2 * dose, 0]
+        G.gc_joueur_parti(e, b, 2)
+        assert tour((0, 1, 2), ()) == (2 * dose, 2 * dose, 4 * dose), "un absent ne boit pas"
+        assert G.gc_etat_public(e, 0)["niveau"] == (niveau if dose != DOSES["prise"] else G.GC_CONFIG["niveau_defaut"])
+    # Le dernier tour fait boire la mise, pas les bars.
+    e = lancer(2, 1)
+    d = e["duels"][0]
+    d["tour"] = D.TOURS
+    d["cotes"][0]["places"][0] = [{"u": 900, "id": "legende", "b": 0, "t": 1}]
+    d["bars"] = ["bistrot"] * 3
+    G.gc_expirer(e, d["echeance"])
+    assert d["fini"]["gagnant"] == 0 and e["gorgees"][d["joueurs"][1]] == BOIT and d["prise"] is None
+    # La Grande Soiree donne ses propres doses.
+    assert G.gc_initialiser(["A", "B"], 0, doses={"mise": 3, "prise": 0})["doses"]["prise"] == 0
+    print("Les bars pris et les niveaux : OK.")
+
+
 def tournoi():
     for n in range(2, 13):
         random.seed(n)
@@ -373,7 +412,7 @@ def tournoi():
                 d = e["duels"][0]
                 G.gc_action(e, d["joueurs"][manche % 2], {"type": "gc_abandonner", "tour": 1}, 2)
                 bon = manche % 2 == 1
-                assert e["points"][i] - points == (G._P["pari"] if bon else 0) and e["gorgees"][i] - bu == (0 if bon else G._G["pari_rate"])
+                assert e["points"][i] - points == (G._P["pari"] if bon else 0) and e["gorgees"][i] - bu == (0 if bon else DOSES["pari_rate"])
             finir_duels(e)
             assert e["phase"] == "bilan"
             for i in range(n):
@@ -504,6 +543,7 @@ def main():
     pouvoirs()
     bars()
     mise()
+    bars_pris()
     tournoi()
     for k in range(nb):
         partie(random.Random(k).randint(G.GC_JOUEURS_MIN, G.GC_JOUEURS_MAX), k)

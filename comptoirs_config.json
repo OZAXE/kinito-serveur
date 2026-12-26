@@ -1,5 +1,5 @@
 {
-  "_note": "La Guerre des comptoirs : toutes les valeurs chiffrées, choisies par simulation (tests/comptoirs_essai.py, « equilibre »). Durées en secondes. force, cout : la carte. x : le chiffre de son pouvoir. quand : « arrivee » (une fois, quand elle se révèle), « permanent » (tant qu'elle est là), « tour » (à chaque tour) ou « rien ».",
+  "_note": "La Guerre des comptoirs : toutes les valeurs chiffrées, choisies par simulation (tests/comptoirs_essai.py, « equilibre »). Durées en secondes. niveaux : gorgées ; mise (duel perdu, multiplié par la mise), prise (bar pris par l'autre), pari_rate, fin_dernier. force, cout : la carte. x : le chiffre de son pouvoir. quand : « arrivee » (une fois, quand elle se révèle), « permanent » (tant qu'elle est là), « tour » (à chaque tour) ou « rien ».",
   "joueurs": {"min": 2, "max": 12},
   "duels": {"defaut": 3, "choix": [1, 2, 3, 5]},
   "delais": {
@@ -18,7 +18,13 @@
     "bilan_absent": 3,
     "attente": 60
   },
-  "gorgees": {"mise": 2, "egalite": 1, "pari_rate": 1, "fin_dernier": 2},
+  "niveau_defaut": "moyenne",
+  "niveaux": {
+    "tranquille": {"mise": 1, "prise": 0, "egalite": 0, "pari_rate": 0, "fin_dernier": 0},
+    "facile": {"mise": 2, "prise": 0, "egalite": 1, "pari_rate": 1, "fin_dernier": 2},
+    "moyenne": {"mise": 1, "prise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 2},
+    "hardcore": {"mise": 2, "prise": 2, "egalite": 2, "pari_rate": 2, "fin_dernier": 4}
+  },
   "points": {"mise": 2, "egalite": 1, "pari": 3},
   "multiples": [1, 2, 4],
   "tours": 6,
