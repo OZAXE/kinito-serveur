@@ -171,6 +171,7 @@ async function niveaux(nav) {
   if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
   const nav = await chromium.launch();
   for (const jeu of JEUX) {
+    if (!CONFIG.niveaux[NIVEAU].jeux[jeu] && jeu !== 'kinito') continue;    // hors Grande Soirée : au lancement seulement
     if (!await pagePubliee(SITE + jeu + '-3d-jeu.html')) { console.log('== ' + jeu + ' : page pas encore publiée, passé'); continue; }
     try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses['4'] || Object.entries(CONFIG.niveaux[NIVEAU].jeux[jeu].doses).filter(([n]) => +n <= 4).pop()[1]); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
