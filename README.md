@@ -34,6 +34,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
 - `profils.py` : profils des joueurs (identifiant unique, points, classements, amis), moteur pur ; chiffres dans
   `profils_config.json`, routes HTTP dans `profils_routes.py`.
+- `signalements.py` : les boutons « Ça bugue » et « Trop long » (réception, sauvegarde, liste).
 - `protection.py` : garde-fous (débit, taille, connexions par IP).
 
 ## Une soirée, ses tables
@@ -347,6 +348,17 @@ Facultatif : sans profil, on joue comme avant (et on figure au classement de la 
 - Routes : `POST /profil/creer`, `GET /profil`, `POST /profil/signe`, `POST /profil/amis`, `POST /profil/quitter`,
   `GET /classement?soiree=ABCD`. Le téléphone s'identifie par l'en-tête `X-Profil: identifiant:jeton`.
 - Base : clés `compte:<identifiant>` et `scores:<soirée>`. Base injoignable : profils fermés, rien n'est écrasé.
+
+## Signalements « Ça bugue » et « Trop long » (`signalements.py`)
+
+- `POST /signaler` : `{id, genre: "bug"|"long", jeu, table, nom, age, ecran, appareil, erreurs}`. En HTTP et non par la
+  connexion du jeu, qui est peut-être justement en panne. `id` (16 chiffres hexadécimaux) évite les doublons quand le téléphone
+  renvoie ; `age` = secondes depuis l'appui. Le serveur ajoute la durée de la partie, son étape et le nombre de présents.
+  Réponse 400 : à ne pas renvoyer. Tout autre échec : le téléphone garde le signalement et réessaie.
+- `GET /signalements?soirees=ABCD,EFGH` (8 au plus) : la liste, ouverte à qui a le code de la soirée, même des jours après.
+  Tant que la partie signalée tourne, son étape et ce qui était à l'écran sont masqués (`en_cours`) : ce peut être un secret.
+- Base : une clé `signal:<soirée>:<id>` par signalement, jamais réécrite ni effacée. Base muette : gardés en mémoire, puis
+  écrits dès qu'elle répond.
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -1244,6 +1256,7 @@ soirées sauvegardées, sans rien écraser ; d'ici là, `rcp_creer` est refusé 
 
 ```
 python tests/demarrage_essai.py          # le serveur démarre avec la commande de render.yaml, répond et crée un salon
+python tests/signalements_essai.py        # « Ça bugue », « Trop long » : redémarrage, base muette, doublons, secrets, limites
 python tests/menteur_essai.py
 python tests/telephone_essai.py 300         # rotation, non-fuite des albums, votes, gorgées, absents
 python tests/undercover_essai.py             # règles, mot de Mr White (tolérance), égalités, non-fuite des mots
@@ -1327,6 +1340,7 @@ node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 tél
 node tests/comptoirs_navigateur.js [captures] # La Guerre des comptoirs : 3 puis 4 téléphones, paquet, poses secrètes, double, abandon, pari, retardataire, Rejouer
 node tests/faussaire_navigateur.js [captures] # Le Faussaire : 4 puis 5 téléphones, rôle caché, trait en direct, vote, dernier mot, distribution, page rechargée, Rejouer, La loupe
 node tests/curseur_navigateur.js [captures] # Le Curseur : 4 puis 5 téléphones, zone secrète, aiguille glissée, pari, chrono, retardataire, Rejouer
+node tests/signaler_navigateur.js        # le drapeau dans un jeu, l'Enquête et le Bingo, l'envoi gardé sans réseau, la liste
 node tests/tables_pleines_navigateur.js [captures] # Bourse, Black-out, Patrons, Casse à douze sur un petit téléphone : liste et panneau, choix visible au partage
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
