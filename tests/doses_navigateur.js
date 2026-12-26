@@ -13,7 +13,8 @@ const NIVEAU = process.env.NIVEAU || 'moyenne';
 const SECONDES = +(process.env.SECONDES || 25);
 const TOUS = ['kinito', 'buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime',
   'baratin',
-  'bombe', 'petitbac'];
+  'bombe', 'petitbac',
+  'faussaire'];
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : TOUS;
 // Une phrase attendue en tête des règles, calculée sur les doses du niveau.
 const g = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
@@ -29,6 +30,7 @@ const ATTENDU = {
   baratin: (d) => 'Piégé ' + (d.coups > 1 ? d.coups + ' fois' : 'par un mensonge') + ' : ' + g(d.gorgees),
   bombe: (d) => 'Dernier de la partie : ' + g(d.fin_dernier),
   petitbac: (d) => 'Réponse refusée par la table : ' + g(d.refusee),
+  faussaire: (d) => 'Faussaire pris : ' + g(d.pris),
 };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;
