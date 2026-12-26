@@ -17,7 +17,7 @@ import serveur
 from doses import NIVEAUX, doses_du_niveau, gorgees_dues, lire_doses, pour_la_table
 
 DEMARRAGE = {j: serveur.JEUX[j].demarrage for j in grande_soiree.CONFIG["jeux"]}
-HORS_SOIREE = ("loupgarou", "pichenette")
+HORS_SOIREE = ("loupgarou", "pichenette", "telephone")
 
 
 class WS:

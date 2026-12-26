@@ -75,6 +75,7 @@ def nouvelle_partie(code, hote, maintenant, config=None):
         "duree": config["vitesses"][vitesse]["duree"],
         "unite": config["gorgees"]["unite_defaut"],
         "plafond": config["gorgees"]["plafond_par_heure"],
+        "niveau": config["gorgees"]["niveau_defaut"],
         "perso": [],                # cases personnalisees de l hote (textes)
         "commun": {},               # dernier etat partage recu (voir synchroniser)
         "debut_a": None,
@@ -89,6 +90,16 @@ def nouvelle_partie(code, hote, maintenant, config=None):
         "journal": [],              # notifications publiques discretes [{id, t, texte}]
         "resultat": None,           # fin de partie
     }
+
+
+def niveau_de(etat, config):
+    return etat.get("niveau") or config["gorgees"]["niveau_defaut"]
+
+
+def doses_de(etat, config):
+    """Les gorgees du niveau choisi, multipliees par la vitesse."""
+    d = config["gorgees"]["niveaux"][niveau_de(etat, config)]
+    return {cle: _g(etat, config, base) for cle, base in d.items()}
 
 
 def synchroniser(etat, commun):
@@ -202,6 +213,10 @@ def _configurer(etat, nom, message, config):
         if message["duree"] not in config["durees"] + [config["vitesses"][etat["vitesse"]]["duree"]]:
             return _erreur(nom, "Durée inconnue.")
         etat["duree"] = message["duree"]
+    if "niveau" in message:
+        if message["niveau"] not in list(config["gorgees"]["niveaux"]):
+            return _erreur(nom, "Niveau de gorgées inconnu.")
+        etat["niveau"] = message["niveau"]
     if "plafond" in message:
         if message["plafond"] not in list(config["gorgees"]["plafonds"]):
             return _erreur(nom, "Plafond inconnu.")
@@ -348,7 +363,7 @@ def terminer(etat, maintenant, rng=random, config=None, connectes=None, ailleurs
     etat["phase"] = "fin"
     cl = classement(etat)
     vainqueur = cl[0] if cl and cl[0]["points"] > 0 else None
-    g = _g(etat, config, config["gorgees"]["vainqueur_distribue"])
+    g = doses_de(etat, config)["vainqueur_distribue"]
     grille_v = None
     if vainqueur:
         p = etat["j"][cle_nom(vainqueur["nom"])]
@@ -579,8 +594,8 @@ def _valider(etat, annonce, maintenant, config):
     if gagne:
         p["points"] += gagne
         p["score_a"] = maintenant
-    base = config["gorgees"]["grille_distribue"] if bonus else config["gorgees"]["ligne_distribue"] * max(1, len(annonce["lignes"]))
-    g = _g(etat, config, base)
+    d = doses_de(etat, config)
+    g = d["grille_distribue"] if bonus else d["ligne_distribue"] * max(1, len(annonce["lignes"]))
     unite = unite_effective(etat)
     quoi = "GRILLE PLEINE" if bonus else ("BINGO" if len(annonce["lignes"]) <= 1 else f"BINGO ({len(annonce['lignes'])} lignes)")
     _journal(etat, f"{quoi} validé pour {p['nom']} : {g} {unite}{'s' if g > 1 else ''} à distribuer.", maintenant, config)
@@ -602,7 +617,7 @@ def _refuser(etat, annonce, refusees, maintenant, config, ailleurs):
         if c:
             c["fige"] = False
     p["refus"] += 1
-    nombre = _g(etat, config, config["gorgees"]["refus_boit"])
+    nombre = doses_de(etat, config)["refus_boit"]
     # Plafond commun : les gorgees du bingo et des autres jeux (Enquete) s additionnent.
     plafond = plafond_effectif(etat)
     bu = nombre
@@ -667,6 +682,9 @@ def vue_publique(etat, maintenant, config=None):
         "unite": unite_effective(etat),
         "plafond": plafond_effectif(etat),
         "plafonds": config["gorgees"]["plafonds"],
+        "niveau": niveau_de(etat, config),
+        "niveaux": list(config["gorgees"]["niveaux"]),
+        "doses": doses_de(etat, config),
         "commun_enquete": bool(c.get("enquete")),
         "enquete_fin_a": c.get("fin_a") if c.get("enquete") else None,
         "nb_perso": len(etat["perso"]),
