@@ -276,6 +276,7 @@ def bars():
     poser(d, 0, 0); poser(d, 1, 0)
     film = D.resoudre(d)
     assert "catcheur" not in json.dumps(film) and total(d, 0) == 0 and all(x["genre"] in ("pose", "cachee") for x in film)
+    d["mene"] = 0       # 0 partout : le jeu a tire au sort qui se revele en premier, et le Pickpocket peut passer trop tot
     film = D.resoudre(d)
     assert d["fini"] and total(d, 0) == F["catcheur"] - 1 and "catcheur" in json.dumps(film)
     random.seed(3)
