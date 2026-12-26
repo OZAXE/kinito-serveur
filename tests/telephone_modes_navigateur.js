@@ -8,6 +8,7 @@
 //               albums de 4 éléments (phrase + 3 dessins), partie jusqu'au bout ;
 //   Speedrun  : minuteur de dessin court (Flash : 8 s), 2 étapes par défaut à 3, partie jusqu'au bout.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');   // gorgées d'origine : le niveau ne part pas
 const fs = require('fs');
 const path = require('path');
 
@@ -40,6 +41,7 @@ async function partie(navigateur, mode, erreurs) {
   const pages = [];
   for (const nom of NOMS) {
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await equiper(ctx);
     await ctx.addInitScript(n => { localStorage.setItem('shield.nom', JSON.stringify(n)); localStorage.removeItem('telephone.reglages'); }, nom);
     const p = await ctx.newPage();
     p.on('pageerror', e => erreurs.push(mode + ' ' + nom + ' : ' + e.message));

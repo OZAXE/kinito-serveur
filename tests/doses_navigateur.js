@@ -115,7 +115,8 @@ async function tester(nav, jeu, doses) {
 }
 
 const A_NIVEAUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
-  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur'];
+  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur', 'telephone'];
+const page = (j) => SITE + (j === 'telephone' ? 'telephone-jeu' : j + '-3d-jeu') + '.html';
 // Les doses attendues (doses_du_niveau, doses.py) : niveaux_config.json d'abord, sinon la Grande Soirée.
 function dosesDuNiveau(jeu, niveau, n) {
   const t = ((PROPRES.jeux[jeu] || {})[niveau]) || CONFIG.niveaux[niveau].jeux[jeu].doses;
@@ -138,7 +139,7 @@ async function niveaux(nav) {
       localStorage.setItem('shield.soiree', JSON.stringify({ code: c, table: c, serveur: 'local', vu: Date.now() }));
     }, code);
     try {
-      await p.goto(SITE + jeu + '-3d-jeu.html?salon=' + code, { timeout: 120000 });
+      await p.goto(page(jeu) + '?salon=' + code, { timeout: 120000 });
       await attendreQue(async () => (await etat(code)).joueurs.length === 1, 30000);
       for (let i = 0; i < 4; i++) await fetch(`${API}/salon/${code}/bots/ajouter?par=Admin01`);
       const coche = () => p.evaluate(() => { const b = document.querySelector('.bloc-niveau .choisi'); return b && b.dataset.niveau; });
