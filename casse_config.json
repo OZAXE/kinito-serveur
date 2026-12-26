@@ -1,0 +1,79 @@
+{
+  "_note": "Le Casse : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/casse_essai.py, « equilibre »). Durées en secondes, butin en briques.",
+  "joueurs": {"min": 3, "max": 12},
+  "coups": {"defaut": 6, "choix": [3, 4, 6]},
+  "salles": 3,
+  "obstacles": {"3": 2, "5": 3, "9": 4},
+  "jauge": {"2": 5, "3": 6, "4": 8},
+  "marge": {"1": 1, "6": 2, "10": 3},
+  "delais": {
+    "salle": 50,
+    "premier": 40,
+    "scelle": 3,
+    "obstacles": 7,
+    "fouille": 35,
+    "verdict": 7,
+    "partage": 25,
+    "mains": 6,
+    "bilan": 25,
+    "absent": 3,
+    "retour": 10,
+    "attente": 60
+  },
+  "types": [
+    {"id": "serrure", "titre": "La serrure", "icone": "🔒"},
+    {"id": "alarme", "titre": "L'alarme", "icone": "🚨"},
+    {"id": "gardien", "titre": "Le gardien", "icone": "💂"},
+    {"id": "laser", "titre": "Les lasers", "icone": "🔦"}
+  ],
+  "roles": [
+    {"id": "perceur", "titre": "Perceur", "texte": "Compte double sur la serrure.", "type": "serrure"},
+    {"id": "hacker", "titre": "Hacker", "texte": "Compte double sur l'alarme.", "type": "alarme"},
+    {"id": "baratineur", "titre": "Baratineur", "texte": "Compte double sur le gardien.", "type": "gardien"},
+    {"id": "acrobate", "titre": "Acrobate", "texte": "Compte double sur les lasers.", "type": "laser"},
+    {"id": "guetteur", "titre": "Guetteur", "texte": "Repère un obstacle de plus que les autres.", "type": null}
+  ],
+  "lots": [
+    {"id": "bijou", "titre": "Bijoux", "un": "des bijoux", "icone": "💎"},
+    {"id": "tableau", "titre": "Tableau", "un": "un tableau", "icone": "🖼️"},
+    {"id": "billets", "titre": "Billets", "un": "des billets", "icone": "💵"},
+    {"id": "vase", "titre": "Vase", "un": "un vase", "icone": "🏺"}
+  ],
+  "valeur": {"min": 2, "max": 7},
+  "larcin": 3,
+  "dedommagement": 3,
+  "salaire": 1,
+  "fouilles": {"1": 1, "6": 2, "10": 3},
+  "exploit": 16,
+  "exploit_objectifs": 3,
+  "cibles": [
+    {"id": "banque", "titre": "La banque", "texte": "Un braquage dans les règles."},
+    {"id": "musee", "titre": "Le musée", "texte": "Interdit de parler dans les salles : tout par gestes."},
+    {"id": "bijouterie", "titre": "La bijouterie", "texte": "Se servir en douce rapporte 1 brique de plus."},
+    {"id": "train", "titre": "Le train", "texte": "Il roule : deux fois moins de temps par salle."},
+    {"id": "villa", "titre": "La villa", "texte": "Le chien aboie déjà : la police a un cran d'avance."},
+    {"id": "commissariat", "titre": "Le commissariat", "texte": "Tout le monde se méfie : une fouille de plus."},
+    {"id": "casino", "titre": "Le casino", "texte": "Jour de paie : chaque lot vaut 2 briques de plus."}
+  ],
+  "objectifs": {
+    "lot": {"points": 4},
+    "gros": {"points": 5},
+    "rival": {"points": 4},
+    "ami": {"points": 3, "seuil": 5},
+    "jaloux": {"points": 4},
+    "klepto": {"points": 4, "seuil": 2},
+    "flair": {"points": 2},
+    "martyr": {"points": 8},
+    "taupe": {"points": 4, "des": 5, "part": 0.45},
+    "calme": {"points": 4},
+    "deux": {"points": 6}
+  },
+  "gorgees": {
+    "obstacle": 1,
+    "pince": 2,
+    "accuse": 1,
+    "bagarre": 1,
+    "prison": 2,
+    "fin_dernier": 3
+  }
+}

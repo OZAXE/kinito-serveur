@@ -134,6 +134,11 @@ async def etat(code: str):
         # Le Poste-frontiere : roles, passeports et lettres, pour jouer chaque role depuis les pages.
         "po": {**{k: e.get(k) for k in ("service", "ordre", "points", "gorgees", "resultat", "partis", "echeance")}, **(e.get("s") or {})}
               if salon.get("jeu") == "poste" else None,
+        # Le Casse : objectifs, forces demandees, choix et poches, pour jouer depuis les pages et verifier que rien ne fuit.
+        "ca": {k: e.get(k) for k in ("coup", "nb_coups", "salle", "tour", "obstacles", "objectifs", "indices", "postes", "choix", "poches",
+                                     "larcins", "boulots", "montres", "table", "sacs", "jauge", "jauge_max", "verdict", "mains", "bilan",
+                                     "points", "gorgees", "roles", "final")}
+              if salon.get("jeu") == "casse" else None,
         # Epreuves eclair : l epreuve, les points et les scores en cours.
         "ec": {k: e.get(k) for k in ("epreuve", "nb_epreuves", "points", "gorgees", "minijeu", "scores", "doubles", "resultat", "final")}
               if salon.get("jeu") == "eclair" else None,
@@ -141,6 +146,10 @@ async def etat(code: str):
         "br": {k: e.get(k) for k in ("seance", "nb_seances", "prix", "mouvements", "krach", "tuyaux", "ordres", "argent", "cave",
                                      "fortunes", "rumeurs", "chaleur", "valides", "suivants", "gorgees", "cloture", "actu", "final")}
               if salon.get("jeu") == "bourse" else None,
+        # Black-out : la vraie meteo, les prix et les chantiers secrets, pour verifier que rien ne fuit.
+        "bl": {k: e.get(k) for k in ("saison", "nb_saisons", "annonce", "meteo", "gaz", "loi", "ordres", "prix", "argent", "parcs",
+                                     "chantiers", "fortunes", "valides", "suivants", "gorgees", "cloture", "final")}
+              if salon.get("jeu") == "blackout" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -263,6 +272,20 @@ async def po_echeance(code: str, secondes: float):
     async with serveur.verrou(salon):
         e["echeance"] = time.time() + secondes
         serveur.poste.po_programmer(code)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/ca_echeance/{code}/{secondes}")
+async def ca_echeance(code: str, secondes: float):
+    """Le Casse : le chrono en cours sonne dans `secondes` (0 : maintenant)."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "casse" or e.get("echeance") is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["echeance"] = time.time() + secondes
+        serveur.casse.ca_programmer(code)
     return {"ok": True}
 
 

@@ -91,7 +91,9 @@
       "pacte": {"titre": "Le Judas", "texte": "Le plus de trahisons réussies au Pacte"},
       "eclair": {"titre": "Le touche-à-tout", "texte": "Le plus d'épreuves gagnées aux Épreuves éclair"},
       "bourse": {"titre": "Le délit d'initié", "texte": "Le plus de joueurs bernés à la Bourse du comptoir"},
-      "poste": {"titre": "Le passe-muraille", "texte": "Le plus de passages en contrebande au Poste-frontière"}
+      "poste": {"titre": "Le passe-muraille", "texte": "Le plus de passages en contrebande au Poste-frontière"},
+      "casse": {"titre": "Les doigts de fée", "texte": "Le plus de fois où l'on s'est servi au Casse sans se faire fouiller"},
+      "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"}
     }
   },
   "jeux": {
@@ -110,7 +112,9 @@
     "pacte": {"rythme": "calme", "equipes": false, "finale": true},
     "eclair": {"rythme": "calme", "equipes": false, "finale": true},
     "bourse": {"rythme": "calme", "equipes": false, "finale": true},
-    "poste": {"rythme": "calme", "equipes": false, "finale": true}
+    "poste": {"rythme": "calme", "equipes": false, "finale": true},
+    "casse": {"rythme": "calme", "equipes": false, "finale": true},
+    "blackout": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -180,7 +184,12 @@
         "7": {"innocent": 0, "passe": 1, "attrape": 1, "repere": 1, "calomnie": 0, "fin_dernier": 2},
         "8": {"innocent": 0, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 1},
         "9": {"innocent": 0, "passe": 1, "attrape": 1, "repere": 1, "calomnie": 0, "fin_dernier": 2},
-        "10": {"innocent": 0, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 0}}}
+        "10": {"innocent": 0, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 0}}},
+      "casse": {"coups": 3, "doses": {
+        "3": {"obstacle": 0, "pince": 2, "accuse": 1, "bagarre": 0, "prison": 1, "fin_dernier": 1}}},
+      "blackout": {"annees": 3, "doses": {
+        "3": {"panne": 2, "invendu": 0, "salee": 0, "fin_dernier": 2},
+        "6": {"panne": 3, "invendu": 0, "salee": 0, "fin_dernier": 2}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -268,7 +277,15 @@
         "6": {"innocent": 0, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 1},
         "7": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 0},
         "8": {"innocent": 0, "passe": 1, "attrape": 1, "repere": 1, "calomnie": 1, "fin_dernier": 1},
-        "10": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 2}}}
+        "10": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 0, "fin_dernier": 2}}},
+      "casse": {"coups": 3, "doses": {
+        "3": {"obstacle": 1, "pince": 1, "accuse": 0, "bagarre": 0, "prison": 1, "fin_dernier": 1},
+        "6": {"obstacle": 0, "pince": 3, "accuse": 1, "bagarre": 0, "prison": 2, "fin_dernier": 2},
+        "8": {"obstacle": 0, "pince": 2, "accuse": 1, "bagarre": 0, "prison": 2, "fin_dernier": 2},
+        "12": {"obstacle": 0, "pince": 2, "accuse": 1, "bagarre": 0, "prison": 1, "fin_dernier": 2}}},
+      "blackout": {"annees": 3, "doses": {
+        "3": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 1},
+        "6": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 2}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -367,7 +384,14 @@
         "7": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 1, "fin_dernier": 2},
         "8": {"innocent": 1, "passe": 1, "attrape": 3, "repere": 3, "calomnie": 1, "fin_dernier": 2},
         "9": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 1, "fin_dernier": 2},
-        "10": {"innocent": 2, "passe": 2, "attrape": 3, "repere": 3, "calomnie": 0, "fin_dernier": 1}}}
+        "10": {"innocent": 2, "passe": 2, "attrape": 3, "repere": 3, "calomnie": 0, "fin_dernier": 1}}},
+      "casse": {"coups": 3, "doses": {
+        "3": {"obstacle": 0, "pince": 1, "accuse": 1, "bagarre": 1, "prison": 1, "fin_dernier": 1},
+        "10": {"obstacle": 0, "pince": 3, "accuse": 2, "bagarre": 0, "prison": 3, "fin_dernier": 3},
+        "12": {"obstacle": 0, "pince": 1, "accuse": 1, "bagarre": 1, "prison": 1, "fin_dernier": 1}}},
+      "blackout": {"annees": 3, "doses": {
+        "3": {"panne": 3, "invendu": 1, "salee": 1, "fin_dernier": 2},
+        "8": {"panne": 4, "invendu": 1, "salee": 1, "fin_dernier": 3}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -475,7 +499,16 @@
         "7": {"innocent": 3, "passe": 3, "attrape": 4, "repere": 4, "calomnie": 2, "fin_dernier": 1},
         "8": {"innocent": 3, "passe": 3, "attrape": 4, "repere": 4, "calomnie": 3, "fin_dernier": 1},
         "9": {"innocent": 3, "passe": 3, "attrape": 4, "repere": 4, "calomnie": 2, "fin_dernier": 1},
-        "10": {"innocent": 4, "passe": 4, "attrape": 5, "repere": 5, "calomnie": 2, "fin_dernier": 1}}}
+        "10": {"innocent": 4, "passe": 4, "attrape": 5, "repere": 5, "calomnie": 2, "fin_dernier": 1}}},
+      "casse": {"coups": 3, "doses": {
+        "3": {"obstacle": 1, "pince": 4, "accuse": 2, "bagarre": 1, "prison": 3, "fin_dernier": 4},
+        "10": {"obstacle": 1, "pince": 2, "accuse": 1, "bagarre": 1, "prison": 2, "fin_dernier": 2},
+        "12": {"obstacle": 1, "pince": 2, "accuse": 1, "bagarre": 1, "prison": 1, "fin_dernier": 2}}},
+      "blackout": {"annees": 3, "doses": {
+        "3": {"panne": 5, "invendu": 2, "salee": 2, "fin_dernier": 4},
+        "4": {"panne": 6, "invendu": 3, "salee": 2, "fin_dernier": 3},
+        "6": {"panne": 6, "invendu": 3, "salee": 3, "fin_dernier": 2},
+        "8": {"panne": 7, "invendu": 3, "salee": 4, "fin_dernier": 5}}}
     }}
   }
 }

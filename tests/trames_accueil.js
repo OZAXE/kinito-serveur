@@ -27,6 +27,8 @@ const CADRAGES = {
   bombe: { x: 0.42, y: 0.55, part: 0.78 },
   eclair: { x: 0.5, y: 0.45, part: 0.9 },
   bourse: { x: 0.5, y: 0.6, part: 0.95, clarte: 0.6 },
+  casse: { x: 0.5, y: 0.55, part: 0.95, clarte: 0.7 },
+  blackout: { x: 0.45, y: 0.4, part: 0.72, clarte: 2.2 },
 };
 
 const [dossier, ...choix] = process.argv.slice(2);

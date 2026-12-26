@@ -120,6 +120,10 @@ from jeux.bourse import (
     BR_JOUEURS_MAX, BR_JOUEURS_MIN, br_arrivee, br_demarrer, br_etat_public, br_instantane, br_parti, br_programmer,
     br_revenu, br_traiter,
 )
+from jeux.blackout import (
+    BL_JOUEURS_MAX, BL_JOUEURS_MIN, bl_arrivee, bl_demarrer, bl_etat_public, bl_instantane, bl_parti, bl_programmer,
+    bl_revenu, bl_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -134,6 +138,7 @@ from jeux.bombe import (
 )
 from jeux import encheres
 from jeux import poste
+from jeux import casse
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1730,6 +1735,20 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("po_minuteur",),
         programmer=poste.po_programmer, etat_public=poste.po_etat_public,
         min_joueurs=poste.PO_JOUEURS_MIN, max_joueurs=poste.PO_JOUEURS_MAX),
+    "casse": Jeu(
+        "casse", "Le Casse", "casse-3d-jeu.html", "ca_demarrer", _prefixe("ca_"),
+        casse.ca_demarrer, casse.ca_traiter, casse.ca_instantane,
+        joueur_parti=casse.ca_parti, joueur_revenu=casse.ca_revenu, arrivee=casse.ca_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ca_minuteur",),
+        programmer=casse.ca_programmer, etat_public=casse.ca_etat_public,
+        min_joueurs=casse.CA_JOUEURS_MIN, max_joueurs=casse.CA_JOUEURS_MAX),
+    "blackout": Jeu(
+        "blackout", "Black-out", "blackout-3d-jeu.html", "bl_demarrer", _prefixe("bl_"),
+        bl_demarrer, bl_traiter, bl_instantane,
+        joueur_parti=bl_parti, joueur_revenu=bl_revenu, arrivee=bl_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bl_minuteur",),
+        programmer=bl_programmer, etat_public=bl_etat_public,
+        min_joueurs=BL_JOUEURS_MIN, max_joueurs=BL_JOUEURS_MAX),
 }
 
 

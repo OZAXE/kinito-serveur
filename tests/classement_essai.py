@@ -26,6 +26,8 @@ import encheres
 import eclair
 import bourse
 import poste
+import casse
+import blackout
 import justepinte
 import menteur
 import mime
@@ -55,8 +57,10 @@ petitbac._D.update(lettre=0.05, ecriture=0.4, bac=0.1, reseau=0.05, controle=0.1
                    retour=0.1, arrivee=0.2, apres_distribution=0.1)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05, bilan=0.1, absent=0.05)
 poste._D.update({c: 0.05 for c in poste._D})
+casse._D.update({c: 0.05 for c in casse._D}, salle=0.4, premier=0.1, fouille=0.2, partage=0.2, scelle=0.02)
 eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 bourse._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
+blackout._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -78,6 +82,8 @@ DEMARRAGES = {
     "eclair": ({"type": "ec_demarrer"}, 2, 8),
     "bourse": ({"type": "br_demarrer", "seances": 20}, 3, 12),
     "poste": ({"type": "po_demarrer"}, 4, 10),
+    "casse": ({"type": "ca_demarrer"}, 3, 12),
+    "blackout": ({"type": "bl_demarrer", "annees": 7}, 3, 12),
 }
 
 
@@ -514,6 +520,23 @@ async def essai_poste():
     verifier(lignes["J2"]["detail"] == "-1 point" and lignes["J1"]["comptes"] == {"poste": 2}, "detail et critere bonus")
 
 
+async def essai_casse():
+    print("Le Casse")
+    salon = await lancer("CAS1", "casse", 5)
+    etat = salon["etat"]
+    etat.update(points=[20, 20, 1, 0, 0], travail=[3, 5, 0, 1, 1], discrets=[2, 0, 0, 0, 0], meilleur=[16, 9, 0, 0, 0],
+                reussis=[0, 3, 0, 0, 0], phase="bilan", suivants=[False] * 5, echeance=time.time() + 100)
+    await arreter("CAS1")
+    verifier("CAS1" not in RESULTATS and etat["nb_coups"] == 1, "le coup en cours devient le dernier")
+    for i in range(5):
+        await agir("CAS1", i, {"type": "ca_suivant"})
+    lignes = {x["nom"]: x for x in RESULTATS["CAS1"][0]["classement"]}
+    verifier([lignes[f"J{i}"]["place"] for i in range(3)] == [2, 1, 3], "a egalite de briques, celui qui a le plus bosse devant")
+    verifier("16 briques en un seul coup" in lignes["J0"]["exploit"] and "3 objectifs" in lignes["J1"]["exploit"]
+             and lignes["J2"]["exploit"] is None, "exploits : un tres gros coup, ou trois objectifs")
+    verifier(lignes["J2"]["detail"] == "1 brique" and lignes["J0"]["comptes"] == {"casse": 2}, "detail et critere bonus")
+
+
 async def essai_sans_suivi():
     print("Hors Grande Soiree")
     for jeu in DEMARRAGES:
@@ -527,7 +550,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste, essai_casse):
         await essai()
     essai_cumul()
     await essai_force()
