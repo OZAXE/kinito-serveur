@@ -32,6 +32,7 @@ import patrons
 import comptoirs
 import faussaire
 import curseur
+import coupdefeu
 import justepinte
 import menteur
 import mime
@@ -69,6 +70,7 @@ patrons._D.update(journee=0.6, premier=0.2, scelle=0.02, soiree=0.05, bilan=0.1,
 comptoirs._D.update(compo=0.3, compo_suite=0.3, scelle=0.02, tour=0.3, tour_fin=0.3, reponse=0.1, pas=0.01, film=0.05, verdict=0.05, bilan=0.1, bilan_absent=0.05)
 faussaire._D.update(annonce=0.2, trait=0.2, trait_absent=0.03, vote=0.3, devine=0.2, revelation=0.1, absent=0.05, retour=0.1, apres_distribution=0.1)
 curseur._D.update(equipes=0.05, indice=0.3, reglage=0.3, contre=0.2, cloture=0.02, revelation=0.1, absent=0.05, retour=0.1)
+coupdefeu._D.update(briefing=0.2, premier=0.2, service=0.8, tournee=0.2, bilan=0.1, scelle=0.02, absent=0.05)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -96,6 +98,7 @@ DEMARRAGES = {
     "comptoirs": ({"type": "gc_demarrer", "duels": 2}, 2, 12),
     "faussaire": ({"type": "fa_demarrer", "manches": 10}, 4, 12),
     "curseur": ({"type": "cu_demarrer", "manches": 10}, 4, 12),
+    "coupdefeu": ({"type": "cf_demarrer"}, 2, 12),
 }
 
 
@@ -576,6 +579,21 @@ async def essai_casse():
     verifier(lignes["J2"]["detail"] == "1 brique" and lignes["J0"]["comptes"] == {"casse": 2}, "detail et critere bonus")
 
 
+async def essai_coupdefeu():
+    print("Le Coup de feu")
+    salon = await lancer("COU1", "coupdefeu", 4)
+    etat = salon["etat"]
+    etat.update(points=[70, 80, 70, 3], casses=[0, 2, 1, 0], servies=[9, 4, 0, 0], service=1, phase="service", echeance=time.time() + 100)
+    await arreter("COU1")
+    verifier("COU1" not in RESULTATS and etat["nb_services"] == 2, "le service en cours devient le dernier")
+    await arreter("COU1", force=True)
+    lignes = {x["nom"]: x for x in RESULTATS["COU1"][0]["classement"]}
+    verifier([lignes[f"J{i}"]["place"] for i in range(4)] == [2, 1, 3, 4], "au service rendu ; a egalite, le moins d erreurs devant")
+    verifier("sans une seule erreur" in lignes["J0"]["exploit"] and lignes["J1"]["exploit"] is None and lignes["J3"]["exploit"] is None,
+             "exploit : beaucoup de points, aucune erreur")
+    verifier(lignes["J3"]["detail"] == "3 points, le bar a tenu" and lignes["J0"]["comptes"] == {"coupdefeu": 9}, "detail et critere bonus")
+
+
 async def essai_sans_suivi():
     print("Hors Grande Soiree")
     for jeu in DEMARRAGES:
@@ -589,7 +607,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste, essai_casse, essai_curseur):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste, essai_casse, essai_curseur, essai_coupdefeu):
         await essai()
     essai_cumul()
     await essai_force()

@@ -27,6 +27,7 @@ const JEUX = {
   comptoirs: { min: 2 },
   faussaire: { min: 4 },
   curseur: { min: 4 },
+  coupdefeu: { min: 2 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps
