@@ -277,11 +277,12 @@ def _verdict(etat, k, maintenant):
             p["bon"] = None if g is None else p["cote"] == g
             if p["bon"]:
                 etat["points"][int(i)] += _P["pari"]
-            elif g is not None:
+            elif g is not None and not etat["partis"][int(i)]:
                 etat["gorgees"][int(i)] += etat["doses"]["pari_rate"]
     d.update(gains=gains, boit=boit, echeance=None, reponse=None)
     if all(x["fini"] for x in etat["duels"]):
-        etat["echeance"] = maintenant + d["film"] + _D["verdict"]
+        # Le film d un autre duel, fini juste avant celui-ci, tourne peut-etre encore.
+        etat["echeance"] = max(maintenant + d["film"], *(x["film_fin"] for x in etat["duels"])) + _D["verdict"]
 
 
 def _presser(etat, d, maintenant):
