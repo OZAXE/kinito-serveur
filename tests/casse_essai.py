@@ -244,6 +244,11 @@ def presence():
     for k in range(50):              # un telephone qui part et revient sans arret ne fige pas la table
         C.ca_joueur_parti(e, 2, 900 + 2 * k), C.ca_joueur_revenu(e, 2, 901 + 2 * k)
     assert e["fin_phase"] <= 900 + C._D["salle"] + C._D["retour"]
+    # Revenu dans une salle ouverte sans lui, il a lui aussi une force a annoncer.
+    e["dedans"][1], e["indices"][1] = False, []
+    C.ca_joueur_revenu(e, 1, 1090)
+    assert e["dedans"][1] and len(e["indices"][1]) == 1
+    C.ca_joueur_parti(e, 1, 1095)
     C.ca_joueur_parti(e, 2, 1100)
     avancer(e, "attente")
     avancer(e)
