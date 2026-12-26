@@ -186,11 +186,21 @@ class GrandeSoiree(soirees.Soiree):
                 if morts:
                     self.probleme("OBJET_MORT", k, morts, e["programme"][e["numero"]:])
 
+    async def verifier_album(self, e):
+        """L album raconte la soiree qui vient de finir, redemarrages compris."""
+        ident = serveur.albums.lien(CODE)
+        v = await serveur.lire_album(ident) if ident else {}
+        rangs = [(x["nom"], x["place"]) for x in e["final"]["classement"]]
+        if [(x["nom"], x["place"]) for x in v.get("podium", {}).get("lignes", [])] != rangs or not v["buveurs"]:
+            self.probleme("ALBUM", ident, v.get("podium"), rangs)
+        elif len(v["parties"]) < e["joues"] or any(not p["gagnants"] for p in v["parties"][-1:]):
+            self.probleme("ALBUM_PARTIES", v["parties"], e["joues"])
+
     async def run(self):
         r = self.rnd
         self.stock = StockageMemoire()
         self.decale, self.forces = 0, set()
-        for d in (serveur.salons, serveur.couches, serveur.abonnes_soirees, serveur._minuteurs_couches, serveur.presences_accueil):
+        for d in (serveur.salons, serveur.albums.courants, serveur.couches, serveur.abonnes_soirees, serveur._minuteurs_couches, serveur.presences_accueil):
             d.clear()
         await serveur.demarrage(self.stock)
         n = self.a.n or r.randint(3, 10)
@@ -248,6 +258,7 @@ class GrandeSoiree(soirees.Soiree):
         e = self.etat
         if e and e["phase"] == "final":
             self.faits["finies"] += 1
+            await self.verifier_album(e)
             # La table est rendue : elle peut lancer un jeu ordinaire.
             await self.calme(45, None)
             salon = serveur.salons[CODE]

@@ -149,6 +149,7 @@ def fa_initialiser(noms, maintenant, manches=None, themes=None, deja=None, doses
         "nb_manches": manches,
         "tirage": tirage,            # SECRET
         "deja": deja,
+        "chef_d_oeuvre": None,       # le tableau garde pour l album de la soiree
         "manche": 0,
         "phase": "annonce",
         "points": [0] * n,
@@ -383,6 +384,10 @@ def _reveler(etat, ev, maintenant, issue, choix=None):
         etat["gorgees"][i] += boit[i]
     don = doses["distribue"] if issue == "echappe" and not etat["partis"][f] else 0
     theme, mot = _mot(etat)
+    # Le plus beau tableau est celui ou le Faussaire s est le mieux fondu ; a egalite, le dernier.
+    note = (issue == "echappe") + (issue == "echappe" and etat["voix"][f] == 0)
+    if etat["traits"] and (etat["chef_d_oeuvre"] is None or note >= etat["chef_d_oeuvre"]["note"]):
+        etat["chef_d_oeuvre"] = {"note": note, "traits": etat["traits"], "mot": mot, "faussaire": f, "issue": issue}
     etat["resultat"] = {
         "manche": etat["manche"] + 1, "issue": issue, "mot": mot, "choix": choix, "faussaire": f,
         "accuse": etat["accuse"], "voix": etat["voix"], "justes": justes, "points": points, "boit": boit,
