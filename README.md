@@ -25,7 +25,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
   `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`),
-  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `eclair.py` (Les Épreuves éclair : chiffres dans
+  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `curseur.py` (Le Curseur : chiffres dans `curseur_config.json`, paires dans `curseur_paires.py`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -109,6 +109,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Black-out | tout de suite | une copie de l'entreprise du dernier : argent et centrales |
 | Les Patrons de bar | tout de suite | une copie du bar du dernier : caisse, cave, équipe, travaux et étoiles |
 | La Guerre des comptoirs | au duel suivant | les points du dernier |
+| Le Curseur | tout de suite, dans l'équipe la moins nombreuse | aucun point à lui : le score est celui de l'équipe ; on ne l'attend pas pour le bilan en cours |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -180,6 +181,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Black-out | de la saison | la fortune (centrales à moitié prix), puis les MW vendus, puis le moins de gorgées |
 | Les Patrons de bar | de la soirée | la valeur du bar (voir sa section) |
 | La Guerre des comptoirs | du duel | les points (mises gagnées et bons paris), puis les duels gagnés |
+| Le Curseur | quand les deux équipes ont eu autant de tours | l'équipe gagnante, à égalité |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -205,6 +207,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Black-out | La grenouille météo | La vraie météo de la saison, pour soi seul | Pendant le marché | oui |
 | Les Patrons de bar | La voyante du coin | Le vrai nombre de clients et la surprise du soir, pour soi seul | Pendant la journée | oui |
 | La Guerre des comptoirs | L'antisèche | Toute la main de l'adversaire, pour soi seul | Pendant son duel | oui |
+| Le Curseur | Le manomètre | De quel côté de l'aiguille est la zone, pour soi seul | Quand son équipe règle l'aiguille, sauf le Brasseur | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -285,6 +288,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Black-out : le bot regarde ce qui manque à la ville, la météo annoncée et sa caisse, puis choisit son chantier et son prix.
   - Les Patrons de bar : le bot estime la foule qui viendra chez lui, règle son prix, ses fûts et son équipe, et sabote parfois le premier.
   - La Guerre des comptoirs : le bot essaie ses coups contre des réponses imaginées, sans lire la main d'en face, et double quand il se croit devant.
+  - Le Curseur : le bot qui devine vise près de la zone, avec une erreur, puisqu'il n'entend pas l'indice ; ses résultats ne disent rien de la difficulté pour des humains.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -864,6 +868,27 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Équilibre : `comptoirs_essai.py` vérifie qu'aucune carte et aucun paquet conseillé ne gagne trop, à relancer si un chiffre change.
 - Grande Soirée : objet `comptoirs_antiseche` (la main d'en face), exploit : un duel gagné à la mise maximale. Étoile bonus « La grosse mise ».
 
+## Le Curseur (deux équipes, préfixe `cu_`)
+
+- 4 à 20 joueurs, page `curseur-3d-jeu.html`, identifiant `curseur`. Règles dans `curseur.py`, chiffres dans `curseur_config.json`,
+  paires d'extrêmes dans `curseur_paires.py`. Une paire ne revient pas dans le même salon avant que la liste soit épuisée.
+- `cu_demarrer` : `manches` (3, 4 ou 6 ; défaut 4, environ 16 min d'après les bots ; 10 en Grande Soirée). Une manche = un tour par
+  équipe, le Malt (0) et le Houblon (1).
+- Phases (`cu_etat.phase`) : `equipes` (90 s ; `cu_camp`, `cu_melanger`, `cu_lancer`), `indice` (90 s), `reglage` (75 s), `contre` (30 s),
+  `revelation` (30 s ; `cu_suivant`), `fin` (`final`).
+- `indice` : le Brasseur voit la zone et deux paires, en choisit une (`cu_choisir`, `carte`), dit son indice à voix haute, puis `cu_donner`.
+- `reglage` : ses coéquipiers partagent une aiguille de 0 à 100. `cu_bouger` (`tour`, `pos`) repart à tous dans `cu_aiguille`, un message
+  léger, sans renvoyer l'état. `cu_valider` porte le `coup` vu : si l'aiguille a bougé depuis, c'est refusé. Il faut plus de la moitié
+  des présents ; tout déplacement efface les validations.
+- `contre` : l'équipe d'en face parie (`cu_parier`, `cote` = `gauche`, `centre` ou `droite`), la majorité décide. À égalité de voix, on
+  attend le chrono.
+- Points : à 3 au plus de la zone 4, à 8 au plus 3, à 13 au plus 2, sinon 0 ; bon pari 1. Gorgées : hors de la zone 2 pour toute
+  l'équipe ; en plein dedans 2 en face, sauf pari `centre` ; autre mauvais pari 1 ; équipe battue 2.
+- Secret : la zone et les paires au choix ne partent qu'au Brasseur (`cu_moi`), et à tous à la révélation. Quatre tours sans que
+  personne ne touche à rien : la partie s'arrête.
+- Brasseur absent : 15 s, puis un coéquipier prend sa place avec une autre zone.
+- Grande Soirée : objet `curseur_manometre`, exploit : meilleur Brasseur. Étoile bonus « Le transmetteur ».
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1220,6 +1245,7 @@ python tests/casse_essai.py 300          # Le Casse : salles, fouille, partage, 
 python tests/blackout_essai.py 100       # Black-out : ordre d'appel, paiement, météo, lois, non-fuite des prix, et l'équilibre (aucune énergie ni façon de jouer ne gagne toujours)
 python tests/patrons_essai.py 200        # Les Patrons de bar : foule, cave, équipe, coups bas, accusations, non-fuite, et l'équilibre (aucune façon de jouer ne gagne toujours)
 python tests/comptoirs_essai.py 300      # La Guerre des comptoirs : cartes, bars, mise, tournoi, paris, non-fuite, et l'équilibre des cartes et des paquets (par duels entre bots)
+python tests/curseur_essai.py 300        # Le Curseur : zones, équipes, validation, pari, non-fuite de la zone, gorgées, absents
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1277,6 +1303,7 @@ node tests/casse_navigateur.js [captures] # Le Casse : 4 puis 5 téléphones, ob
 node tests/blackout_navigateur.js [captures] # Black-out : 4 puis 5 téléphones, prix et chantiers secrets, appel des centrales, retardataire, Rejouer
 node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 téléphones, ordres secrets, coup bas anonyme, accusation, tournée, retardataire, Rejouer
 node tests/comptoirs_navigateur.js [captures] # La Guerre des comptoirs : 3 puis 4 téléphones, paquet, poses secrètes, double, abandon, pari, retardataire, Rejouer
+node tests/curseur_navigateur.js [captures] # Le Curseur : 4 puis 5 téléphones, zone secrète, aiguille glissée, pari, chrono, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

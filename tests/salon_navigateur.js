@@ -25,6 +25,7 @@ const JEUX = {
   blackout: { min: 3 },
   patrons: { min: 3 },
   comptoirs: { min: 2 },
+  curseur: { min: 4 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);
 const ENSEMBLE = 2;      // jeux testés en même temps

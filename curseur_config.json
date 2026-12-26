@@ -1,0 +1,20 @@
+{
+  "_note": "Le Curseur : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": { "min": 4, "max": 20 },
+  "_manches": "Une manche = un tour pour chaque équipe. En Grande Soirée, une valeur du niveau (`grande`) remplit le créneau.",
+  "manches": { "choix": [3, 4, 6], "defaut": 4, "grande": 10 },
+  "_zones": "Le cadran va de 0 à 100. Distance maximale entre l'aiguille et le centre de la zone, et points gagnés, de la plus fine à la plus large.",
+  "zones": [ { "rayon": 3, "points": 4 }, { "rayon": 8, "points": 3 }, { "rayon": 13, "points": 2 } ],
+  "_cible": "Où le centre de la zone peut tomber : jamais collé au bord, sinon la moitié de la zone sort du cadran.",
+  "cible": { "min": 5, "max": 95 },
+  "_paires": "Nombre de paires d'extrêmes proposées à chaque tour.",
+  "paires": 2,
+  "_contre": "Point gagné par l'équipe d'en face quand elle devine de quel côté était la zone.",
+  "contre": 1,
+  "_delais": "equipes : choix des équipes ; indice : choisir la paire et donner l'indice ; reglage : placer l'aiguille ; contre : pari de l'équipe d'en face ; cloture : tous ont parié, on peut encore changer ; revelation : bilan du tour ; absent : le même délai si celui ou ceux qu'on attend sont déconnectés ; retour : temps rendu à qui revient.",
+  "delais": { "equipes": 90, "indice": 90, "reglage": 75, "contre": 30, "cloture": 4, "revelation": 30, "absent": 15, "retour": 20 },
+  "_tours_vides": "Tours de suite sans que personne ne touche à rien : la partie s'arrête (téléphones posés).",
+  "tours_vides": 4,
+  "_gorgees": "rate : équipe hors de la zone, chacun, Brasseur compris ; mille : en plein dedans, chacun en face, sauf s'ils l'avaient parié ; pari_rate : mauvais pari, chacun ; fin_perdants : équipe battue, chacun.",
+  "gorgees": { "rate": 2, "mille": 2, "pari_rate": 1, "fin_perdants": 2 }
+}

@@ -31,6 +31,7 @@ const CADRAGES = {
   blackout: { x: 0.45, y: 0.4, part: 0.72, clarte: 2.2 },
   patrons: { x: 0.5, y: 0.5, part: 0.95 },
   comptoirs: { clarte: 1.2 },
+  curseur: {},
 };
 
 const [dossier, ...choix] = process.argv.slice(2);
