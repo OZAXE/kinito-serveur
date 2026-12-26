@@ -1,12 +1,14 @@
 // Gorgées réglées au lancement (Grande Soirée) : les pages des huit jeux disent ce qu'on boit vraiment.
 // Pour chaque jeu, Admin01 et des bots jouent avec les doses d'un niveau de grande_soiree_config.json :
 // les règles les annoncent, rien ne casse, et aucun texte ne garde une ancienne valeur.
-// Une partie sans doses garde ses règles habituelles.
+// Puis chaque jeu se lance depuis sa salle d'attente avec un niveau touché du doigt : la table reçoit
+// les gorgées de ce niveau, et le suivant s'ouvre avec le même niveau déjà coché.
 // Prérequis : serveur d'essai (tests/serveur_essai.py) et site sur le port 8765.
 // Usage : node tests/doses_navigateur.js [jeu ...]      (NIVEAU=tranquille, SECONDES=25)
 const { chromium } = require('playwright');
 const { equiper, pagePubliee } = require('./outils_navigateur');
 const CONFIG = require('../grande_soiree_config.json');
+const PROPRES = require('../niveaux_config.json');
 const SITE = 'http://localhost:8765/';
 const API = 'http://127.0.0.1:8000';
 const NIVEAU = process.env.NIVEAU || 'moyenne';
@@ -112,6 +114,58 @@ async function tester(nav, jeu, doses) {
   await ctx.close();
 }
 
+const A_NIVEAUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
+  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur'];
+// Les doses attendues (doses_du_niveau, doses.py) : niveaux_config.json d'abord, sinon la Grande Soirée.
+function dosesDuNiveau(jeu, niveau, n) {
+  const t = ((PROPRES.jeux[jeu] || {})[niveau]) || CONFIG.niveaux[niveau].jeux[jeu].doses;
+  const tailles = Object.keys(t).map(Number).sort((x, y) => x - y);
+  return t[tailles.filter(x => x <= n).pop() || tailles[0]];
+}
+async function niveaux(nav) {
+  const ctx = await nav.newContext({ viewport: { width: 360, height: 640 } });
+  await equiper(ctx);
+  let garde = 'moyenne', k = 0;
+  for (const jeu of process.argv.slice(2).length ? A_NIVEAUX.filter(j => JEUX.includes(j)) : A_NIVEAUX) {
+    const voulu = ['hardcore', 'tranquille', 'facile', 'moyenne'][k++ % 4];
+    console.log('== ' + jeu + ' : niveau ' + voulu + ' au lancement');
+    const code = (await (await fetch(API + '/creer-salon')).json()).code;
+    const p = await ctx.newPage(), erreurs = [], recus = [];
+    p.on('pageerror', e => erreurs.push(e.message));
+    p.on('websocket', ws => ws.on('framereceived', f => { try { recus.push(JSON.parse(f.payload)); } catch (e) { /* pas du JSON */ } }));
+    await p.addInitScript((c) => {
+      localStorage.setItem('shield.nom', JSON.stringify('Admin01'));
+      localStorage.setItem('shield.soiree', JSON.stringify({ code: c, table: c, serveur: 'local', vu: Date.now() }));
+    }, code);
+    try {
+      await p.goto(SITE + jeu + '-3d-jeu.html?salon=' + code, { timeout: 120000 });
+      await attendreQue(async () => (await etat(code)).joueurs.length === 1, 30000);
+      for (let i = 0; i < 4; i++) await fetch(`${API}/salon/${code}/bots/ajouter?par=Admin01`);
+      const coche = () => p.evaluate(() => { const b = document.querySelector('.bloc-niveau .choisi'); return b && b.dataset.niveau; });
+      verifier(await attendreQue(async () => await coche() === garde, 15000), 'niveau « ' + garde + ' » déjà coché');
+      const large = await p.evaluate(() => [...document.querySelectorAll('.bloc-niveau button')].filter(b => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth).map(b => b.textContent));
+      verifier(!large.length, 'les quatre niveaux tiennent sur 360 px' + (large.length ? ' : ' + large : ''));
+      if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + '/' + jeu + '.png' });
+      const lance = await attendreQue(async () => {
+        if ((await etat(code)).en_partie) return true;
+        await p.evaluate(v => { const b = document.querySelector(`.bloc-niveau [data-niveau="${v}"]`); if (b) b.click(); }, voulu);
+        await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie|Allumer la m.che/);
+        await attendre(1200);
+        return false;
+      }, 40000);
+      verifier(lance, 'la partie se lance');
+      const attendues = dosesDuNiveau(jeu, voulu, 5);
+      const recues = () => recus.map(m => m.doses || (m.etat && m.etat.doses)).filter(Boolean).pop();
+      verifier(await attendreQue(() => recues() && Object.keys(attendues).every(c => recues()[c] === attendues[c]), 10000), 'la table boit comme en ' + voulu + ' : ' + JSON.stringify(attendues));
+      verifier(recus.some(m => m.type === 'salon_jeu' && m.niveau === voulu), 'le niveau est annoncé à la table');
+      garde = voulu;
+    } catch (e) { verifier(false, jeu + ' : ' + e.message); }
+    verifier(!erreurs.length, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.slice(0, 3).join(' | ') : ''));
+    await p.close();
+  }
+  await ctx.close();
+}
+
 (async () => {
   if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
   const nav = await chromium.launch();
@@ -119,7 +173,10 @@ async function tester(nav, jeu, doses) {
     if (!await pagePubliee(SITE + jeu + '-3d-jeu.html')) { console.log('== ' + jeu + ' : page pas encore publiée, passé'); continue; }
     try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses['4'] || Object.entries(CONFIG.niveaux[NIVEAU].jeux[jeu].doses).filter(([n]) => +n <= 4).pop()[1]); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
-  try { await tester(nav, JEUX[0], null); } catch (e) { verifier(false, 'sans réglage : ' + e.message); }
+  // Le Kinito garde ses propres réglages : règles habituelles, sans bloc de gorgées.
+  if (JEUX.includes('kinito')) try { await tester(nav, 'kinito', null); } catch (e) { verifier(false, 'sans réglage : ' + e.message); }
+  if ((await fetch(SITE + 'commun/niveaux.js', { method: 'HEAD' })).ok) await niveaux(nav);
+  else console.log('== niveaux au lancement : site pas encore à jour, passé');
   await nav.close();
   console.log(echecs ? echecs + ' ÉCHEC(S)' : 'Tout passe.');
   process.exit(echecs ? 1 : 0);
