@@ -32,6 +32,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   jamais planter à cause de la base.
 - `bots.py` : cerveaux des bots du mode test, un par jeu, purs. La place à table et la boucle de jeu des bots sont dans
   `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
+- `album.py` : l'album de la soirée (podium, plus gros buveur, pire trahison, dessins), une page à partager. Voir « Album de la soirée ».
 - `profils.py` : profils des joueurs (identifiant unique, points, classements, amis), moteur pur ; chiffres dans
   `profils_config.json`, routes HTTP dans `profils_routes.py`.
 - `protection.py` : garde-fous (débit, taille, connexions par IP).
@@ -347,6 +348,25 @@ Facultatif : sans profil, on joue comme avant (et on figure au classement de la 
 - Routes : `POST /profil/creer`, `GET /profil`, `POST /profil/signe`, `POST /profil/amis`, `POST /profil/quitter`,
   `GET /classement?soiree=ABCD`. Le téléphone s'identifie par l'en-tête `X-Profil: identifiant:jeton`.
 - Base : clés `compte:<identifiant>` et `scores:<soirée>`. Base injoignable : profils fermés, rien n'est écrasé.
+
+## Album de la soirée (`album.py`)
+Une page à partager le lendemain (`album.html` du site). Rien n'est demandé aux jeux pendant la partie : `signaler` note chaque
+partie finie, la Grande Soirée ses vols, ses paris et son classement. Une partie en cours n'y est jamais, donc aucun secret.
+- `GET /soiree/{code}` donne `album` : l'identifiant de l'album de ce soir, `null` tant qu'aucune partie n'est finie.
+  `GET /album/{id}` : `existe`, `debut`, `fin`, `joueurs`, `podium`, `buveurs`, `trahisons`, `dessins`, `parties`.
+  `existe: false` avec `attente: true` : la base ne répond pas encore, la page réessaie.
+- L'identifiant (24 caractères au hasard) ne donne ni le code de la soirée, ni l'identifiant d'un profil (il ouvrirait le compte).
+  Toute personne qui a le lien voit l'album : que des prénoms.
+- Podium : le classement de la Grande Soirée si elle est allée au bout, sinon les points de la soirée, sinon les victoires.
+- Gorgées : celles que les jeux comptent, paris compris. Une gorgée distribuée à la voix n'est à personne.
+- Trahisons, de la pire à la moins grave : étoile volée, plus grosse rafle du Pacte (`etat["pire"]`), au moins 3 larcins sans se
+  faire prendre au Casse, pièces volées.
+- Dessins : au Gribouillophone, les deux qui ont eu le plus de réactions et le plus mal compris ; au Faussaire, `etat["chef_d_oeuvre"]`.
+  Six au plus sur la page, douze gardés.
+- Même code sans partie depuis 12 h : nouvel album. Les parties avec des bots ne comptent que s'il n'y a rien d'autre.
+- Base : `album:<id>` (gardé sans limite), `albumcourant:<CODE>` (le temps de la soirée). Sans base, pas de lien.
+- Un nouveau jeu : ses gorgées sont lues dans `etat["gorgees"]` ; s'il les compte autrement, l'ajouter dans `gorgees_de`. Un beau coup
+  bas ou un dessin : `trahison_de`, `dessins_de`.
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -1245,6 +1265,7 @@ soirées sauvegardées, sans rien écraser ; d'ici là, `rcp_creer` est refusé 
 ```
 python tests/demarrage_essai.py          # le serveur démarre avec la commande de render.yaml, répond et crée un salon
 python tests/menteur_essai.py
+python tests/album_essai.py                 # album de la soirée : gorgées, trahisons, dessins, redémarrage, base endormie, rien de secret
 python tests/telephone_essai.py 300         # rotation, non-fuite des albums, votes, gorgées, absents
 python tests/undercover_essai.py             # règles, mot de Mr White (tolérance), égalités, non-fuite des mots
 python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigées, parties au hasard (invariants)
@@ -1344,6 +1365,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
+node tests/album_navigateur.js [captures]   # album de la soirée : accueil, lien chez un absent, dessins, partage, lendemain, base endormie
 node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil

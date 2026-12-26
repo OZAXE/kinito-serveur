@@ -175,6 +175,8 @@ class GrandeSoiree(Couche):
                 await ctx.diffuser(e["msg"])
             else:
                 await self._dire(ctx, e["a"], e["msg"])
+        if ctx.raconter is not None:
+            ctx.raconter(self.etat, evenements)
 
     async def _dire(self, ctx, nom, message):
         await ctx.regie.montrer(self.etat["table"], lambda n: message, nom)
