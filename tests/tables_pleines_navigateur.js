@@ -33,7 +33,7 @@ const mesurer = p => p.evaluate(() =>
 
 async function tester(nav, jeu) {
   // Le temps que les deux dépôts soient en ligne : l'ancien site n'a pas ces corrections.
-  if (!/--haut-libre/.test(await (await fetch(SITE + jeu + '-3d-jeu.html')).text())) { console.log('   ' + jeu + ' : site pas encore à jour, passé'); return; }
+  if (!/serrerJoueurs/.test(await (await fetch(SITE + 'da/cadrage.js')).text())) { console.log('   ' + jeu + ' : site pas encore à jour, passé'); return; }
   const { code } = await lire('/creer-salon');
   const ctx = await nav.newContext({ viewport: { width: 360, height: 620 }, hasTouch: true, isMobile: true });
   await equiper(ctx, { dessiner: !!CAPTURES });
