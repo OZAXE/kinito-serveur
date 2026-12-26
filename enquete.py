@@ -990,11 +990,12 @@ def crediter_pe(etat, nom, n, jeu, raison, config=None):
 def evenement_jeu(etat, ev, maintenant, config=None):
     """
     Un jeu de la soiree signale un resultat (voir couches.py). Seuls comptent
-    les jeux choisis par l hote, pendant l enquete, pour les inscrits.
+    les jeux choisis par l hote, pendant l enquete, pour les inscrits. Une
+    partie avec un bot (mode test) ne rapporte rien.
     """
     config = config or CONFIG
     jeu = ev.get("jeu")
-    if etat["phase"] != "enquete" or jeu not in etat["jeux"]:
+    if etat["phase"] != "enquete" or jeu not in etat["jeux"] or ev.get("bots"):
         return []
     regle = config["pe"].get(jeu)
     if not regle:
@@ -1032,7 +1033,7 @@ def tic_paliers(etat, tables, maintenant, config=None):
     """
     Jeux au temps (type « palier ») : 1 PE par palier de temps passe a la
     table, compte par joueur. Une partie finie ne compte plus : rester sur
-    l ecran de fin ne rapporte rien. Appele regulierement (TIC_PALIERS).
+    l ecran de fin ne rapporte rien, jouer avec un bot non plus. Appele regulierement (TIC_PALIERS).
     """
     config = config or CONFIG
     if etat["phase"] != "enquete":
@@ -1043,7 +1044,7 @@ def tic_paliers(etat, tables, maintenant, config=None):
     for t in tables:
         jeu = t.get("jeu")
         regle = config["pe"].get(jeu)
-        if not regle or regle["type"] != "palier" or jeu not in etat["jeux"] or t.get("fini"):
+        if not regle or regle["type"] != "palier" or jeu not in etat["jeux"] or t.get("fini") or t.get("bots"):
             continue
         for nom in t["joueurs"]:
             p = _perso(etat, nom)

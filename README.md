@@ -393,6 +393,7 @@ Le métier du badge est purement visuel, sans effet en jeu.
     Pinte, à Qui de nous ? et aux auteurs des meilleurs dessins du Gribouillophone (événement `meilleur`, sans
     perdants ni animation de défaite). Une partie finie ne compte plus
     (`fini` de la table) : rester sur l'écran de fin ne rapporte rien.
+  - Avec un bot à la table (`bots` de la table et de l'événement), rien ne compte, même s'il part avant la fin.
 - Témoin anonyme : toutes les `bonus_toutes` secondes (± `bonus_alea`), un indice offert à un joueur
   tiré au sort, tueur compris, jamais deux fois de suite le même. Hors plafond horaire.
 - Contre-expertise (`enq_expertise`, paiement `pe` ou `gorgee`) : tampon permanent « authentique » ou
