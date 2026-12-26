@@ -131,9 +131,16 @@ async def etat(code: str):
         "pa": {k: e.get(k) for k in ("manche", "nb_manches", "paires", "devoiles", "choix", "indic", "pari", "points",
                                      "confiance", "gorgees", "clause", "suivants")}
               if salon.get("jeu") == "pacte" else None,
+        # Le Poste-frontiere : roles, passeports et lettres, pour jouer chaque role depuis les pages.
+        "po": {**{k: e.get(k) for k in ("service", "ordre", "points", "gorgees", "resultat", "partis", "echeance")}, **(e.get("s") or {})}
+              if salon.get("jeu") == "poste" else None,
         # Epreuves eclair : l epreuve, les points et les scores en cours.
         "ec": {k: e.get(k) for k in ("epreuve", "nb_epreuves", "points", "gorgees", "minijeu", "scores", "doubles", "resultat", "final")}
               if salon.get("jeu") == "eclair" else None,
+        # La Bourse du comptoir : les tuyaux, les cours a venir et les ordres, pour verifier que rien ne fuit.
+        "br": {k: e.get(k) for k in ("seance", "nb_seances", "prix", "mouvements", "krach", "tuyaux", "ordres", "argent", "cave",
+                                     "fortunes", "rumeurs", "chaleur", "valides", "suivants", "gorgees", "cloture", "actu", "final")}
+              if salon.get("jeu") == "bourse" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -242,6 +249,20 @@ async def en_echeance(code: str, secondes: float):
     async with serveur.verrou(salon):
         e["echeance"] = time.time() + secondes
         serveur.encheres.en_programmer(code)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/po_echeance/{code}/{secondes}")
+async def po_echeance(code: str, secondes: float):
+    """Le Poste-frontiere : le chrono en cours sonne dans `secondes` (0 : maintenant)."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "poste" or e.get("echeance") is None:
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        e["echeance"] = time.time() + secondes
+        serveur.poste.po_programmer(code)
     return {"ok": True}
 
 

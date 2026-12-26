@@ -1335,3 +1335,96 @@ def cerveau_eclair(etat, i, mem):
     if etat["phase"] in ("presentation", "resultats") and not etat["suivants"][i]:
         return lent({"type": "ec_suivant"}, 3.0, 7.0)
     return None
+
+
+# =============================================================
+# LA BOURSE DU COMPTOIR (acheter, vendre, mentir)
+# Le bot lit ce qu il verrait a l ecran : les cours, la surchauffe, SON tuyau, les
+# rumeurs et la reputation de leurs auteurs. Jamais le mouvement a venir.
+# =============================================================
+@jeu("bourse")
+def cerveau_bourse(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "br_suivant"}, 4.0, 8.0)
+    if etat["phase"] != "marche" or etat["valides"][i]:
+        return None
+    if mem.get("br_seance") != etat["seance"]:
+        mem.update(br_seance=etat["seance"], br_parle=random.random() < 0.6)
+    tuyaux = etat["tuyaux"].get(str(i), [])
+    if mem["br_parle"] and tuyaux and not any(r["joueur"] == i for r in etat["rumeurs"]):
+        t = tuyaux[0]
+        sens, boisson = t["sens"], t["boisson"]
+        if random.random() < 0.4:            # il ment
+            sens = {"monte": "baisse", "baisse": "monte", "krach": "monte"}[sens]
+            boisson = random.randrange(len(etat["prix"])) if boisson is None else boisson
+        return lent({"type": "br_rumeur", "sens": sens, "boisson": boisson}, 4.0, 12.0)
+    if str(i) not in etat["ordres"]:
+        return lent({"type": "br_ordres", "cave": _br_cave(etat, i, tuyaux)}, 5.0, 14.0)
+    return lent({"type": "br_valider"}, 2.0, 5.0)
+
+
+def _br_cave(etat, i, tuyaux):
+    prix, risque = etat["prix"], etat["chaleur"] / 100
+    if any(t["sens"] == "krach" for t in tuyaux):
+        return [0] * len(prix)
+    note = [(12 - p) * 0.15 - risque * p / 2 + random.uniform(-0.8, 0.8) for p in prix]
+    for t in tuyaux:
+        note[t["boisson"]] += 4 if t["sens"] == "monte" else -5
+    for r in etat["rumeurs"]:
+        j = r["joueur"]
+        if j != i and r["boisson"] is not None:
+            confiance = (etat["vraies"][j] + 1) / (etat["vraies"][j] + etat["fausses"][j] + 2)
+            note[r["boisson"]] += (4 * confiance - 1.4) * (1 if r["sens"] == "monte" else -1)
+    cave = [0] * len(prix)
+    argent = etat["argent"][i] + sum(q * p for q, p in zip(etat["cave"][i], prix))
+    for b in sorted(range(len(prix)), key=lambda b: -note[b]):
+        while note[b] > 0.3 and sum(cave) < 10 and argent >= prix[b]:
+            cave[b] += 1
+            argent -= prix[b]
+    return cave
+
+
+# LE POSTE-FRONTIERE (un Douanier contre toute la file)
+# Un bot ne parle pas : Douanier, il laisse a chacun le temps de repondre et
+# suit surtout les lettres. Dans la file, il ne lit que son propre secret.
+# =============================================================
+@jeu("poste")
+def cerveau_poste(etat, i, mem):
+    from poste import CHAMPS, _attendus, _compter_lettres, po_prive
+    s, phase = etat["s"], etat["phase"]
+    if i >= etat["nb_joueurs"] or s is None:
+        return None
+    service = etat["service"] + 1
+
+    def dire(quoi, mini, maxi, **m):
+        return lent({"type": "po_" + quoi, "service": service, **m}, mini, maxi)
+    if phase == "papiers" and i in _attendus(etat):
+        return dire("pret", 4.0, 9.0)
+    if phase == "bilan" and not etat["suivants"][i]:
+        return dire("suivant", 6.0, 10.0)
+    if i == s["douanier"]:
+        if phase == "guichet":
+            j = s["au_guichet"]
+            if s["verifications"] and random.random() < 0.25 and not any(v["joueur"] == j for v in s["verifiees"]):
+                return dire("verifier", 6.0, 10.0, joueur=j, champ=random.choice(list(CHAMPS)))
+            return dire("au_suivant", 14.0, 19.0, joueur=j)
+        if phase == "verdict":
+            lettres = _compter_lettres(s)
+            suspects = sorted(s["file"], key=lambda j: -lettres.get(str(j), 0) - random.random() * 2)
+            return dire("juger", 8.0, 16.0, cibles=suspects[:s["arrestations"]])
+        return None
+    if i not in s["file"]:
+        return None
+    autres = [j for j in s["file"] if j != i]
+    if phase in ("guichet", "courrier") and str(i) not in s["lettres"]:
+        if phase == "guichet" and i not in s["vus"]:
+            return None
+        prive = po_prive(etat, i)
+        if prive["role"] == "indic":
+            return dire("denoncer", 1.0, 5.0, cible=prive["sait"][0])
+        return dire("denoncer", 1.0, 5.0, cible=random.choice(autres) if random.random() < 0.6 else None)
+    if phase == "vengeance" and i in _attendus(etat):
+        return dire("accuser", 3.0, 8.0, cible=random.choice([j for j in autres if j not in s["arretes"]]))
+    return None

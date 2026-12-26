@@ -31,6 +31,8 @@ NORMAUX="$NORMAUX encheres_navigateur"
 NORMAUX="$NORMAUX petitbac_navigateur"
 NORMAUX="$NORMAUX pacte_navigateur"
 NORMAUX="$NORMAUX eclair_navigateur"
+NORMAUX="$NORMAUX bourse_navigateur"
+NORMAUX="$NORMAUX poste_navigateur"
 GS_LENT="grande_soiree_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.

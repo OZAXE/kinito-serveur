@@ -63,6 +63,9 @@ jobs:
           - petitbac_essai.py 300
           - pacte_essai.py 300
           - eclair_essai.py 300
+          - bourse_essai.py 300
+          - poste_essai.py 150
+          - chaos_essai.py poste --g 10 --max 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

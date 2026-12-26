@@ -24,7 +24,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   dictionnaire lu par `bombe_mots.py`), `petitbac.py` (Le Petit Bac du
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
-  `pacte_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -104,6 +104,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Cal 12 | à la donne suivante | barillet déjà entamé, comme la moyenne des vivants |
 | Undercover | pendant la lecture, sinon au tour suivant | rôle caché Civil ou Undercover, jamais Mr White ; `retardataires` dans l'état : `repartition` reste celle du départ |
 | Le Pacte | tout de suite comme indic si la place est libre, sinon à la manche suivante | points du dernier, un cœur |
+| La Bourse du comptoir | tout de suite, avec un tuyau | la fortune du dernier, en argent |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -171,6 +172,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | La Bombe | de la bombe (elle explose vite) | les points, puis le moins d'explosions |
 | Les Enchères | du lot | les points, puis le plus d'enchères tenues, puis le moins de ratées |
 | Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
+| La Bourse du comptoir | de la séance | la fortune, puis les joueurs bernés, puis le moins de gorgées |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -192,6 +194,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Cal 12 | Oreille fine | Sait si son prochain tir est la balle | Pendant une manche, en vie | oui |
 | La Bombe | Patate chaude | Refile la bombe à qui on veut, sans écrire de mot | Quand on tient la bombe | non |
 | Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
+| La Bourse du comptoir | Le carnet d'adresses | Un tuyau de plus pour cette séance | Pendant le marché | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -268,6 +271,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - La Bombe : le bot cherche un mot courant parmi les exemples de la syllabe, plus ou moins vite, et se trompe parfois.
     Il ne connaît pas la durée de la mèche.
   - Le Pacte : le bot partage ou trahit selon la confiance et le passé de son partenaire, avec une part de hasard.
+  - La Bourse du comptoir : le bot suit son tuyau, les prix, la surchauffe et la réputation des autres, et ment deux fois sur cinq.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -743,6 +747,26 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Secret : signatures et pari ne partent qu'à leur auteur (`pa_choix`). `a_signe` dit seulement qui a signé.
 - Grande Soirée : objet `pacte_avocat` (trahir ne coûte qu'un cœur, partager en rapporte deux), exploit à 20 points raflés.
 
+## La Bourse du comptoir (acheter, vendre, mentir, préfixe `br_`)
+
+- 3 à 12 joueurs, page `bourse-3d-jeu.html`, identifiant `bourse`. Toutes les valeurs sont dans `bourse_config.json`.
+- `br_demarrer` : `seances` (8, 12 ou 20 ; défaut 20, environ une demi-heure ; 12 en Grande Soirée).
+- Phases (`br_etat.phase`) : `marche` (55 s, 35 de plus à la première séance, 3 s dès que tous ont validé), `cloture` (8 s : les
+  prix se dévoilent), `bilan` (20 s), `fin` (`final`) ; `attente` (60 s) s'il reste moins de deux présents.
+- Actions : `br_ordres` (`cave` : les six quantités voulues, gardées à chaque appui, aucune diffusion), `br_valider` (`oui`),
+  `br_rumeur` (`sens` : `monte`, `baisse` ou `krach`, `boisson`), `br_suivant`.
+- Prix : mouvement tiré au sort (1, 3 ou 5) + pression de la table (2 au plus). Cher, il baisse plus souvent ; bradé, il monte.
+- Tuyau : toujours vrai, sauf krach. Autant de hausses que de baisses, à tour de rôle entre joueurs.
+- Dix bouteilles au plus en cave : c'est ce qui empêche le premier de s'envoler. Sous 50 €, le patron renfloue (1 gorgée).
+- Rumeur : jugée sur le prix affiché, pas sur le tirage. Chaque suiveur rapporte 2 € si elle est vraie, 10 € si elle est
+  fausse. Sans cet écart, dire vrai était toujours mieux. Fausse : 1 gorgée par suiveur, ou pour l'auteur si personne ne suit.
+- Krach : `chaleur` est le risque en pourcent (60 au plus), il suit les achats nets de la table. Prix divisés par deux, 2 gorgées
+  à qui garde des bouteilles. Un initié le sait avant (deux dès cinq joueurs).
+- Toutes les 3 séances, une `actu` : deux tuyaux, une boisson bradée, prix doublement agités, silence, commissions doublées.
+- Secret : tuyaux, argent, cave et ordres ne partent qu'à leur joueur (`br_prive`). Mouvements et krach restent au serveur.
+- Équilibre : `bourse_essai.py` compare cinq façons de jouer et la part de mensonges, à relancer si un chiffre change.
+- Grande Soirée : objet `bourse_carnet` (un tuyau de plus), exploits : tout vendre juste avant un krach, ou 60 € en une séance.
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -758,6 +782,30 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   chaque équipe touche la moyenne de ses places. Le Patron (un contre tous) est exclu : il ne donne pas un classement juste.
 - Gorgées : le dernier de l'épreuve en boit 1, le dernier de chaque manche de cinq en boit 2 de plus.
 - Un retardataire entre entre deux épreuves, avec les points du dernier des présents.
+
+## Le Poste-frontière (un Douanier contre toute la file, préfixe `po_`)
+
+- 4 à 10 joueurs, page `poste-3d-jeu.html`, identifiant `poste`. Règles dans `poste.py`, chiffres dans `poste_config.json`, identités
+  inventées dans `poste_passeports.py`. Chacun est Douanier à son tour, les autres passent au guichet et répondent à voix haute.
+- `po_demarrer` : `mode` = `tous` (une fois chacun, défaut), `court` (4 Douaniers tirés au sort), `double`, ou `soiree` (nombre de
+  services selon la table, pour un quart d'heure de Grande Soirée). Un service dure environ 3 min à 8.
+- File de 3 à 9 personnes (`roles` dans la config) : contrebandiers (3 lignes sur 6 illisibles, ils inventent), complice (connaît les
+  contrebandiers, veut être arrêté), indic à partir de 7 joueurs (connaît un contrebandier), et des voyageurs. Autant
+  d'arrestations au plus que de contrebandiers.
+- Phases (`po_etat.phase`) : `papiers` (25 s, 45 au premier service), `guichet` (20 s par personne), `courrier` (10 s), `verdict` (35 s),
+  `vengeance` (15 s, seulement si un contrebandier est arrêté et l'indic libre), `bilan` (25 s), `fin` ; `attente` à moins de 4 présents.
+- Actions, toutes avec `service` : `po_pret`, `po_au_suivant` (`joueur`), `po_verifier` (`joueur`, `champ`), `po_denoncer` (`cible` ou
+  `null`), `po_cocher` et `po_juger` (`cibles`), `po_accuser` (`cible`), `po_suivant`.
+- Le registre (`po_verifier`) donne la vraie valeur à toute la table. Une réponse fausse ne prouve rien : un voyageur a le droit de
+  mentir, il gagne 2 points s'il est arrêté.
+- Lettre anonyme : chaque personne de la file peut en écrire une. Le Douanier n'en voit que le nombre, au verdict. Contre un
+  contrebandier : 1 point (sauf pour le complice) ; contre un innocent : 1 gorgée.
+- Points : contrebandier passé 3, complice arrêté 3, voyageur arrêté 2, indic 2 si son contrebandier est pris sans que lui soit arrêté ni
+  démasqué. Douanier : 2 à 4 par contrebandier arrêté selon la table, -1 par innocent. `poste_essai.py` affiche l'équilibre des rôles.
+- Secrets : `po_etat` ne contient ni rôle, ni ligne de passeport, ni auteur de lettre. Chacun reçoit sa part dans `po_prive`. Écrire une
+  lettre ne prévient personne d'autre, sinon la table verrait qui vient d'écrire.
+- Douanier absent : on l'attend 10 s, puis un autre prend sa place et il passera plus tard. Un absent est rappelé une fois, en dernier.
+- Grande Soirée : objet `poste_papier` (secret : sa lettre compte triple), exploits : service sans erreur, ou deux passages en contrebande.
 
 ## La Tournée (party game plateau + mini-jeux, préfixe `tr_`)
 
@@ -1067,8 +1115,10 @@ python tests/mime_essai.py 300           # Le Mime du comptoir : mots, équipes,
 python tests/baratin_essai.py 300        # Le Baratin : banque de questions, règles, non-fuite, retardataires, objet sur le vrai serveur
 python tests/bombe_essai.py 300          # La Bombe : dictionnaire, syllabes, règles, mèche secrète, gorgées, absents, parties au hasard
 python tests/encheres_essai.py 300       # Les Enchères : thèmes, enchères, défi, comptage, vote, gorgées, absents
+python tests/poste_essai.py 150           # Le Poste-frontière : rôles, secrets, guichet, lettres, verdict, absents, équilibre
 python tests/petitbac_essai.py 300       # Le Petit Bac : réponses identiques, lettres, non-fuite des feuilles, contestations, gorgées, absents
 python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, non-fuite des signatures, et trahir toujours ne paie pas
+python tests/bourse_essai.py 300         # La Bourse du comptoir : ordres, rumeurs, krach, non-fuite des tuyaux, et l'équilibre (personne ne s'envole, mentir se dose)
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1118,8 +1168,10 @@ node tests/mime_navigateur.js [captures]  # Le Mime du comptoir : 4 puis 5 tél�
 node tests/baratin_navigateur.js [captures] # Le Baratin : 3 puis 4 téléphones, vraie réponse écrite, vote, révélation, Rejouer, objet de Grande Soirée
 node tests/bombe_navigateur.js [captures] # La Bombe : 3 puis 4 téléphones, mot en direct, refus, clavier gardé ouvert, explosion, Rejouer
 node tests/encheres_navigateur.js [captures]  # Les Enchères : 4 puis 5 téléphones, défi, comptage, vote, retardataire, Rejouer
+node tests/poste_navigateur.js [captures]  # Le Poste-frontière : 7 téléphones, secrets à l'écran, registre, lettres, verdict
 node tests/petitbac_navigateur.js [captures]  # Le Petit Bac : 3 puis 4 téléphones, clavier ouvert, vote, retardataire, Rejouer, Grande Soirée
 node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, signature secrète, trahisons, indic, clause, Rejouer
+node tests/bourse_navigateur.js [captures] # La Bourse du comptoir : 4 puis 5 téléphones, tuyaux secrets, ordres, rumeur, krach annoncé, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

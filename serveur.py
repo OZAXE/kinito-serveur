@@ -116,6 +116,10 @@ from jeux.eclair import (
     EC_JOUEURS_MAX, EC_JOUEURS_MIN, ec_asseoir, ec_demarrer, ec_etat_public, ec_instantane, ec_parti, ec_programmer,
     ec_revenu, ec_traiter,
 )
+from jeux.bourse import (
+    BR_JOUEURS_MAX, BR_JOUEURS_MIN, br_arrivee, br_demarrer, br_etat_public, br_instantane, br_parti, br_programmer,
+    br_revenu, br_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -129,6 +133,7 @@ from jeux.bombe import (
     bo_revenu, bo_traiter,
 )
 from jeux import encheres
+from jeux import poste
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1711,6 +1716,20 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("ec_minuteur",),
         programmer=ec_programmer, etat_public=ec_etat_public,
         min_joueurs=EC_JOUEURS_MIN, max_joueurs=EC_JOUEURS_MAX),
+    "bourse": Jeu(
+        "bourse", "La Bourse du comptoir", "bourse-3d-jeu.html", "br_demarrer", _prefixe("br_"),
+        br_demarrer, br_traiter, br_instantane,
+        joueur_parti=br_parti, joueur_revenu=br_revenu, arrivee=br_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("br_minuteur",),
+        programmer=br_programmer, etat_public=br_etat_public,
+        min_joueurs=BR_JOUEURS_MIN, max_joueurs=BR_JOUEURS_MAX),
+    "poste": Jeu(
+        "poste", "Le Poste-frontière", "poste-3d-jeu.html", "po_demarrer", _prefixe("po_"),
+        poste.po_demarrer, poste.po_traiter, poste.po_instantane,
+        joueur_parti=poste.po_parti, joueur_revenu=poste.po_revenu, arrivee=poste.po_asseoir,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("po_minuteur",),
+        programmer=poste.po_programmer, etat_public=poste.po_etat_public,
+        min_joueurs=poste.PO_JOUEURS_MIN, max_joueurs=poste.PO_JOUEURS_MAX),
 }
 
 
