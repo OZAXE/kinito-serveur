@@ -32,7 +32,7 @@ async def gc_demarrer(code_salon, message):
     for i, j in enumerate(salon["joueurs"]):
         j["index"] = i
     salon["etat"] = gc_initialiser([j["nom"] for j in salon["joueurs"]], time.time(),
-                                   duels=message.get("duels"), doses=message.get("doses"))
+                                   duels=message.get("duels"), doses=message.get("doses"), niveau=message.get("niveau"))
     salon["jeu"] = "comptoirs"
     await diffuser(code_salon, {"type": "gc_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]], "regles": gc_regles()})
     await envoyer_indices(code_salon)

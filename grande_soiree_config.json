@@ -207,7 +207,7 @@
         "10": {"tournee": 1, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 1},
         "12": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
+        "2": {"mise": 1, "prise": 0, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 1, "vole": 0, "berne": 0, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "5": {"pris": 1, "vole": 0, "berne": 0, "distribue": 3, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
@@ -325,7 +325,7 @@
         "10": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 2},
         "12": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 1, "fin_dernier": 2}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
+        "2": {"mise": 1, "prise": 0, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}},
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 3, "vole": 1, "berne": 0, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "5": {"pris": 3, "vole": 1, "berne": 1, "distribue": 1, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
@@ -451,7 +451,7 @@
         "10": {"tournee": 2, "refus": 1, "victime": 1, "pris": 3, "accuse_faux": 1, "fin_dernier": 3},
         "12": {"tournee": 3, "refus": 1, "victime": 1, "pris": 2, "accuse_faux": 1, "fin_dernier": 4}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}},
+        "2": {"mise": 1, "prise": 0, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}},
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 4, "vole": 1, "berne": 1, "distribue": 2, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
         "5": {"pris": 5, "vole": 1, "berne": 1, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 1},
@@ -591,7 +591,7 @@
         "10": {"tournee": 6, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 2, "fin_dernier": 6},
         "12": {"tournee": 7, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 3, "fin_dernier": 6}}},
       "comptoirs": {"duels": 2, "doses": {
-        "2": {"mise": 3, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}},
+        "2": {"mise": 3, "prise": 0, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}},
       "faussaire": {"manches": 10, "doses": {
         "4": {"pris": 9, "vole": 3, "berne": 3, "distribue": 4, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},
         "5": {"pris": 9, "vole": 3, "berne": 3, "distribue": 7, "sans_trait": 1, "sans_vote": 1, "fin_dernier": 2},

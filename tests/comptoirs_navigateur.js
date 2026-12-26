@@ -111,8 +111,13 @@ async function attendreQue(test, delai, quoi) {
 
   // 1. Le paquet.
   await appuyer(A, '^3 duels$');
+  // Le niveau, si le site publié le propose déjà ; sinon le serveur prend « moyenne ».
+  const niveaux = await A.evaluate(() => { const b = [...document.querySelectorAll('#panneau button')].find(x => x.textContent === 'Hardcore'); if (b) b.click(); return !!b; });
   await appuyer(A, 'Démarrer la partie');
   let e = await phase('compo', 1);
+  const annonce = await attendreQue(() => A.recus.find(m => m.type === 'gc_etat'), 10000, 'état reçu');
+  verifier(annonce.niveau === (niveaux ? 'hardcore' : 'moyenne'), 'niveau ' + annonce.niveau);
+  const doses = annonce.doses;
   verifier(e.nb_manches === 3, '3 duels demandés, ' + e.nb_manches + ' reçus');
   await appuyer(A, 'Foule');
   await A.evaluate(() => document.querySelector('.cartes-gc .choisie').click());
@@ -166,6 +171,8 @@ async function attendreQue(test, delai, quoi) {
   await P.waitForFunction(() => /Mise 4/.test(document.getElementById('compteur').textContent));
 
   // 6. Jusqu'au sixième tour.
+  const bus = [0, 0];
+  (await gc()).gorgees.forEach((n, i) => { if (i === a) bus[0] = n; if (i === b) bus[1] = n; });
   for (; t <= 6; t++) {
     await Promise.all([P, Q].map(p => tour(p, t)));
     const vus = await P.evaluate(() => [...document.querySelectorAll('.bar-gc')].map(z => [...z.querySelectorAll('.total-gc')].map(x => +x.textContent)));
@@ -179,13 +186,19 @@ async function attendreQue(test, delai, quoi) {
     await appuyer(P, 'Fin du tour');
     await appuyer(Q, 'Fin du tour');
     if (t === 5) await capture(A, '5-revelation', 2500);
+    // Un bar pris : la page annonce ce qu'on boit, une fois les cartes retournées.
+    if (niveaux && t < 6) {
+      const r = await attendreQue(async () => { const d = (await gc()).duels[0]; return d.prise && d.prise.tour === t && d.prise; }, 15000, 'bars du tour ' + t);
+      r.boit.forEach((n, c) => { bus[c] += n; });
+      if (r.boit[0]) await P.waitForFunction(n => [...document.querySelectorAll('.annonce-gc')].some(x => x.textContent.includes('BOIS ' + n)), r.boit[0]);
+    }
     await attendreQue(async () => { const d = (await gc()).duels[0]; return d.fini || d.tour === t + 1; }, 15000, 'fin du tour ' + t);
   }
   e = await gc();
   const f = e.duels[0].fini;
   verifier(f && f.comment === 'bars' && placees(e.duels[0], 0) > 0, 'six tours joués, gagnant : ' + (f.gagnant === null ? 'personne' : noms[e.duels[0].joueurs[f.gagnant]]));
-  if (f.gagnant !== null) verifier(e.gorgees[[a, b][1 - f.gagnant]] === 4 && e.points[[a, b][f.gagnant]] === 4, 'mise doublée : 4 gorgées pour le perdant, 4 points pour l’autre');
-  verifier(f.gagnant === 1 ? e.points[libre] === 3 : e.gorgees[libre] === 1, 'pari de ' + noms[libre] + ' payé');
+  if (f.gagnant !== null) verifier((!niveaux || e.gorgees[[a, b][1 - f.gagnant]] === bus[1 - f.gagnant] + 2 * doses.mise) && e.duels[0].boit[1 - f.gagnant] === 2 * doses.mise && e.points[[a, b][f.gagnant]] === 4, 'mise doublée : deux fois la dose pour le perdant, 4 points pour l’autre');
+  verifier(f.gagnant === 1 ? e.points[libre] === 3 : e.gorgees[libre] >= doses.pari_rate, 'pari de ' + noms[libre] + ' payé');
 
   // 7. Le retardataire.
   const D = await nouvelle();
@@ -211,12 +224,12 @@ async function attendreQue(test, delai, quoi) {
     const [[c1, c2], [d1, d2]] = e.duels.map(d => d.joueurs);
     await tour(pages[c1], 1); await tour(pages[c2], 1); await tour(pages[d1], 1);
     await appuyer(pages[c1], 'Doubler');
-    await appuyer(pages[c2], 'J’abandonne : 2 gorgées');
+    await appuyer(pages[c2], 'J’abandonne : ' + doses.mise + ' gorgée');
     await pages[d1].evaluate(() => document.querySelector('[aria-label="Abandonner le duel"]').click());
     await lire(pages[d1], 'Abandonner ce duel');
     await appuyer(pages[d1], '^Abandonner$');
     e = await attendreQue(async () => { const x = await gc(); return x.duels.every(d => d.fini) && x; }, 10000, 'abandons du duel ' + n);
-    verifier(e.gorgees[c2] === avant[c2] + 2 && e.gorgees[d1] === avant[d1] + 2 && e.duels.every(d => d.fini.comment === 'abandon'), 'duel ' + n + ' : deux abandons, chacun boit la mise de départ');
+    verifier(e.gorgees[c2] === avant[c2] + doses.mise && e.gorgees[d1] === avant[d1] + doses.mise && e.duels.every(d => d.fini.comment === 'abandon'), 'duel ' + n + ' : deux abandons, chacun boit la mise de départ');
   }
 
   // 4. Rien de secret chez les autres, sur toute la partie.
