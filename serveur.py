@@ -104,6 +104,7 @@ from jeux.picolopoly import (
     pp_demarrer, pp_joueur_parti, pp_programmer, pp_publier, pp_traiter,
 )
 from jeux.inactif import suivre_inactif
+from doses import NIVEAUX, doses_du_niveau
 from vote import Votes, noter_joue
 from jeux.menteur import mt_demarrer, mt_programmer, mt_publier, mt_traiter
 from jeux.undercover import uc_asseoir, uc_demarrer, uc_programmer, uc_publier, uc_traiter
@@ -1893,6 +1894,10 @@ async def lancer_jeu(code_salon, nom, message, joueur=None, grande_soiree=False)
     if joueur is not None:
         # Qui a lance (l hote du Gribouillophone) ; les autres jeux l ignorent.
         message = {**message, "_par": joueur.get("nom")}
+    niveau = None if grande_soiree else message.get("niveau")
+    doses = doses_du_niveau(nom, niveau, sum(1 for j in salon["joueurs"] if not j.get("parti")))
+    if doses is not None and "doses" not in message:
+        message = {**message, "doses": doses}
     await jeu.demarrer(code_salon, message)
     if salon.get("etat") is not None and salon.get("etat") is not avant and salon.get("jeu") == nom:
         salon["debut_jeu"] = time.time()
@@ -1901,7 +1906,9 @@ async def lancer_jeu(code_salon, nom, message, joueur=None, grande_soiree=False)
         suivre_inactif(code_salon)
         # Les pages des AUTRES jeux ne comprennent pas le message de debut de
         # ce jeu : celui-ci leur dit lequel tourne et ou le rejoindre.
-        await diffuser(code_salon, {"type": "salon_jeu", "jeu": nom, "titre": jeu.titre, "page": jeu.page})
+        await diffuser(code_salon, {"type": "salon_jeu", "jeu": nom, "titre": jeu.titre, "page": jeu.page,
+                                    # Le niveau de gorgees de la table : chaque page le garde pour la suite.
+                                    **({"niveau": niveau} if isinstance(niveau, str) and niveau in NIVEAUX else {})})
 
 
 # =============================================================

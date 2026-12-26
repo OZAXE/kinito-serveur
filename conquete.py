@@ -40,6 +40,8 @@ import json
 import os
 import random
 
+from doses import lire_doses
+
 _ICI = os.path.dirname(os.path.abspath(__file__))
 
 with open(os.path.join(_ICI, "conquete_config.json"), encoding="utf-8") as _f:
@@ -254,7 +256,10 @@ def sw_initialiser(noms, maintenant, options=None):
         "vitesse": vitesse,
         "tours_max": tours,
         "minuteur": v["minuteur"],
-        "mult": v["mult_gorgees"],
+        # Un niveau choisi au lancement regle deja le rythme : la vitesse ne le multiplie plus.
+        "mult": 1.0 if options.get("doses") else v["mult_gorgees"],
+        "doses": lire_doses({**{k: n for k, n in SW_CONFIG["gorgees"].items() if k != "vengeance_seuil"}, "regions": 1},
+                            options),
         "aleatoire": aleatoire,
         "decouverte": decouverte,
         "vengeance": options.get("vengeance") is True,
@@ -483,9 +488,10 @@ def _conquerir(etat, ev, i, r, poses, cout, voie, de=None):
                      "pions": poses, "cout": cout, "voie": voie, "perdus": perdus, "de": de}))
     # Gorgees : 1 par region perdue, au plus "plafond_par_attaque" par tour d attaquant
     if ancien_j is not None:
-        g = SW_CONFIG["gorgees"]
+        g = etat["doses"]
         n = etat["tour"]["victimes"][str(ancien_j)]
-        if n <= g["plafond_par_attaque"]:
+        # Les petits niveaux ne font boire qu une region perdue sur N (comptees sur la partie).
+        if n <= g["plafond_par_attaque"] and etat["j"][ancien_j]["pertes"] % max(1, g["regions"]) == 0:
             _donner_gorgees(etat, ev, [(ancien_j, "boit", g["region_perdue"])],
                             f"{_nom(etat, ancien_j)} perd une région")
 
@@ -567,7 +573,7 @@ def _passer_en_declin(etat, ev, i):
     j["actif"] = None
     _journal(etat, f"{_nom(etat, i)} met les {_nom_peuple(p)} en déclin.", i, "declin")
     ev.append(_tous({"type": "sw_declin", "joueur": i, "peuple": p["id"]}))
-    _donner_gorgees(etat, ev, [(i, "distribue", SW_CONFIG["gorgees"]["declin_distribue"])],
+    _donner_gorgees(etat, ev, [(i, "distribue", etat["doses"]["declin_distribue"])],
                     f"Déclin de {_nom(etat, i)}")
 
 
@@ -923,13 +929,13 @@ def _fin_tour(etat, ev, maintenant, declin_apres=False):
         _passer_en_declin(etat, ev, i)
     # Vengeance (option) : trois tours adverses d affilee a perdre des regions
     if etat["vengeance"]:
-        g = SW_CONFIG["gorgees"]
+        g, seuil = etat["doses"], SW_CONFIG["gorgees"]["vengeance_seuil"]
         for k in range(etat["nb_joueurs"]):
             if k == i:
                 continue
             if str(k) in etat["tour"]["victimes"]:
                 etat["j"][k]["suite_pertes"] += 1
-                if etat["j"][k]["suite_pertes"] >= g["vengeance_seuil"]:
+                if etat["j"][k]["suite_pertes"] >= seuil:
                     etat["j"][k]["suite_pertes"] = 0
                     _donner_gorgees(etat, ev, [(k, "distribue", g["vengeance_distribue"])],
                                     f"Vengeance de {_nom(etat, k)}")
@@ -961,7 +967,7 @@ def _terminer(etat, ev):
     etat["phase"] = "fin"
     etat["etape"] = "fin"
     etat["echeance"] = None
-    g = SW_CONFIG["gorgees"]
+    g = etat["doses"]
     gagnant, dernier = classement[0], classement[-1]
     gorgees = _donner_gorgees(etat, ev, [(dernier, "boit", g["dernier_boit"]),
                                          (gagnant, "distribue", g["vainqueur_distribue"])], "Fin de partie")
@@ -1097,6 +1103,7 @@ def sw_etat_public(etat, maintenant):
     return {
         "type": "sw_etat",
         "version": etat["version"],
+        "doses": etat["doses"],
         "phase": etat["phase"],
         "joueurs": etat["joueurs"],
         "partis": etat["partis"],

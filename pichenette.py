@@ -46,6 +46,8 @@ import math
 import os
 import random
 
+from doses import lire_doses
+
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "pichenette_config.json"), encoding="utf-8") as _f:
     PF_CONFIG = json.load(_f)
@@ -572,7 +574,8 @@ def choisir_spectateur(noms, regards=None, exempts=()):
     return min(choix, key=lambda i: (regards.get(noms[i], 0), -i))
 
 
-def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=None, habitudes=None):
+def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=None, habitudes=None,
+                   doses=None):
     """noms : dans l ordre d arrivee a la table. spectateur : qui regarde si impair (defaut : le dernier).
     habitudes : {joueur: {"attaque", "defense"}}, ses formations au match d avant."""
     rng = rng or random.Random()
@@ -609,6 +612,7 @@ def pf_initialiser(noms, maintenant, buts=None, rng=None, mode=None, spectateur=
         "buts_victoire": buts,
         "score": [0, 0],
         "gorgees": [0] * n,
+        "doses": lire_doses({**_G, "cul_sec": _O["cul_sec"]}, {"doses": doses}),
         "formations": [{"attaque": (r or d)["attaque"], "defense": (r or d)["defense"], "valide": False}
                        for r in reprises],
         "delai_formation": _D["formation_reprise" if all(reprises) else "formation"],
@@ -692,6 +696,7 @@ def pf_etat_public(etat, maintenant):
         "match": {"reste": _reste_match(etat, maintenant), "but_en_or": etat["but_en_or"]},
         "score": etat["score"],
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "phase": phase,
         "tour": etat["tour"],
         "palets": etat["palets"],
@@ -1024,7 +1029,7 @@ def _preparer_objets(etat, tirs, tireurs):
         elif oid == "tete":
             etat["effets"].append({"type": "tete", "equipe": 1 - e, "jusqu": tour + 1, "debut": tour + 1})
         elif oid == "cul_sec":
-            etat["gorgees"][act["cible"]] += _O["cul_sec"]
+            etat["gorgees"][act["cible"]] += etat["doses"]["cul_sec"]
         elif oid in ("mousse", "fantome", "aimant", "echange", "tournee"):
             etat["effets"].append({"type": oid, "equipe": e, "jusqu": tour,
                                    **({"palets": act["cible"]} if oid == "echange" else {})})
@@ -1112,18 +1117,18 @@ def _tirer(etat, ev, maintenant):
         boit = {}
         for j in etat["equipes"][encaisse]:
             if not etat["partis"][j]:
-                boit[j] = boit.get(j, 0) + _G["but_encaisse"]
+                boit[j] = boit.get(j, 0) + etat["doses"]["but_encaisse"]
         csc = None
         k = res["dernier"]
         if k is not None and _equipe_du_palet(k) == encaisse and k in tireurs:
             csc = tireurs[k]
-            boit[csc] = boit.get(csc, 0) + _G["contre_son_camp"]
+            boit[csc] = boit.get(csc, 0) + etat["doses"]["contre_son_camp"]
         elif k is not None and _equipe_du_palet(k) == encaisse:
             csc = -1           # contre son camp, mais d une capsule poussee : personne en plus
         for j, g in boit.items():
             etat["gorgees"][j] += g
         tir["contre_son_camp"] = csc
-        tir["boit"] = [{"joueur": j, "gorgees": g} for j, g in sorted(boit.items())]
+        tir["boit"] = [{"joueur": j, "gorgees": g} for j, g in sorted(boit.items()) if g]
         buteur = tireurs.get(k) if k is not None and _equipe_du_palet(k) == marque else None
         tir["buteur"] = buteur
         etat["buts"].append({"tour": etat["tour"], "equipe": marque,
@@ -1182,8 +1187,8 @@ def _terminer(etat, gagnante, raison="buts"):
     perdante = 1 - gagnante
     derniers = []
     for j in etat["equipes"][perdante]:
-        etat["gorgees"][j] += _G["defaite"]
-        derniers.append({"joueur": j, "boit": _G["defaite"]})
+        etat["gorgees"][j] += etat["doses"]["defaite"]
+        derniers.append({"joueur": j, "boit": etat["doses"]["defaite"]})
     etat["final"] = {
         "gagnante": gagnante,
         "gagnants": list(etat["equipes"][gagnante]),

@@ -14,9 +14,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import grande_soiree
 import serveur
-from doses import gorgees_dues, lire_doses, pour_la_table
+from doses import NIVEAUX, doses_du_niveau, gorgees_dues, lire_doses, pour_la_table
 
 DEMARRAGE = {j: serveur.JEUX[j].demarrage for j in grande_soiree.CONFIG["jeux"]}
+HORS_SOIREE = ("loupgarou", "pichenette", "telephone", "tournee", "conquete")
 
 
 class WS:
@@ -39,7 +40,7 @@ async def lancer(jeu, options, n=6):
     salon = serveur.salons[code] = serveur.nouveau_salon()
     async with serveur.verrou(salon):
         joueurs = [await serveur.arrivee(code, salon, WS(), f"J{i}") for i in range(n)]
-        await serveur.traiter_message(code, joueurs[0], {"type": DEMARRAGE[jeu], **options})
+        await serveur.traiter_message(code, joueurs[0], {"type": serveur.JEUX[jeu].demarrage, **options})
     return code, salon, joueurs
 
 
@@ -71,6 +72,26 @@ async def principal():
             _, salon, joueurs = await lancer(jeu, options)
             assert salon.get("jeu") == jeu and publie(joueurs[1]) == {**habituelles, **options["doses"]}, (nom, jeu)
     print("ok : les huit jeux publient les doses de chaque niveau")
+
+    # Hors Grande Soiree : la page dit seulement le niveau, et la table l apprend.
+    for jeu in [*DEMARRAGE, *HORS_SOIREE]:
+        if jeu in ("kinito", "comptoirs"):
+            continue                                    # ils ont leurs propres niveaux
+        vues = []
+        for niveau in NIVEAUX:
+            for n in (serveur.JEUX[jeu].min_joueurs, 6, serveur.JEUX[jeu].max_joueurs):
+                attendues = doses_du_niveau(jeu, niveau, n)
+                _, salon, joueurs = await lancer(jeu, {"niveau": niveau}, n)
+                assert attendues and {**salon["etat"]["doses"], **attendues} == salon["etat"]["doses"], (jeu, niveau, n)
+                assert [m for m in joueurs[-1]["ws"].recus if m["type"] == "salon_jeu"][-1]["niveau"] == niveau
+                if n == 6:
+                    vues.append(json.dumps(attendues))
+        assert len(set(vues)) == len(NIVEAUX) or jeu in ("quidenous", "justepinte", "menteur"), (jeu, vues)
+    for mauvais in ("enfer", 3, ["facile"], {"a": 1}, None):
+        assert doses_du_niveau("bombe", mauvais, 6) is None
+        _, salon, joueurs = await lancer("bombe", {"niveau": mauvais})
+        assert "niveau" not in [m for m in joueurs[0]["ws"].recus if m["type"] == "salon_jeu"][-1], mauvais
+    print("ok : chaque jeu se regle sur quatre niveaux")
 
     # Buckshot : une soiree tranquille compte les coups pareil, mais fait boire moins.
     code, salon, joueurs = await lancer("buckshot", {"doses": {"coups": 3, "gorgees": 1}})

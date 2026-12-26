@@ -54,7 +54,8 @@ async def pf_demarrer(code_salon, message):
         exempts = {etat["noms"][i] for i in etat["spectateurs"]} | {n for n in noms if n not in etat["noms"]}
     salon["etat"] = pf_initialiser(noms, time.time(), buts=message.get("buts"), mode=message.get("mode"),
         spectateur=choisir_spectateur(noms, regards, exempts),
-        habitudes={i: memoire[n] for i, n in enumerate(noms) if n in memoire})
+        habitudes={i: memoire[n] for i, n in enumerate(noms) if n in memoire},
+        doses=message.get("doses"))
     for i in salon["etat"]["spectateurs"]:
         regards[noms[i]] = regards.get(noms[i], 0) + 1
     salon["jeu"] = "pichenette"

@@ -7,13 +7,15 @@
 //   - les animations tournent à 20 images/s, assez pour garder leur vraie durée ;
 //   - CDN_LOCAL=<dossier> sert three et qrious depuis des paquets npm décompressés
 //     (machine sans accès aux CDN).
+//   - les parties se lancent sans le niveau de gorgées de la page (commun/niveaux.js) : les tests
+//     vérifient les gorgées d'origine de chaque jeu. { niveaux: true } le laisse partir (doses_navigateur.js).
 // equiper(ctx, { dessiner: true }) garde le vrai dessin : pour les captures d'écran.
 // dessinerPourDeVrai(page) rallume le dessin et compte les couleurs de la scène
 // (mode_test_navigateur.js le fait pour chaque jeu 3D).
 // fermerResultat(page) ferme l'écran de résultat (« Touche pour fermer ») avant de cliquer dessous.
 const path = require('path');
 
-async function equiper(ctx, { dessiner = false } = {}) {
+async function equiper(ctx, { dessiner = false, niveaux = false } = {}) {
   await ctx.addInitScript((dessiner) => {
     window.__dessiner = dessiner;
     window.requestAnimationFrame = cb => setTimeout(() => {
@@ -39,6 +41,14 @@ async function equiper(ctx, { dessiner = false } = {}) {
       return c;
     };
   }, dessiner);
+  if (!niveaux) await ctx.addInitScript(() => {
+    const envoyer = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (m) {
+      // La Guerre des comptoirs (gc_) a son propre niveau : on n'y touche pas.
+      if (typeof m === 'string' && /"type":"((?!gc_).._)?demarrer"/.test(m)) { const x = JSON.parse(m); delete x.niveau; m = JSON.stringify(x); }
+      return envoyer.call(this, m);
+    };
+  });
   const local = process.env.CDN_LOCAL;
   if (local) {
     await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => r.fulfill({

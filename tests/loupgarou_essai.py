@@ -310,7 +310,7 @@ def scenario_regles():
     for i in range(8):
         L.lg_action(etat, i, {"type": "lg_suivant"}, t)
     assert etat["phase"] == "fin" and etat["final"]["vainqueur"] == "village"
-    assert etat["gorgees"][0] == L._G["accusateur_innocent"] + L._G["abattu"] + L._G["perdant"]
+    assert etat["gorgees"][0] == L._G["accusateur_innocent"] + L._G["mort"] + L._G["perdant"]
     assert etat["final"]["meilleur_flair"] == [4, 5, 6]
 
 

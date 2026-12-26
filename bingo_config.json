@@ -17,10 +17,14 @@
   "points": {"ligne": 1, "grille": 5},
   "gorgees": {
     "unite_defaut": "gorgée",
-    "ligne_distribue": 2,
-    "grille_distribue": 5,
-    "refus_boit": 2,
-    "vainqueur_distribue": 5,
+    "niveau_defaut": "moyenne",
+    "_niveaux": "Gorgées de chaque niveau, avant le multiplicateur de la vitesse. Le bingo se joue en plus des autres jeux : il vise environ un cinquième de leur rythme.",
+    "niveaux": {
+      "tranquille": {"ligne_distribue": 1, "grille_distribue": 3, "vainqueur_distribue": 2, "refus_boit": 1},
+      "facile": {"ligne_distribue": 1, "grille_distribue": 4, "vainqueur_distribue": 3, "refus_boit": 1},
+      "moyenne": {"ligne_distribue": 2, "grille_distribue": 5, "vainqueur_distribue": 5, "refus_boit": 2},
+      "hardcore": {"ligne_distribue": 4, "grille_distribue": 12, "vainqueur_distribue": 10, "refus_boit": 4}
+    },
     "plafond_par_heure": 0,
     "_plafond": "Plafond commun a toute la soiree : si l Enquete tourne, c est le sien qui compte, et les gorgees des deux jeux s additionnent. Au-dela, chaque gorgee non bue ajoute handicap_par_gorgee secondes avant le prochain BINGO.",
     "plafonds": [0, 6, 12, 20],

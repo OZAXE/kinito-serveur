@@ -45,7 +45,8 @@ async def lg_demarrer(code_salon, message):
         "loups": message.get("loups"),
         "speciaux": message.get("speciaux"),
         "capitaine": message.get("capitaine") if isinstance(message.get("capitaine"), bool) else None,
-        "nuit_calme": message.get("nuit_calme") if isinstance(message.get("nuit_calme"), bool) else None}
+        "nuit_calme": message.get("nuit_calme") if isinstance(message.get("nuit_calme"), bool) else None,
+        "doses": message.get("doses")}
     salon["etat"] = lg_initialiser([j["nom"] for j in salon["joueurs"]], time.time(), **salon["lg_reglages"])
     salon["jeu"] = "loupgarou"
     await diffuser(code_salon, {"type": "lg_demarree", "joueurs": [j["nom"] for j in salon["joueurs"]]})

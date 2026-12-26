@@ -89,7 +89,8 @@
     "meilleur_album": 2,
     "meilleur_soiree": 3,
     "mal_compris": 1,
-    "retard": 1
+    "retard": 1,
+    "incompris": 0
   },
   "knockoff": {
     "_note": "Chaque copie a un peu moins de temps que la précédente (durée de dessin x decroissance^(k-1)), jamais moins que minimum.",

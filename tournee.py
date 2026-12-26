@@ -51,6 +51,8 @@ import math
 import os
 import random
 
+from doses import lire_doses
+
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "tournee_config.json"), encoding="utf-8") as _f:
     TR_CONFIG = json.load(_f)
@@ -115,8 +117,38 @@ def _prix(etat):
     return prix - etat["bonus"].get("remise_capsule", 0)
 
 
+def _doses_plateau(p):
+    """Les gorgees d origine d un plateau : ce qu on boit quand aucun niveau n est choisi."""
+    return {"piege": 0, "tournee": 0, "duel": 0, "minijeu_dernier": 0, "fin_dernier": 0, "videur": 0, **p["boire"],
+            "tous": 1,            # tournee generale, apero, tournee du patron
+            "carte": 2,           # les cartes « bois 2 gorgees »
+            "objet": 2,           # l objet « Tournee offerte »
+            "rate": 9,            # le plus qu un rate de mini-jeu peut couter
+            "minijeu_tous": 1}    # le dernier du mini-jeu boit un tour sur N
+
+
 def _boire(etat, cle):
-    return _plateau(etat)["boire"].get(cle, 0)
+    return etat["doses"].get(cle, 0)
+
+
+def _boire_minijeu(etat):
+    """Ce que boivent les derniers du mini-jeu de ce tour (les petits niveaux : un tour sur N)."""
+    return _boire(etat, "minijeu_dernier") if etat["tour"] % max(1, _boire(etat, "minijeu_tous")) == 0 else 0
+
+
+def _gorgees(n):
+    return str(n) + (" gorgées" if n > 1 else " gorgée")
+
+
+def _texte(etat, carte, **autres):
+    """Le texte d une carte, avec les gorgees de la partie."""
+    d = etat["doses"]
+    return carte["texte"].format(tous=_gorgees(d["tous"]), carte=_gorgees(d["carte"]), objet=_gorgees(d["objet"]), **autres)
+
+
+def _fait_boire_pour_rien(etat, carte):
+    """A zero gorgee, la carte qui fait boire n est plus tiree."""
+    return ("tous_boivent" in carte and not etat["doses"]["tous"]) or ("boit" in carte and not etat["doses"]["carte"])
 
 
 def _distances(cases, depart, limite):
@@ -236,12 +268,13 @@ def _types(etat):
     return [c["type"] for c in _cases(etat)]
 
 
-def _carte(p):
+def _carte(etat):
+    p = _plateau(etat)
     return {"id": p["id"], "nom": p["nom"], "difficulte": p["difficulte"], "icone": p["icone"],
             "description": p["description"], "cases": p["cases"], "videur": p["videur"] is not None,
-            "boire": p["boire"], "pieces": p["pieces"], "peage": p.get("peage", 0),
+            "boire": etat["doses"], "pieces": p["pieces"], "peage": p.get("peage", 0),
             "capsule_possibles": p.get("capsule_possibles", []), "faces": _FACES, "poche_max": _POCHE,
-            "objets": TR_CONFIG["objets"]}
+            "objets": [dict(o, texte=_texte(etat, o)) for o in TR_CONFIG["objets"]]}
 
 
 def tr_plateaux():
@@ -253,7 +286,7 @@ def tr_plateaux():
 # =============================================================
 # CREATION
 # =============================================================
-def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None):
+def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None, doses=None):
     n = len(noms)
     deja = deja or {}
     try:
@@ -271,6 +304,7 @@ def tr_initialiser(noms, maintenant, tours=None, deja=None, plateau=None):
         "noms": list(noms),
         "partis": [False] * n,
         "plateau": plateau,
+        "doses": lire_doses(_doses_plateau(p), {"doses": doses}),
         "nb_tours": tours,
         "tour": 1,
         "phase": "des",
@@ -335,7 +369,8 @@ def tr_etat_public(etat, maintenant):
         "tour": etat["tour"],
         "nb_tours": etat["nb_tours"],
         "plateau": _types(etat),     # ancien format (liste des types), garde pour les pages d avant
-        "carte": _carte(_plateau(etat)),
+        "carte": _carte(etat),
+        "doses": etat["doses"],
         "positions": etat["positions"],
         "pieces": etat["pieces"],
         "capsules": etat["capsules"],
@@ -431,11 +466,11 @@ def _appliquer(etat, j, ev, e, rng):
     if "pieces" in ev:
         e["pieces"] = _gagner(etat, j, ev["pieces"])
     if "boit" in ev:
-        e["boit"] = _boit(etat, j, ev["boit"])
+        e["boit"] = _boit(etat, j, _boire(etat, "carte"))
     if "tous_boivent" in ev:
-        e["tous_boivent"] = ev["tous_boivent"]
+        e["tous_boivent"] = _boire(etat, "tous")
         for k in _presents(etat):
-            _boit(etat, k, ev["tous_boivent"])
+            _boit(etat, k, e["tous_boivent"])
     if "vol" in ev:
         autres = [k for k in _presents(etat) if k != j]
         if autres:
@@ -496,13 +531,13 @@ def _effet_case(etat, j, case, effets, rng):
             etat["a_distribuer"][str(j)] = n
         effets.append(e)
     elif type_ == "evenement":
-        ev = _EVENEMENTS[rng.choice(p["evenements"])]
-        e = {"type": "evenement", "id": ev["id"], "texte": ev["texte"]}
+        ev = _EVENEMENTS[rng.choice([c for c in p["evenements"] if not _fait_boire_pour_rien(etat, _EVENEMENTS[c])])]
+        e = {"type": "evenement", "id": ev["id"], "texte": _texte(etat, ev)}
         _appliquer(etat, j, ev, e, rng)
         effets.append(e)
     elif type_ == "chance":
         ev = _CHANCE[rng.choice(p.get("chance") or list(_CHANCE))]
-        e = {"type": "chance", "id": ev["id"], "texte": ev["texte"]}
+        e = {"type": "chance", "id": ev["id"], "texte": _texte(etat, ev)}
         _appliquer(etat, j, ev, e, rng)
         effets.append(e)
     elif type_ == "duel":
@@ -759,7 +794,8 @@ def _lancer_minijeu(etat, ev, maintenant, rng=random):
     del recents[:-len(TR_MINIJEUX)]
     etat["minijeu"] = {"id": m["id"], "nom": m["nom"], "regle": m["regle"], "duree": m["duree"],
                        "sens": m["sens"], "consignes": _M["consignes"], "graine": rng.randrange(1, 2 ** 31),
-                       "equipes": None, "gorgees_max": m.get("gorgees_max", 0)}
+                       "equipes": None, "gorgees_max": min(m.get("gorgees_max", 0), _boire(etat, "rate")),
+                       "enjeu": _boire_minijeu(etat)}
     if m.get("format"):
         equipes, groupe = _former_groupes(etat, m, rng)
         etat["minijeu"].update(equipes=equipes, ensemble=groupe, format=m["format"], objectif=m.get("objectif"))
@@ -797,7 +833,7 @@ def _lignes_ensemble(etat, m, joueurs, groupe):
     reussi = moyenne is not None and moyenne >= m["objectif"]
     lignes = [{"joueur": j, "score": etat["scores"].get(str(j)), "rang": 1 if reussi else 2,
                "pieces": _M["ensemble_pieces"] if reussi else 0,
-               "boit": 0 if reussi else _boire(etat, "minijeu_dernier")} for j in groupe if j in joueurs]
+               "boit": 0 if reussi else _boire_minijeu(etat)} for j in groupe if j in joueurs]
     return lignes, {"moyenne": moyenne, "objectif": m["objectif"], "reussi": reussi}
 
 
@@ -815,7 +851,7 @@ def _lignes_duos(etat, joueurs, equipes):
             if haut != bas and notes[k] == haut:
                 gain = _M["cagnotte_equipe"] // len(eq)
             elif haut != bas and notes[k] == bas:
-                gain, boit = 0, _boire(etat, "minijeu_dernier")
+                gain, boit = 0, _boire_minijeu(etat)
             lignes.append({"joueur": j, "score": etat["scores"].get(str(j)), "rang": 1 + sum(v > notes[k] for v in notes),
                            "pieces": gain, "boit": boit, "equipe": k})
     gagnantes = [k for k, v in enumerate(notes) if v == haut] if haut != bas else []
@@ -841,7 +877,7 @@ def _lignes_chacun(etat, m, joueurs):
     if len(lignes) >= 2 and len(rangs) >= 2:
         for l in lignes:
             if l["rang"] == rangs[-1]:
-                l["boit"] = _boire(etat, "minijeu_dernier")
+                l["boit"] = _boire_minijeu(etat)
     return lignes, None
 
 
@@ -874,7 +910,7 @@ def _lignes_equipes(etat, m, joueurs, equipes):
             elif k == gagnante:
                 gain, boit, rang = _M["cagnotte_equipe"] // len(eq), 0, 1
             else:
-                gain, boit, rang = 0, _boire(etat, "minijeu_dernier"), 2
+                gain, boit, rang = 0, _boire_minijeu(etat), 2
             lignes.append({"joueur": j, "score": etat["scores"].get(str(j)), "rang": rang, "pieces": gain,
                            "boit": boit, "equipe": k})
     return lignes, {"moyennes": moyennes, "gagnante": gagnante}
@@ -937,17 +973,17 @@ def _evenement_plateau(etat, rng):
     # ouverte : personne a qui appliquer l evenement (le partage et le coup de
     # pouce plantaient, et le minuteur mort figeait la partie).
     if ep and _presents(etat) and (etat["tour"] - 1) % ep["tous_les"] == 0:
-        ev = _EV_PLATEAU[rng.choice(ep["liste"])]
-        e = {"tour": etat["tour"], "id": ev["id"], "texte": ev["texte"]}
+        ev = _EV_PLATEAU[rng.choice([c for c in ep["liste"] if not _fait_boire_pour_rien(etat, _EV_PLATEAU[c])])]
+        e = {"tour": etat["tour"], "id": ev["id"], "texte": _texte(etat, ev, prix="{prix}")}
         if "pieces_tous" in ev:
             e["pieces"] = {k: _gagner(etat, k, ev["pieces_tous"]) for k in _presents(etat)}
         if "tous_boivent" in ev:
-            e["tous_boivent"] = ev["tous_boivent"]
+            e["tous_boivent"] = _boire(etat, "tous")
             for k in _presents(etat):
-                _boit(etat, k, ev["tous_boivent"])
+                _boit(etat, k, e["tous_boivent"])
         if "remise_capsule" in ev:
             etat["bonus"]["remise_capsule"] = ev["remise_capsule"]
-            e["texte"] = ev["texte"].format(prix=_prix(etat))
+            e["texte"] = _texte(etat, ev, prix=_prix(etat))
         if "multiplicateur" in ev:
             etat["bonus"]["multiplicateur"] = ev["multiplicateur"]
         if "soldes" in ev:
@@ -1159,7 +1195,7 @@ def _utiliser_objet(etat, ev, i, message, maintenant, rng=random):
         etat["pieges_poses"][str(etat["positions"][i])] = i
         u["case"] = etat["positions"][i]
     elif "gorgees" in o:
-        u["cible"], u["boit"] = cible, _boit(etat, cible, o["gorgees"])
+        u["cible"], u["boit"] = cible, _boit(etat, cible, _boire(etat, "objet"))
     etat.setdefault("utilisations", []).append(u)
     etat["message"] = etat["noms"][i] + " utilise " + o["nom"] + (" sur " + etat["noms"][cible] if "cible" in u else "") + " !"
     ev.append(_tous({"type": "tr_objet_utilise", "utilisation": u}))

@@ -38,10 +38,13 @@ Speedrun : comme Normal, minuteurs tres courts et moins d etapes par defaut ;
 a chaque etape le serveur tire au hasard l album de chacun (jamais un album
 deja touche), au lieu de la rotation (i + k) % N.
 
-Gorgees (x multiplicateur de la vitesse, pas de plafond) :
+Gorgees (x multiplicateur de la vitesse, pas de plafond ; reglees par le niveau
+choisi au lancement, niveaux_config.json) :
   - contribution qui fait le plus reagir dans un album : son auteur distribue ;
   - celle qui fait le plus reagir de toute la partie : son auteur distribue ;
   - dessin le plus mal compris : son auteur boit ;
+  - dessin que le suivant n a pas compris : son auteur boit (`incompris`,
+    0 sans niveau choisi) ;
   - page vide a la fin du temps (joueur present) : il boit. Un travail
     commence, envoye tout seul a zero, ne coute rien.
 
@@ -56,6 +59,7 @@ import random
 import re
 import unicodedata
 
+from doses import lire_doses
 from telephone_phrases import PHRASES, PHRASES_POTES
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
@@ -104,7 +108,13 @@ def _arrondi(x):
     return int(x + 0.5)
 
 
-def _dose(etat, base):
+def doses_publiques(etat):
+    """Les gorgees qu on boit vraiment dans cette partie (vitesse comprise)."""
+    return {cle: _dose(etat, cle) for cle in TD_CONFIG["gorgees"]}
+
+
+def _dose(etat, cle):
+    base = etat.get("doses", TD_CONFIG["gorgees"]).get(cle, 0)
     if base <= 0:
         return 0
     return max(1, _arrondi(base * TD_CONFIG["vitesses"][etat["vitesse"]]["multiplicateur"]))
@@ -260,7 +270,7 @@ def _phrases_potes(etat, n, rng=random):
 # INITIALISATION
 # =============================================================
 def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=None,
-                   mode=None, deja=None, rng=random):
+                   mode=None, deja=None, rng=random, doses=None):
     n = len(noms)
     vitesse = vitesse if isinstance(vitesse, str) and vitesse in TD_CONFIG["vitesses"] else TD_CONFIG["vitesse_defaut"]
     source = source if source in TD_CONFIG["sources"] else TD_CONFIG["source_defaut"]
@@ -305,6 +315,7 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
         "resultats": [],         # un par album : {"album", "votes", "gagnants"}
         "votes_final": {},
         "final": None,
+        "doses": lire_doses(TD_CONFIG["gorgees"], {"doses": doses}),
         "gorgees": [],           # {"joueur", "n", "sens", "raison"}
         "derniere_reaction": [0.0] * n,
         "fin_signalee": False,
@@ -453,6 +464,7 @@ def td_etat_public(etat, maintenant):
         "final": etat["final"] if phase == "fin" else None,
         "candidats": _candidats_final(etat) if phase == "vote_final" else None,
         "gorgees": _total_gorgees(etat),
+        "doses": doses_publiques(etat),
         "regles": {
             "dessin": TD_CONFIG["dessin"],
             "texte_max": TD_CONFIG["texte_max"],
@@ -548,7 +560,7 @@ def _enregistrer(etat, ev, i, contenu, en_retard):
     etat["brouillons"][i] = None
     if en_retard and not etat["partis"][i] and _vide(nature, contenu):
         etat["retards"][i] += 1
-        n = _dose(etat, TD_CONFIG["gorgees"]["retard"])
+        n = _dose(etat, "retard")
         if n:
             g = {"joueur": i, "n": n, "sens": "boit", "raison": "retard"}
             etat["gorgees"].append(g)
@@ -664,9 +676,15 @@ def _clore_album(etat, ev, maintenant):
     gagnants = [] if gagnante is None else [gagnante]
     liste = []
     for k in gagnants:
-        _donner(etat, etat["albums"][a][k]["auteur"], TD_CONFIG["gorgees"]["meilleur_album"],
+        _donner(etat, etat["albums"][a][k]["auteur"], "meilleur_album",
                 "distribue", "meilleur_album", liste)
     # Anonyme : le nombre de gens par contribution, jamais qui a reagi.
+    # Les dessins que la suite n a pas compris : leur auteur boit (niveaux corses).
+    for k, c in enumerate(etat["albums"][a]):
+        auteur = c["auteur"]
+        if (c["type"] == "dessin" and auteur is not None and not etat["partis"][auteur]
+                and _ressemblance(etat, a, k) < RESSEMBLANCE_COMPRIS):
+            _donner(etat, auteur, "incompris", "boit", "incompris", liste)
     etat["resultats"].append({"album": a, "votes": {str(k): n for k, n in sorted(compte.items())},
                               "gagnants": gagnants})
     etat["phase"] = "resultat_album"
@@ -715,6 +733,9 @@ def _auto(etat, ev, i, message, maintenant):
 def _mots(texte):
     sans = unicodedata.normalize("NFD", texte.lower())
     return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in sans if not unicodedata.combining(c))))
+
+
+RESSEMBLANCE_COMPRIS = 0.5     # en dessous, le dessin n a pas ete compris
 
 
 def _ressemblance(etat, a, k):
@@ -769,8 +790,8 @@ def _gagnants(compte):
     return sorted(c for c, n in compte.items() if n == meilleur)
 
 
-def _donner(etat, joueur, base, sens, raison, liste):
-    n = _dose(etat, base)
+def _donner(etat, joueur, cle, sens, raison, liste):
+    n = _dose(etat, cle)
     if n and joueur is not None:
         g = {"joueur": joueur, "n": n, "sens": sens, "raison": raison}
         etat["gorgees"].append(g)
@@ -785,7 +806,7 @@ def _depouiller(etat, ev, maintenant):
             compte[(a, k)] = compte.get((a, k), 0) + 1
         mal = _gagnants(compte)
         for a, k in mal:
-            _donner(etat, etat["albums"][a][k]["auteur"], TD_CONFIG["gorgees"]["mal_compris"],
+            _donner(etat, etat["albums"][a][k]["auteur"], "mal_compris",
                     "boit", "mal_compris", liste)
         # La plus votee de la partie : sur l ensemble des votes d album.
         partie = {}
@@ -794,7 +815,7 @@ def _depouiller(etat, ev, maintenant):
                 partie[(r["album"], int(k))] = n
         meilleurs = _gagnants(partie)
         for a, k in meilleurs:
-            _donner(etat, etat["albums"][a][k]["auteur"], TD_CONFIG["gorgees"]["meilleur_soiree"],
+            _donner(etat, etat["albums"][a][k]["auteur"], "meilleur_soiree",
                     "distribue", "meilleur_soiree", liste)
         etat["final"] = {
             "mal_compris": [list(x) for x in mal],

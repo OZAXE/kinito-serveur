@@ -45,7 +45,7 @@ async def td_demarrer(code_salon, message):
     hote = next((i for i, n in enumerate(noms) if par is not None and meme_prenom(n, par)), 0)
     salon["etat"] = td_initialiser(
         noms, time.time(), hote=hote, vitesse=message.get("vitesse"), source=message.get("source"),
-        etapes=message.get("etapes"), mode=message.get("mode"), deja=salon.get("td_deja"))
+        etapes=message.get("etapes"), mode=message.get("mode"), deja=salon.get("td_deja"), doses=message.get("doses"))
     salon["jeu"] = "telephone"
     salon["td_tache_envoyee"] = None
     salon["td_phase"] = None
