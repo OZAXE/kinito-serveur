@@ -160,6 +160,7 @@ import bots
 from profils import Profils
 from profils_routes import creer_routes
 from album import Albums, vue as vue_album
+from signalements import Signalements, creer_routes as routes_signalements
 from stockage import creer_stockage, Sauvegarde
 from couches import Contexte, TYPES_COUCHES
 from protection import Debit, Fenetre, Connexions, ip_client
@@ -1930,6 +1931,41 @@ app.include_router(creer_routes(profils, _ip_requete, nettoyer_prenom, _soiree_o
 
 
 # =============================================================
+# SIGNALEMENTS « Ça bugue » ET « Trop long »
+# Tout est dans signalements.py ; ici, ce qu il a besoin de savoir des salons.
+# =============================================================
+signalements = Signalements()
+TITRES_PARALLELES = {"enquete": "L'Enquête", "bingo": "Le Bingo"}
+
+
+def _titre_jeu(jeu):
+    return JEUX[jeu].titre if jeu in JEUX else TITRES_PARALLELES.get(jeu)
+
+
+def _contexte_signalement(table, jeu):
+    """Ou en est la partie au moment de l appui. {} pour l Enquete, le Bingo ou une salle d attente."""
+    salon = salons.get(table)
+    if salon is None or salon.get("jeu") != jeu or salon.get("etat") is None:
+        return {}
+    debut = salon.get("debut_jeu")
+    phase = salon["etat"].get("phase")
+    return {"partie": debut, "depuis": round(time.time() - debut) if debut else None,
+            "phase": phase if isinstance(phase, str) else None,
+            "joueurs": sum(1 for j in salon["joueurs"] if not j.get("parti"))}
+
+
+def _signalement_en_cours(table, partie):
+    salon = salons.get(table)
+    return (salon is not None and salon.get("etat") is not None and salon.get("debut_jeu") == partie
+            and not _partie_finie(salon))
+
+
+app.include_router(routes_signalements(
+    signalements, _ip_requete, nettoyer_prenom, normaliser_code, _titre_jeu, _contexte_signalement,
+    _signalement_en_cours, lambda: (stock, base_muette)))
+
+
+# =============================================================
 # COUCHES PARALLELES (l Enquete...) ET SAUVEGARDE
 # Voir couches.py. Les couches vivent a cote des salons, attachees au code :
 # un salon libere (tout le monde parti un moment) ne les efface pas.
@@ -2280,6 +2316,7 @@ async def demarrage(stockage=None):
     prevue = stockage is None and bool(os.environ.get("DATABASE_URL", "").strip())
     stock = stockage if stockage is not None else await creer_stockage()
     sauvegarde = Sauvegarde(stock)
+    signalements.brancher(sauvegarde)
     if _reprise_base is not None:
         _reprise_base.cancel()
         _reprise_base = None
@@ -2336,6 +2373,7 @@ async def _retrouver_base():
             continue
         stock = sauvegarde.stockage = source
         base_muette = False
+        signalements.brancher(sauvegarde)
         for code, par_code in list(couches.items()):
             for couche in par_code.values():
                 _sauvegarder_couche(code, couche)

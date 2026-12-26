@@ -46,7 +46,8 @@ jobs:
                faussaire_navigateur,
                curseur_navigateur,
                album_navigateur,
-               tables_pleines_navigateur]
+               tables_pleines_navigateur,
+               signaler_navigateur]
     steps:
       - uses: actions/checkout@v5
       - name: Site publié (table-de-jeu, main)
