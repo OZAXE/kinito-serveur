@@ -320,7 +320,7 @@ async def essai_serveur():
 
     for nom in ("J0", "J1", "J2"):
         await entrer(nom)
-    await dire(joueurs[0], "gs_creer")
+    await dire(joueurs[0], "gs_creer", jeux=["baratin"])
     await dire(joueurs[0], "gs_regler", nb_jeux=4, programme=["baratin"] * 4)
     await dire(joueurs[0], "gs_lancer")
     gs = serveur.couches[code]["gs"].etat

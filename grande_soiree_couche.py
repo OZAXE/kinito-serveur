@@ -130,7 +130,7 @@ class GrandeSoiree(Couche):
         table = message.get("_table")
         if message.get("type") != "gs_creer" or table is None:
             return None             # il faut etre assis : c est cette table qui jouera
-        return cls(code, moteur.nouvelle(code, table, nom, time.time()))
+        return cls(code, moteur.nouvelle(code, table, nom, time.time(), moteur.jeux_connus(message.get("jeux"))))
 
     def terminee(self):
         return self.etat["phase"] == "fermee"
@@ -184,7 +184,7 @@ class GrandeSoiree(Couche):
     async def action(self, ctx, nom, message):
         genre, version = message.get("type"), self.etat["version"]
         if genre == "gs_creer" and self.etat["phase"] == "final" and message.get("_table"):
-            self.etat = moteur.nouvelle(self.code, message["_table"], nom, ctx.maintenant())
+            self.etat = moteur.nouvelle(self.code, message["_table"], nom, ctx.maintenant(), moteur.jeux_connus(message.get("jeux")))
             self.etat["version"] = version + 1      # les telephones voient bien un etat plus recent
         if genre == "gs_creer" and message.get("_table") not in (None, self.etat["table"]):
             await ctx.regie.montrer(message["_table"], lambda n: {

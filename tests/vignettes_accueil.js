@@ -33,6 +33,7 @@ const JEUX = {
   mime: { page: 'mime-3d-jeu.html', bots: 9, tours: 0, attente: 9000, vue: [-0.9, 1.5, 3.6, 0, 0.85, -0.6, 46] },
   bombe: { page: 'bombe-3d-jeu.html', bots: 6, tours: 0, attente: 7500, vue: [-1.1, 1.5, 3.4, 0, 0.5, -0.3, 44] },
   encheres: { page: 'encheres-3d-jeu.html', bots: 6, tours: 0, attente: 9000, vue: [-0.9, 1.6, 3.9, 0, 1.0, -0.9, 46] },
+  poste: { page: 'poste-3d-jeu.html', bots: 7, tours: 1, attente: 5000, vue: [1.3, 1.9, 5.2, -0.1, 0.9, -0.6, 44] },
   petitbac: { page: 'petitbac-3d-jeu.html', bots: 5, tours: 0, attente: 14000, vue: [0.5, 1.5, 3.1, 0, 0.55, -0.4, 50] },
   tournee: { page: 'tournee-3d-jeu.html', bots: 3, tours: 3, reglage: '[data-plateau]', vue: [0, 3.2, 4.2, 0, 0.4, 0, 45] },
   loupgarou: { page: 'loupgarou-3d-jeu.html', bots: 6, tours: 2, vue: [0.5, 0.85, 1.9, 0, 0.3, -0.4, 48] },
@@ -42,6 +43,7 @@ const JEUX = {
   // En partie, le mini-jeu couvre la scène : photo dans la salle d'attente, où les colonnes sont déjà montées.
   eclair: { page: 'eclair-3d-jeu.html', bots: 3, tours: 0, salle: true, vue: [-0.7, 2.1, 6.0, 0, 2.02, 0, 40] },
   bourse: { page: 'bourse-3d-jeu.html', bots: 4, tours: 0, attente: 3000, vue: [-1.5, 1.3, 3.1, -0.1, 0.85, 0, 46] },
+  casse: { page: 'casse-3d-jeu.html', bots: 4, tours: 0, attente: 6000, vue: [-1.3, 1.5, 4.6, 0, 1.05, 0, 42] },
   blackout: { page: 'blackout-3d-jeu.html', bots: 4, tours: 0, attente: 3000, vue: [-1.5, 1.75, 6.0, 0.1, 0.42, 0.6, 38] },
 };
 // Les jeux « En parallèle » n'ont pas de table : ils ont leur propre prise de vue (plus bas).

@@ -347,6 +347,9 @@ def scenario():
     # Mini-jeu : B gagne, A deuxieme, C n envoie rien et boit.
     T.tr_expirer(e, e["echeance"] + 0.1)
     assert e["phase"] == "minijeu"
+    # Un mini-jeu chacun pour soi : en duos ou tous ensemble, les pieces se partagent autrement.
+    while T._minijeu(e["minijeu"]["id"]).get("format"):
+        T._lancer_minijeu(e, [], 1.0, random)
     e["minijeu"]["equipes"] = None
     grand = e["minijeu"]["sens"] == "grand"
     p = list(e["pieces"])

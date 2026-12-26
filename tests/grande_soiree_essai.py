@@ -442,6 +442,27 @@ async def dire(code, joueur, genre, **m):
         await serveur.traiter_message(code, joueur, {"type": genre, **m})
 
 
+def essai_connus():
+    """La page dit quels jeux elle sait ouvrir : jamais un autre, ni au programme, ni au choix, ni en remplacement."""
+    connus = gs.jeux_connus(["kinito", "bombe", "pacte", "mime", "inconnu", 3])
+    verifier(connus == ["kinito", "mime", "bombe", "pacte"], "les jeux annoncés sont gardés, les inconnus écartés")
+    verifier(gs.jeux_connus(None) == gs.jeux_connus([]) == list(gs.PREMIERS_JEUX), "rien d'annoncé : les huit premiers")
+    vus = set()
+    for graine in range(60):
+        rng = random.Random(graine)
+        e = gs.nouvelle("ABCD", "ABCD", "Al", 0, connus)
+        gs.recevoir_presents(e, [(n, False) for n in NOMS[:5]], 0, rng)
+        vus |= set(e["programme"])
+        for e["numero"] in range(len(e["programme"])):
+            vus |= set(gs._jeux_au_choix(e, rng))
+        e["numero"] = 0
+        gs.recevoir_presents(e, [(n, False) for n in NOMS[:3]], 1, rng)
+        e["programme"][0] = "mime"      # il faut etre quatre
+        gs._verifier_jeu(e, 1, rng)
+        vus |= set(e["programme"])
+    verifier(vus == set(connus), f"soixante soirées : seulement des jeux connus de la page ({sorted(vus)})")
+
+
 async def essai_serveur():
     durees = gs.CONFIG["durees"]
     avant = dict(durees)
@@ -452,6 +473,10 @@ async def essai_serveur():
     await dire(code, al, "gs_creer")
     etat = al["ws"].dernier("gs_etat")
     verifier(etat and etat["phase"] == "attente" and etat["moi"]["hote"] and len(etat["joueurs"]) == 4, "création : les quatre assis sont inscrits")
+    # Cette page n'a pas dit ce qu'elle sait ouvrir : c'est une ancienne page, elle n'aura que les premiers jeux.
+    verifier({x["jeu"] for x in etat["reglages"]["jeux"]} == set(gs.PREMIERS_JEUX), "une ancienne page ne se voit proposer que les huit premiers jeux")
+    await dire(code, al, "gs_regler", nb_jeux=4, programme=["kinito", "justepinte", "quidenous", "bombe"])
+    verifier(al["ws"].dernier("gs_refus") is not None, "et un jeu qu'elle ne connaît pas est refusé")
     await dire(code, j["Bea"], "gs_lancer")
     verifier(j["Bea"]["ws"].dernier("gs_refus") is not None, "seul l'hôte lance")
     await dire(code, al, "gs_regler", nb_jeux=4, programme=["kinito", "justepinte", "quidenous", "buckshot"])
@@ -580,7 +605,7 @@ async def _soiree_bots(code, programme, vus):
     async with serveur.verrou(salons[code]):
         for _ in range(5):
             await serveur.ajouter_bot(code)
-    await dire(code, chef, "gs_creer")
+    await dire(code, chef, "gs_creer", jeux=list(gs.CONFIG["jeux"]))
     await dire(code, chef, "gs_regler", nb_jeux=8, niveau="hardcore", programme=programme)
     await dire(code, chef, "gs_lancer")
     e = serveur.couches[code]["gs"].etat
@@ -608,6 +633,7 @@ if __name__ == "__main__":
     essai_bonus()
     essai_objets_jeux()
     essai_choix()
+    essai_connus()
     essai_hasard(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
     asyncio.run(principal())
     print("Tout est bon." if not echecs else f"{echecs} échec(s).")

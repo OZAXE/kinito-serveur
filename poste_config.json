@@ -1,0 +1,40 @@
+{
+  "_note": "Le Poste-frontière : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {"min": 4, "max": 10},
+  "_roles": "Selon le nombre de personnes dans la file (la table moins le Douanier). Le reste : des voyageurs. arrestations : au plus. prise : points du Douanier par contrebandier arrêté (plus il y en a, moins chacun vaut).",
+  "roles": {
+    "3": {"contrebandier": 1, "complice": 1, "indic": 0, "arrestations": 1, "verifications": 1, "prise": 4},
+    "4": {"contrebandier": 1, "complice": 1, "indic": 0, "arrestations": 1, "verifications": 1, "prise": 4},
+    "5": {"contrebandier": 2, "complice": 1, "indic": 0, "arrestations": 2, "verifications": 2, "prise": 3},
+    "6": {"contrebandier": 2, "complice": 1, "indic": 1, "arrestations": 2, "verifications": 2, "prise": 3},
+    "7": {"contrebandier": 2, "complice": 1, "indic": 1, "arrestations": 2, "verifications": 2, "prise": 3},
+    "8": {"contrebandier": 3, "complice": 1, "indic": 1, "arrestations": 3, "verifications": 3, "prise": 2},
+    "9": {"contrebandier": 3, "complice": 1, "indic": 1, "arrestations": 3, "verifications": 3, "prise": 2}
+  },
+  "trous": 3,
+  "services_court": 4,
+  "_services_soiree": "Grande Soirée : nombre de services selon la table, pour environ un quart d'heure.",
+  "services_soiree": {"4": 8, "5": 5, "6": 5, "7": 4, "8": 4, "9": 4, "10": 4},
+  "delais": {
+    "papiers": 25,
+    "papiers_premier": 45,
+    "guichet": 20,
+    "guichet_grande_table": 16,
+    "guichet_minimum": 3,
+    "courrier": 10,
+    "attendre_douanier": 10,
+    "verdict": 35,
+    "vengeance": 15,
+    "bilan": 25,
+    "attente": 60,
+    "absent": 3
+  },
+  "_grande_table": "Au-delà de ce nombre de personnes dans la file, un passage au guichet est plus court.",
+  "grande_table": 7,
+  "_points": "innocent : pour le Douanier, par innocent arrêté. voyageur : arrêté à tort. denonce : sa dénonciation vise un contrebandier. flair : un contrebandier arrêté qui trouve l'indic.",
+  "points": {"innocent": -1, "passe": 3, "voyageur": 2, "complice": 3, "indic": 2, "denonce": 1, "flair": 1},
+  "_gorgees": "innocent, passe : pour le Douanier, par innocent arrêté et par contrebandier passé. attrape : le contrebandier arrêté. repere : l'indic démasqué. calomnie : dénoncer un innocent.",
+  "gorgees": {"innocent": 1, "passe": 1, "attrape": 2, "repere": 2, "calomnie": 1, "fin_dernier": 2},
+  "lettre_marquee": 3,
+  "exploit_passages": 2
+}

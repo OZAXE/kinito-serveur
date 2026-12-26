@@ -64,6 +64,10 @@ TYPES = [
     "ba_demarrer", "ba_ecrire", "ba_voter", "ba_suivant", "ba_distribuer",
     # Le Pacte
     "pa_demarrer", "pa_signer", "pa_parier", "pa_suivant",
+    # Le Casse
+    "ca_demarrer", "ca_placer", "ca_choisir", "ca_montrer", "ca_suivant",
+    # Le Poste-frontiere
+    "po_demarrer", "po_pret", "po_au_suivant", "po_verifier", "po_denoncer", "po_cocher", "po_juger", "po_accuser", "po_suivant",
     # Les Epreuves eclair
     "ec_demarrer", "ec_score", "ec_suivant", "ec_direct",
     # La Bourse du comptoir
@@ -103,7 +107,8 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "tours", "aleatoire", "vengeance", "soin", "poison", "loups", "speciaux", "cible2", "solo",
           "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots",
           "passe", "texte", "bombes",
-          "n", "lots", "compte", "reussi"]
+          "n", "lots", "compte", "reussi",
+          "service", "joueur", "champ", "cibles"]
 
 
 def valeur_bizarre(rnd):
@@ -159,6 +164,8 @@ DEMARRER = {
     "encheres": {"type": "en_demarrer", "lots": 6},
     "eclair": {"type": "ec_demarrer", "epreuves": 5},
     "bourse": {"type": "br_demarrer", "seances": 8},
+    "poste": {"type": "po_demarrer", "mode": "court"},
+    "casse": {"type": "ca_demarrer", "coups": 3},
     "blackout": {"type": "bl_demarrer", "annees": 3},
 }
 
@@ -185,8 +192,8 @@ async def scenario(jeu, duree, graine):
         except Exception:
             pass
 
-    # Le Loup-Garou et le Mime se jouent a 4 au moins : un robot de plus.
-    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu in ("loupgarou", "mime") else ()):
+    # Le Loup-Garou, le Mime et le Poste-frontiere se jouent a 4 au moins : un robot de plus.
+    for nom in ("Alice", "Bruno", "Chloe") + (("David",) if jeu in ("loupgarou", "mime", "poste") else ()):
         ws = await websockets.connect(f"ws://127.0.0.1:{PORT}/ws/{code}/{nom}", ping_interval=None)
         connexions.append(ws)
         asyncio.ensure_future(lire(ws))
