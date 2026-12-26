@@ -19,7 +19,8 @@ const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepin
   bourse: 105,
   casse: 105 ,
   bourse: 105, blackout: 110,
-  patrons: 120 };
+  patrons: 120,
+  eclair: 70 };           // un mini-jeu seul dure jusqu à 63 s, consigne et marge comprises
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
   loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3,
   baratin: 3,
