@@ -74,6 +74,8 @@ TYPES = [
     "br_demarrer", "br_ordres", "br_valider", "br_rumeur", "br_suivant",
     # Black-out
     "bl_demarrer", "bl_ordres", "bl_valider", "bl_suivant",
+    # Les Patrons de bar
+    "lp_demarrer", "lp_ordres", "lp_valider", "lp_suivant", "lp_tournee", "lp_accuser",
     # La Guerre des comptoirs
     "gc_demarrer", "gc_paquet", "gc_jouer", "gc_doubler", "gc_repondre", "gc_abandonner", "gc_parier", "gc_suivant",
     # La Tournee
@@ -110,7 +112,8 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "infecter", "capitaine", "allumer", "buts", "attaque", "defense", "valider", "tirs", "pret", "avoue", "pour", "equipe", "mots",
           "passe", "texte", "bombes",
           "n", "lots", "compte", "reussi",
-          "service", "joueur", "champ", "cibles"]
+          "service", "joueur", "champ", "cibles",
+          "prix", "futs", "embauche", "renvoi", "concert", "travaux", "coup", "oui"]
 
 
 def valeur_bizarre(rnd):
@@ -169,6 +172,7 @@ DEMARRER = {
     "poste": {"type": "po_demarrer", "mode": "court"},
     "casse": {"type": "ca_demarrer", "coups": 3},
     "blackout": {"type": "bl_demarrer", "annees": 3},
+    "patrons": {"type": "lp_demarrer", "semaines": 1},
     "comptoirs": {"type": "gc_demarrer", "duels": 2},
 }
 

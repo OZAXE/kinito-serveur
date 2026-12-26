@@ -94,6 +94,7 @@
       "poste": {"titre": "Le passe-muraille", "texte": "Le plus de passages en contrebande au Poste-frontière"},
       "casse": {"titre": "Les doigts de fée", "texte": "Le plus de fois où l'on s'est servi au Casse sans se faire fouiller"},
       "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"},
+      "patrons": {"titre": "Le roi de la rue", "texte": "Le plus de soirées à faire la meilleure recette aux Patrons de bar"},
       "comptoirs": {"titre": "La grosse mise", "texte": "Le plus de duels gagnés avec une mise doublée à la Guerre des comptoirs"}
     }
   },
@@ -116,6 +117,7 @@
     "poste": {"rythme": "calme", "equipes": false, "finale": true},
     "casse": {"rythme": "calme", "equipes": false, "finale": true},
     "blackout": {"rythme": "calme", "equipes": false, "finale": true},
+    "patrons": {"rythme": "calme", "equipes": false, "finale": true},
     "comptoirs": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
@@ -192,6 +194,12 @@
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 2, "invendu": 0, "salee": 0, "fin_dernier": 2},
         "6": {"panne": 3, "invendu": 0, "salee": 0, "fin_dernier": 2}}},
+      "patrons": {"semaines": 1, "doses": {
+        "3": {"tournee": 1, "refus": 0, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 1},
+        "6": {"tournee": 1, "refus": 0, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 2},
+        "8": {"tournee": 1, "refus": 0, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1},
+        "10": {"tournee": 1, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 1},
+        "12": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1}}},
       "comptoirs": {"duels": 2, "doses": {
         "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
     }},
@@ -290,6 +298,14 @@
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 1},
         "6": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 2}}},
+      "patrons": {"semaines": 1, "doses": {
+        "3": {"tournee": 1, "refus": 0, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 1},
+        "4": {"tournee": 1, "refus": 0, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 1},
+        "5": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 1},
+        "6": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1},
+        "8": {"tournee": 2, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 2},
+        "10": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 0, "fin_dernier": 2},
+        "12": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 1, "fin_dernier": 2}}},
       "comptoirs": {"duels": 2, "doses": {
         "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
     }},
@@ -398,6 +414,14 @@
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 3, "invendu": 1, "salee": 1, "fin_dernier": 2},
         "8": {"panne": 4, "invendu": 1, "salee": 1, "fin_dernier": 3}}},
+      "patrons": {"semaines": 1, "doses": {
+        "3": {"tournee": 1, "refus": 1, "victime": 0, "pris": 1, "accuse_faux": 1, "fin_dernier": 1},
+        "4": {"tournee": 2, "refus": 0, "victime": 0, "pris": 1, "accuse_faux": 0, "fin_dernier": 2},
+        "5": {"tournee": 2, "refus": 0, "victime": 0, "pris": 2, "accuse_faux": 1, "fin_dernier": 2},
+        "6": {"tournee": 2, "refus": 1, "victime": 0, "pris": 2, "accuse_faux": 1, "fin_dernier": 3},
+        "8": {"tournee": 2, "refus": 1, "victime": 1, "pris": 2, "accuse_faux": 1, "fin_dernier": 3},
+        "10": {"tournee": 2, "refus": 1, "victime": 1, "pris": 3, "accuse_faux": 1, "fin_dernier": 3},
+        "12": {"tournee": 3, "refus": 1, "victime": 1, "pris": 2, "accuse_faux": 1, "fin_dernier": 4}}},
       "comptoirs": {"duels": 2, "doses": {
         "2": {"mise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}}
     }},
@@ -517,6 +541,14 @@
         "4": {"panne": 6, "invendu": 3, "salee": 2, "fin_dernier": 3},
         "6": {"panne": 6, "invendu": 3, "salee": 3, "fin_dernier": 2},
         "8": {"panne": 7, "invendu": 3, "salee": 4, "fin_dernier": 5}}},
+      "patrons": {"semaines": 1, "doses": {
+        "3": {"tournee": 2, "refus": 1, "victime": 1, "pris": 2, "accuse_faux": 1, "fin_dernier": 3},
+        "4": {"tournee": 3, "refus": 1, "victime": 1, "pris": 3, "accuse_faux": 1, "fin_dernier": 4},
+        "5": {"tournee": 3, "refus": 2, "victime": 1, "pris": 4, "accuse_faux": 2, "fin_dernier": 5},
+        "6": {"tournee": 4, "refus": 2, "victime": 1, "pris": 4, "accuse_faux": 2, "fin_dernier": 5},
+        "8": {"tournee": 5, "refus": 3, "victime": 1, "pris": 5, "accuse_faux": 3, "fin_dernier": 6},
+        "10": {"tournee": 6, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 2, "fin_dernier": 6},
+        "12": {"tournee": 7, "refus": 3, "victime": 1, "pris": 6, "accuse_faux": 3, "fin_dernier": 6}}},
       "comptoirs": {"duels": 2, "doses": {
         "2": {"mise": 3, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}}
     }}

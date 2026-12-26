@@ -41,6 +41,7 @@ jobs:
                poste_navigateur,
                casse_navigateur,
                blackout_navigateur,
+               patrons_navigateur,
                comptoirs_navigateur]
     steps:
       - uses: actions/checkout@v5

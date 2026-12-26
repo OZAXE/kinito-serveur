@@ -62,7 +62,10 @@ async function dessinerPourDeVrai(page, delai = 45000) {
       if (!toile) return;
       c.clearRect(0, 0, 48, 48);
       c.drawImage(toile, 0, 0, 48, 48);
-      couleurs = Math.max(couleurs, new Set(new Uint32Array(c.getImageData(0, 0, 48, 48).data.buffer)).size);
+      const vues = new Set(new Uint32Array(c.getImageData(0, 0, 48, 48).data.buffer)).size;
+      couleurs = Math.max(couleurs, vues);
+      // Image vide : une épreuve couvre la salle, dont le dessin est coupé exprès. On attend la suivante.
+      if (vues < 2) return;
       if (++images >= 3) { clearTimeout(minuteur); arret(); }
     };
     window.__dessiner = true;

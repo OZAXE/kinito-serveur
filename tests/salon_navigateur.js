@@ -23,6 +23,7 @@ const JEUX = {
   poste: { min: 4 },
   casse: { min: 3 },
   blackout: { min: 3 },
+  patrons: { min: 3 },
   comptoirs: { min: 2 },
 };
 const CHOIX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JEUX);

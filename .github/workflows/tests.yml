@@ -69,6 +69,8 @@ jobs:
           - casse_essai.py 300
           - chaos_essai.py casse --g 10 --max 20
           - blackout_essai.py 300
+          - patrons_essai.py 200
+          - chaos_essai.py patrons --g 10 --max 20
           - comptoirs_essai.py 300
           - chaos_essai.py comptoirs --g 10 --max 20
     steps:

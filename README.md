@@ -25,7 +25,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
   `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`),
-  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
+  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -107,6 +107,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Le Pacte | tout de suite comme indic si la place est libre, sinon à la manche suivante | points du dernier, un cœur |
 | La Bourse du comptoir | tout de suite, avec un tuyau | la fortune du dernier, en argent |
 | Black-out | tout de suite | une copie de l'entreprise du dernier : argent et centrales |
+| Les Patrons de bar | tout de suite | une copie du bar du dernier : caisse, cave, équipe, travaux et étoiles |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -176,6 +177,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Le Pacte | de la manche | les points, puis les cœurs, puis la plus grosse rafle, puis le moins de gorgées |
 | La Bourse du comptoir | de la séance | la fortune, puis les joueurs bernés, puis le moins de gorgées |
 | Black-out | de la saison | la fortune (centrales à moitié prix), puis les MW vendus, puis le moins de gorgées |
+| Les Patrons de bar | de la soirée | la valeur du bar (voir sa section) |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -199,6 +201,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Le Pacte | L'avocat | Trahir ne coûte qu'un cœur, partager en rapporte deux | Pendant la négociation, si on a un partenaire | oui |
 | La Bourse du comptoir | Le carnet d'adresses | Un tuyau de plus pour cette séance | Pendant le marché | oui |
 | Black-out | La grenouille météo | La vraie météo de la saison, pour soi seul | Pendant le marché | oui |
+| Les Patrons de bar | La voyante du coin | Le vrai nombre de clients et la surprise du soir, pour soi seul | Pendant la journée | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -277,6 +280,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Le Pacte : le bot partage ou trahit selon la confiance et le passé de son partenaire, avec une part de hasard.
   - La Bourse du comptoir : le bot suit son tuyau, les prix, la surchauffe et la réputation des autres, et ment deux fois sur cinq.
   - Black-out : le bot regarde ce qui manque à la ville, la météo annoncée et sa caisse, puis choisit son chantier et son prix.
+  - Les Patrons de bar : le bot estime la foule qui viendra chez lui, règle son prix, ses fûts et son équipe, et sabote parfois le premier.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -815,6 +819,27 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Équilibre : `blackout_essai.py` compare des énergies et des façons de fixer son prix, à relancer si un chiffre change.
 - Grande Soirée : objet `blackout_meteo` (la vraie météo), exploit : 120 M€ en une saison.
 
+## Les Patrons de bar (tenir son bar mieux que la rue, préfixe `lp_`)
+
+- 3 à 12 joueurs, page `patrons-3d-jeu.html`, identifiant `patrons`. Toutes les valeurs sont dans `patrons_config.json`.
+- `lp_demarrer` : `semaines` (1, 2 ou 3 ; défaut 3, environ 40 minutes ; 1 en Grande Soirée). Un tour = une soirée, sept par semaine.
+- Phases (`lp_etat.phase`) : `journee` (80 s, 25 de plus la première fois, 3 s dès que tous ont validé), `soiree` (12 s : surprise,
+  coups bas, salles qui se remplissent), `bilan` (30 s), `fin` (`final`) ; `attente` (60 s) à moins de deux présents.
+- La première semaine apprend le jeu : prix et fûts le lundi, équipe le mardi, concerts le mercredi, coups bas le jeudi, travaux le vendredi.
+- Actions : `lp_ordres` (toujours l'ordre complet : `prix`, `futs`, `embauche`, `renvoi`, `concert`, `travaux`, `coup` {`id`, `cible`}),
+  `lp_valider` (`oui`), `lp_suivant`, `lp_tournee` (`cible`), `lp_accuser` (`cible`).
+- Trois publics : les étudiants vont au moins cher, les habitués au mieux noté, les mélomanes aux concerts. Trop cher partout : ils
+  restent chez eux. On sert dans la limite des places et des pintes en cave.
+- Refuser 5 clients ou plus : une demi-étoile en moins et on boit. Servir tout le monde : une demi-étoile de plus (3 étoiles au plus sans serveur).
+- Coups bas anonymes, deux réussis au plus par victime et par soir, les autres remboursés à leur auteur. La victime peut accuser une fois.
+- La meilleure recette offre une tournée à qui elle veut. Le dernier de la partie boit.
+- Valeur d'un bar : la caisse, la moitié de la cave et des travaux, 20 € par étoile.
+- Secret : ordres, caisse et cave ne partent qu'à leur joueur (`lp_prive`). L'auteur d'un coup réussi ne part jamais à la table, et
+  la vraie foule reste au serveur jusqu'à l'ouverture. Les valeurs sont publiées chaque dimanche.
+- Absent : son bar tourne à son dernier prix et se ravitaille seul.
+- Équilibre : `patrons_essai.py` compare 18 façons de jouer, à relancer si un chiffre change.
+- Grande Soirée : objet `patrons_voyante` (vraie foule et surprise), exploit : 450 € de recette en un soir. Étoile bonus « Le roi de la rue ».
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1169,6 +1194,7 @@ python tests/pacte_essai.py 300          # Le Pacte : règles, indic, clauses, n
 python tests/bourse_essai.py 300         # La Bourse du comptoir : ordres, rumeurs, krach, non-fuite des tuyaux, et l'équilibre (personne ne s'envole, mentir se dose)
 python tests/casse_essai.py 300          # Le Casse : salles, fouille, partage, objectifs, non-fuite, et l'équilibre (se servir toujours ne paie pas, se parler paie)
 python tests/blackout_essai.py 100       # Black-out : ordre d'appel, paiement, météo, lois, non-fuite des prix, et l'équilibre (aucune énergie ni façon de jouer ne gagne toujours)
+python tests/patrons_essai.py 200        # Les Patrons de bar : foule, cave, équipe, coups bas, accusations, non-fuite, et l'équilibre (aucune façon de jouer ne gagne toujours)
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1224,6 +1250,7 @@ node tests/pacte_navigateur.js [captures] # Le Pacte : 4 puis 5 téléphones, si
 node tests/bourse_navigateur.js [captures] # La Bourse du comptoir : 4 puis 5 téléphones, tuyaux secrets, ordres, rumeur, krach annoncé, Rejouer
 node tests/casse_navigateur.js [captures] # Le Casse : 4 puis 5 téléphones, objectifs secrets, fouille, bagarre au partage, Rejouer
 node tests/blackout_navigateur.js [captures] # Black-out : 4 puis 5 téléphones, prix et chantiers secrets, appel des centrales, retardataire, Rejouer
+node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 téléphones, ordres secrets, coup bas anonyme, accusation, tournée, retardataire, Rejouer
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir

@@ -978,6 +978,7 @@ def crediter_pe(etat, nom, n, jeu, raison, config=None):
              "poste": "Le Poste-frontière",
              "casse": "Le Casse",
              "blackout": "Black-out",
+             "patrons": "Les Patrons de bar",
              "comptoirs": "La Guerre des comptoirs"}.get(jeu, jeu)
     p["derniere_source"] = f"Victoire ({titre})"
     etat["version"] += 1
