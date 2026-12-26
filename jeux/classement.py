@@ -41,6 +41,7 @@ JEUX_CLASSES = {
     "comptoirs": ("comptoirs", "gc", False),
     "faussaire": ("faussaire", "fa", False),
     "curseur": ("curseur", "cu", True),
+    "coupdefeu": ("coupdefeu", "cf", False),
 }
 
 _fin = None

@@ -1,0 +1,67 @@
+{
+  "_note": "Le Coup de feu : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/coupdefeu_essai.py, « equilibre »). Durées en secondes, prix en euros.",
+  "joueurs": {"min": 2, "max": 12},
+  "vies": 3,
+  "delais": {"briefing": 30, "premier": 45, "service": 120, "tournee": 15, "bilan": 14, "scelle": 3, "absent": 3, "attente": 60},
+  "_services": "ingredients : le moins et le plus par commande ; delai : pour une commande, à deux et à la difficulté normale (delai_par_joueur s'ajoute au-delà) ; postes : boutons par joueur ; neufs : boutons remplacés par des sosies.",
+  "services": [
+    {"ingredients": [2, 2], "delai": 20, "postes": 3, "neufs": 0, "imprevus": 0},
+    {"ingredients": [2, 3], "delai": 17, "postes": 4, "neufs": 0, "imprevus": 1},
+    {"ingredients": [3, 3], "delai": 16, "postes": 4, "neufs": 1, "imprevus": 1},
+    {"ingredients": [3, 4], "delai": 15, "postes": 5, "neufs": 1, "imprevus": 1},
+    {"ingredients": [3, 4], "delai": 14, "postes": 5, "neufs": 1, "imprevus": 2}
+  ],
+  "postes_max": {"2": 5, "10": 4},
+  "_clients": "Commandes en même temps, selon le nombre de joueurs. Au-delà de cinq, tout le monde ne commande pas à la fois : sinon plus personne ne s'entend.",
+  "clients": {"2": 2, "3": 3, "4": 4, "5": 4, "6": 5, "8": 6, "10": 6, "12": 7},
+  "delai_par_joueur": 1.1,
+  "_limite": "Clients fâchés qui font rater le service.",
+  "limite": {"2": 3, "3": 4, "4": 5, "6": 6, "8": 7, "10": 8, "12": 9},
+  "difficultes": {
+    "tranquille": {"titre": "Tranquille", "delai": 1.35},
+    "normal": {"titre": "Normal", "delai": 1.0},
+    "enfer": {"titre": "Enfer", "delai": 0.8}
+  },
+  "entre_clients": [1.5, 4],
+  "blocage": 3,
+  "sommeil": 25,
+  "prix": {"base": 5, "ingredient": 2, "vite": 5},
+  "roles": [
+    {"id": "chef", "titre": "Chef de salle", "icone": "📋", "texte": "Tu vois ce qu'il y a sur tous les postes.", "attente": null},
+    {"id": "videur", "titre": "Videur", "icone": "💪", "texte": "Calme le client le plus pressé : 8 secondes de plus.", "attente": 25, "bouton": "Calmer un client"},
+    {"id": "extra", "titre": "Extra", "icone": "🤹", "texte": "Fait un ingrédient de la commande la plus pressée, où qu'il soit.", "attente": 25, "bouton": "Donner un coup de main"},
+    {"id": "patron", "titre": "Patron", "icone": "🎩", "texte": "Offre un verre : un client fâché en moins, une fois par service.", "attente": 1000, "bouton": "Offrir un verre"},
+    {"id": "ambianceur", "titre": "Ambianceur", "icone": "🎶", "texte": "Chauffe la salle : tout rapporte double pendant 12 secondes.", "attente": 35, "bouton": "Chauffer la salle"}
+  ],
+  "pouvoirs": {"premier": 12, "videur": 8, "ambianceur": 12},
+  "_ameliorations": "prix : par client en même temps, arrondi à 10 €.",
+  "propositions": 3,
+  "ameliorations": [
+    {"id": "frigo", "titre": "Frigo bien rangé", "icone": "🧊", "texte": "3 secondes de plus par commande.", "prix": 45},
+    {"id": "carte", "titre": "Carte simplifiée", "icone": "📃", "texte": "Une commande sur trois a un ingrédient de moins.", "prix": 45},
+    {"id": "incassable", "titre": "Vaisselle incassable", "icone": "🍽️", "texte": "Une erreur ne bloque plus qu'une seconde.", "prix": 25},
+    {"id": "enseigne", "titre": "Enseigne lumineuse", "icone": "✨", "texte": "Chaque commande rapporte moitié plus.", "prix": 35},
+    {"id": "cafe", "titre": "Café pour tous", "icone": "☕", "texte": "Les pouvoirs reviennent deux fois plus vite.", "prix": 35},
+    {"id": "groupe", "titre": "Assurance tous risques", "icone": "🧯", "texte": "Les imprévus frappent deux fois moins.", "prix": 40},
+    {"id": "vie", "titre": "Nouveau départ", "icone": "❤️", "texte": "Le bar récupère une vie.", "prix": 80}
+  ],
+  "effets": {"frigo": 3, "carte": 0.34, "incassable": 1, "enseigne": 1.5, "cafe": 0.5},
+  "imprevus": [
+    {"id": "panne", "titre": "Panne de lumière", "icone": "🔦", "texte": "Par moments, les noms s'effacent sur ton poste. Retiens où est quoi."},
+    {"id": "touriste", "titre": "Le car de touristes", "icone": "📸", "texte": "Ils ne connaissent pas les mots : ils décrivent ce qu'ils veulent."},
+    {"id": "penible", "titre": "Le client pénible", "icone": "🙄", "texte": "Il change d'avis en cours de route. Relis ta commande."},
+    {"id": "echange", "titre": "Chaises musicales", "icone": "🔀", "texte": "Pendant le service, des postes s'échangent d'un coup."},
+    {"id": "fut", "titre": "Le fût est vide", "icone": "🛢️", "texte": "Quand ça sonne, tout le monde appuie sur « Pousser le fût »."},
+    {"id": "presse", "titre": "Sortie de match", "icone": "🏉", "texte": "Pendant 30 secondes, tout le monde est pressé, mais paie double."}
+  ],
+  "reglages_imprevus": {
+    "panne": {"a": [18, 52, 88], "duree": 9},
+    "touriste": {"part": 0.45},
+    "penible": {"part": 0.35, "apres": 6, "bonus": 5},
+    "echange": {"a": [40, 80]},
+    "fut": {"a": [35, 85], "duree": 9},
+    "presse": {"a": [55], "duree": 30, "delai": 0.75}
+  },
+  "gorgees": {"rate": 2, "parfait": 3, "maladroit": 1, "ferme": 3},
+  "exploit": 60
+}

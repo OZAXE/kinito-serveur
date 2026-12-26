@@ -167,6 +167,11 @@ async def etat(code: str):
         "cu": {k: e.get(k) for k in ("tour", "nb_manches", "equipes", "equipe", "joueur", "cartes", "paire", "cible", "aiguille",
                                      "coup", "accords", "paris", "scores", "apports", "gorgees", "resultat", "final")}
               if salon.get("jeu") == "curseur" else None,
+        # Le Coup de feu : postes et commandes, pour jouer depuis les pages et verifier que rien ne fuit.
+        "cf": {k: e.get(k) for k in ("service", "vies", "caisse", "recette", "imprevus", "offres", "achats", "votes", "roles", "postes",
+                                     "commandes", "faches", "limite", "rates", "fut", "noir", "endormis", "casses", "points", "donnes",
+                                     "servies", "gorgees", "bilan", "historique", "final")}
+              if salon.get("jeu") == "coupdefeu" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
@@ -303,6 +308,33 @@ async def cu_echeance(code: str, secondes: float):
     async with serveur.verrou(salon):
         e["echeance"] = e["limite"] = time.time() + secondes
         serveur.curseur.cu_programmer(code)
+    return {"ok": True}
+
+
+@serveur.app.get("/test/cf_regler/{code}/{quoi}/{valeur}")
+async def cf_regler(code: str, quoi: str, valeur: str):
+    """
+    Le Coup de feu : « fin » (la phase s arrete dans tant de secondes), « imprevu » (celui-ci, dans une
+    demi-seconde), « imprevus » (la liste du service a venir) ou « patience » (des secondes en plus par commande).
+    """
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "coupdefeu":
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        if quoi == "fin":
+            e["fin_phase"] = e["echeance"] = time.time() + float(valeur)
+        elif quoi == "imprevu":
+            e["agenda"].append([time.time() + 0.5, valeur])
+            e["echeance"] = min(e["echeance"], time.time() + 0.5)
+        elif quoi == "imprevus":
+            e["imprevus"] = valeur.split(",")
+        elif quoi == "patience":
+            for c in filter(None, e["commandes"]):
+                c["fin"] += float(valeur)
+        e["version"] += 1
+        await serveur.coupdefeu.cf_publier(code, [])
     return {"ok": True}
 
 

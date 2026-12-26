@@ -145,6 +145,7 @@ from jeux import poste
 from jeux import casse, comptoirs
 from jeux import faussaire
 from jeux import curseur
+from jeux import coupdefeu
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1783,6 +1784,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("cu_minuteur",),
         programmer=curseur.cu_programmer, etat_public=curseur.cu_etat_public,
         min_joueurs=curseur.CU_JOUEURS_MIN, max_joueurs=curseur.CU_JOUEURS_MAX),
+    "coupdefeu": Jeu(
+        "coupdefeu", "Le Coup de feu", "coupdefeu-3d-jeu.html", "cf_demarrer", _prefixe("cf_"),
+        coupdefeu.cf_demarrer, coupdefeu.cf_traiter, coupdefeu.cf_instantane,
+        joueur_parti=coupdefeu.cf_parti, joueur_revenu=coupdefeu.cf_revenu, arrivee=coupdefeu.cf_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("cf_minuteur",),
+        programmer=coupdefeu.cf_programmer, etat_public=coupdefeu.cf_etat_public,
+        min_joueurs=coupdefeu.CF_JOUEURS_MIN, max_joueurs=coupdefeu.CF_JOUEURS_MAX),
 }
 
 
