@@ -2000,10 +2000,16 @@ def _partie_finie(salon):
     return bool(jeu and salon.get("etat") is not None and jeu.peut_relancer(salon["etat"]))
 
 
+def avec_bots(salon):
+    """Vrai si un bot a joue cette partie, meme parti depuis : elle ne rapporte aucun point."""
+    return any(j.get("bot") for j in salon["joueurs"])
+
+
 def _tables(soiree):
     return [{"code": c, "numero": numero_table(c), "jeu": salons[c].get("jeu"),
              "attente": salons[c].get("choix") if salons[c].get("etat") is None else None,
              "fini": _partie_finie(salons[c]),
+             "bots": avec_bots(salons[c]),
              "joueurs": [j["nom"] for j in salons[c]["joueurs"] if not j.get("parti")]}
             for c in tables_de(soiree)]
 
@@ -2306,6 +2312,7 @@ async def _signaler(code_salon, salon, table, jeu, type_evt, gagnants, perdants,
         "joueurs": [j["nom"] for j in salon["joueurs"] if not j.get("parti")] if salon else [],
         "gagnants": list(gagnants), "perdants": list(perdants),
         "details": details or {},
+        "bots": bool(salon) and avec_bots(salon),
     }
     for couche in list(couches.get(code_salon, {}).values()):
         await _appeler_couche(code_salon, couche, couche.evenement_jeu, evenement)
