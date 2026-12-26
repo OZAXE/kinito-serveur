@@ -31,6 +31,7 @@ const PAGES = {
   comptoirs: 'comptoirs-3d-jeu.html',
   faussaire: 'faussaire-3d-jeu.html',
   curseur: 'curseur-3d-jeu.html',
+  coupdefeu: 'coupdefeu-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)

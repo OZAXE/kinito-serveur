@@ -26,12 +26,14 @@ lui, et ne pas compter sur un seul appel.
 """
 import math
 import random
+import time
 
 import blackout
 import patrons
 import comptoirs
 import comptoirs_robot
 import faussaire
+from coupdefeu_carte import BOUTONS
 
 VITESSE = 1.0       # multiplie les temps de reflexion (les essais accelerent)
 CERVEAUX = {}       # jeu -> cerveau(etat, i, mem)
@@ -1798,4 +1800,45 @@ def cerveau_curseur(etat, i, mem):
             return lent({"type": "cu_parier", "cote": favori}, 4.0, 9.0)
     if phase == "revelation" and not etat["suivants"][i]:
         return lent({"type": "cu_suivant"}, 6.0, 11.0)
+    return None
+
+
+# =============================================================
+# LE COUP DE FEU (tenir le bar ensemble)
+# Un bot n entend pas : il lit, dans les commandes des autres, ce qu on lui aurait crie, et
+# met le temps d une oreille humaine. Ce qu il devrait crier s ecrit sur les telephones
+# (« cris », voir jeux/coupdefeu.py). Il se trompe de temps en temps, comme tout le monde.
+# =============================================================
+@jeu("coupdefeu")
+def cerveau_coupdefeu(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    phase = etat["phase"]
+    if phase == "briefing" and not etat["prets"][i]:
+        payables = [o["id"] for o in etat["offres"] if o["prix"] <= etat["caisse"]]
+        if payables and etat["votes"][i] is None:
+            return lent({"type": "cf_voter", "choix": random.choice(payables)}, 4.0, 10.0)
+        return lent({"type": "cf_pret"}, 14.0, 24.0)
+    if phase == "tournee" and etat["votes"][i] is None:
+        return lent({"type": "cf_voter", "choix": random.choice(_presents(etat))}, 3.0, 9.0)
+    if phase == "bilan" and not etat["prets"][i]:
+        return lent({"type": "cf_pret"}, 5.0, 10.0)
+    if phase != "service":
+        return None
+    if etat["endormis"][i]:
+        return lent({"type": "cf_present"}, 2.0, 5.0)
+    if etat["fut"] and i not in etat["fut"]["faits"]:
+        return lent({"type": "cf_pousser"}, 1.0, 4.0)
+    voulus = sorted((c["fin"], e["id"], e["val"] or "") for c in etat["commandes"] if c for e in c["etapes"]
+                    if not e["fait"] and e["id"] in etat["postes"][i])
+    if voulus:
+        _, ident, val = voulus[0]
+        if random.random() < 0.02:
+            ident = random.choice(etat["postes"][i])
+            val = random.choice(BOUTONS[ident]["valeurs"] or [None])
+        return lent({"type": "cf_appuyer", "bouton": ident, "valeur": val or None}, 1.8, 4.5)
+    role, pressees = etat["roles"][i], [c for c in etat["commandes"] if c]
+    utile = {"videur": pressees, "extra": pressees, "patron": etat["faches"], "ambianceur": len(pressees) > 1}.get(role)
+    if utile and etat["pouvoirs"][i] is not None and etat["pouvoirs"][i] <= time.time():
+        return lent({"type": "cf_pouvoir"}, 1.5, 4.0)
     return None

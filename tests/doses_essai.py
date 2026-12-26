@@ -17,6 +17,7 @@ import serveur
 from doses import NIVEAUX, doses_du_niveau, gorgees_dues, lire_doses, pour_la_table
 
 DEMARRAGE = {j: serveur.JEUX[j].demarrage for j in grande_soiree.CONFIG["jeux"]}
+HORS_SOIREE = ("loupgarou", "pichenette", "telephone", "tournee", "conquete")
 
 
 class WS:
@@ -39,7 +40,7 @@ async def lancer(jeu, options, n=6):
     salon = serveur.salons[code] = serveur.nouveau_salon()
     async with serveur.verrou(salon):
         joueurs = [await serveur.arrivee(code, salon, WS(), f"J{i}") for i in range(n)]
-        await serveur.traiter_message(code, joueurs[0], {"type": DEMARRAGE[jeu], **options})
+        await serveur.traiter_message(code, joueurs[0], {"type": serveur.JEUX[jeu].demarrage, **options})
     return code, salon, joueurs
 
 
@@ -73,8 +74,7 @@ async def principal():
     print("ok : les huit jeux publient les doses de chaque niveau")
 
     # Hors Grande Soiree : la page dit seulement le niveau, et la table l apprend.
-    DEMARRAGE.update({j: serveur.JEUX[j].demarrage for j in ("tournee", "conquete")})    # hors Grande Soiree
-    for jeu in DEMARRAGE:
+    for jeu in [*DEMARRAGE, *HORS_SOIREE]:
         if jeu in ("kinito", "comptoirs"):
             continue                                    # ils ont leurs propres niveaux
         vues = []

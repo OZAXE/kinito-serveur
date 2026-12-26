@@ -318,6 +318,12 @@ async def essai_tables():
              "  ecran de fin : finie ; salle d attente : non")
     verifier(all(t["fini"] is False for t in serveur._tables(code)), "  Kinito et Casino en cours ne sont pas finis")
 
+    # Un bot a la table, meme parti : la partie ne rapporte rien a l Enquete.
+    bot = {"nom": "Bot", "bot": True, "parti": True}
+    serveur.salons[t2]["joueurs"].append(bot)
+    verifier([t["bots"] for t in serveur._tables(code)] == [False, True], "  la table ou un bot a joue est signalee")
+    serveur.salons[t2]["joueurs"].remove(bot)
+
     # Les couches couvrent toute la soiree.
     await envoyer(t2, zoe, {"type": "tst_lancer"})
     couche = serveur.couches.get(code, {}).get("tst")

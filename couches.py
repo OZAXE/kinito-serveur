@@ -38,7 +38,7 @@ class Contexte:
         self.envoyer_nom = envoyer_nom      # async (nom, message) -> a la connexion soiree de ce joueur
         self.abonnes = abonnes              # () -> [noms ayant une connexion soiree ouverte]
         self.noms_presents = noms_presents  # () -> [noms assis a une table, toutes tables]
-        self.tables = tables                # () -> [{"code", "numero", "jeu", "fini", "joueurs"}]
+        self.tables = tables                # () -> [{"code", "numero", "jeu", "fini", "bots", "joueurs"}]
         self.sauvegarder = sauvegarder      # () -> marque la couche a sauvegarder
         self.maintenant = maintenant        # () -> horodatage (secondes)
         self.presents = presents            # () -> [noms de tous ceux qui sont la : table, page de soiree ou accueil]
