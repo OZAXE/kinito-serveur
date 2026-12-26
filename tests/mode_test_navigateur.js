@@ -29,12 +29,14 @@ const PAGES = {
   blackout: 'blackout-3d-jeu.html',
   patrons: 'patrons-3d-jeu.html',
   comptoirs: 'comptoirs-3d-jeu.html',
+  faussaire: 'faussaire-3d-jeu.html',
+  curseur: 'curseur-3d-jeu.html',
 };
 // Jeux dont les bots savent jouer (bots.CERVEAUX côté serveur).
 // (Casino exclu : la partie s'ouvre au hall, c'est Admin01 qui choisit la table avant que les bots jouent.)
 const CERVEAUX = Object.keys(PAGES).filter(j => j !== 'casino');
 // Bots ajoutés (le Loup-Garou, le Mime et le Poste-frontière se jouent à 4 au moins).
-const NB_BOTS = { loupgarou: 3, mime: 3, poste: 3 };
+const NB_BOTS = { loupgarou: 3, mime: 3, poste: 3, faussaire: 3, curseur: 3 };
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PAGES);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let echecs = 0;

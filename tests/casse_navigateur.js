@@ -22,6 +22,7 @@ const path = require('path');
 const PAGE = 'http://localhost:8765/casse-3d-jeu.html';
 const API = 'http://127.0.0.1:8000';
 const CAPTURES = process.argv[2] || '';
+const ROLES = require('../casse_config.json').roles;
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function etat(code) { return (await fetch(`${API}/test/etat/${code}`)).json(); }
 
@@ -89,9 +90,20 @@ async function attendreQue(test, delai, quoi) {
   }, 100000, ph);
   const sonner = (s = 0) => fetch(`${API}/test/ca_echeance/${code}/${s}`);
   const TITRES = { serrure: 'La serrure', alarme: 'L.alarme', gardien: 'Le gardien', laser: 'Les lasers' };
+  // Le placement qui passe tous les obstacles (il en existe toujours un, casse.py, _exiger). Placer au hasard
+  // remplissait parfois la jauge avant la fin : braquage raté, et pas de fouille.
+  const planParfait = (x) => {
+    for (let k = 0; k < x.obstacles.length ** 4; k++) {
+      const postes = [0, 1, 2, 3].map(i => Math.floor(k / x.obstacles.length ** i) % x.obstacles.length);
+      const force = o => postes.reduce((s, q, i) => s + (q !== o ? 0 : ROLES[x.roles[i]].type === x.obstacles[o].type ? 2 : 1), 0);
+      if (x.obstacles.every((o, j) => force(j) >= o.besoin)) return postes;
+    }
+    throw new Error('aucun placement ne passe');
+  };
   // Chacun va à son obstacle, puis bosse ou se sert.
   const salle = async (n, postes, choix) => {
     const e = await phase('salle', x => x.salle === n);
+    if (!postes) postes = planParfait(e);
     await Promise.all(pages.map((p, i) => appuyer(p, TITRES[e.obstacles[postes[i]].type])));
     await attendreQue(async () => (await etat(code)).ca.postes.join() === postes.join(), 15000, 'tout le monde est placé');
     if (n === 0) return e;
@@ -132,8 +144,8 @@ async function attendreQue(test, delai, quoi) {
   await lire(B, 'Quelqu’un s’est servi');
   await capture(A, '2-obstacles', 2600);
   verifier(e.obstacles.length === 2 && e.poches.join() === '3,0,0,0', 'un voleur, trois briques dans sa poche');
-  await salle(1, [0, 1, 0, 1], ['bosser', 'bosser', 'bosser', 'bosser']);
-  await salle(2, [0, 1, 1, 0], ['bosser', 'bosser', 'bosser', 'bosser']);
+  await salle(1, null, ['bosser', 'bosser', 'bosser', 'bosser']);
+  await salle(2, null, ['bosser', 'bosser', 'bosser', 'bosser']);
   await phase('fouille');
   await lire(C, 'Salle 1.*Alice, Bruno.*1 voleur');
   await capture(A, '3-fouille', 1500);

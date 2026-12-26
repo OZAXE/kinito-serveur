@@ -30,6 +30,8 @@ import casse
 import blackout
 import patrons
 import comptoirs
+import faussaire
+import curseur
 import justepinte
 import menteur
 import mime
@@ -65,6 +67,8 @@ bourse._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, 
 blackout._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
 patrons._D.update(journee=0.6, premier=0.2, scelle=0.02, soiree=0.05, bilan=0.1, absent=0.05)
 comptoirs._D.update(compo=0.3, compo_suite=0.3, scelle=0.02, tour=0.3, tour_fin=0.3, reponse=0.1, pas=0.01, film=0.05, verdict=0.05, bilan=0.1, bilan_absent=0.05)
+faussaire._D.update(annonce=0.2, trait=0.2, trait_absent=0.03, vote=0.3, devine=0.2, revelation=0.1, absent=0.05, retour=0.1, apres_distribution=0.1)
+curseur._D.update(equipes=0.05, indice=0.3, reglage=0.3, contre=0.2, cloture=0.02, revelation=0.1, absent=0.05, retour=0.1)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -90,6 +94,8 @@ DEMARRAGES = {
     "blackout": ({"type": "bl_demarrer", "annees": 7}, 3, 12),
     "patrons": ({"type": "lp_demarrer", "semaines": 3}, 3, 12),
     "comptoirs": ({"type": "gc_demarrer", "duels": 2}, 2, 12),
+    "faussaire": ({"type": "fa_demarrer", "manches": 10}, 4, 12),
+    "curseur": ({"type": "cu_demarrer", "manches": 10}, 4, 12),
 }
 
 
@@ -392,6 +398,33 @@ async def essai_mime():
     verifier(places(r) == {"J1": 1, "J3": 1, "J0": 3, "J2": 3, "J4": 3}, "toute l equipe gagnante est premiere")
 
 
+async def essai_curseur():
+    print("Le Curseur")
+    noms = ["J" + str(i) for i in range(5)]
+    etat = curseur.cu_initialiser(noms, 0, manches=10)
+    etat["suivi"] = suivi.creer(5)
+    etat.update(equipes=[0, 1, 0, 1, 0], equipe=0, premiere=0)
+    curseur._preparer_tour(etat, 0)
+
+    def tour(ecart, t):
+        i = etat["joueur"]
+        curseur.cu_action(etat, i, {"type": "cu_choisir", "carte": 0}, t)
+        etat.update(cible=40, aiguille=40 + ecart)
+        for _ in range(3):
+            curseur.cu_expirer(etat, etat["echeance"] + 1)
+        assert etat["phase"] == "revelation"
+        curseur.cu_expirer(etat, etat["echeance"] + 1)
+
+    tour(10, 0)
+    etat["suivi"]["arret"] = True
+    curseur.cu_arreter(etat)
+    verifier(etat["phase"] == "indice" and etat["equipe"] == 1, "le Houblon a droit au meme nombre de tours")
+    tour(0, 100)
+    verifier(etat["phase"] == "fin" and etat["final"]["gagnante"] == 1, "puis la partie s arrete")
+    r = classement.classer({"jeu": "curseur", "etat": etat, "joueurs": [{"index": i, "nom": n} for i, n in enumerate(noms)]})
+    verifier(places(r) == {"J1": 1, "J3": 1, "J0": 3, "J2": 3, "J4": 3}, "toute l equipe gagnante est premiere")
+
+
 def essai_cumul():
     print("Plusieurs parties dans un creneau")
 
@@ -556,7 +589,7 @@ async def essai_sans_suivi():
 
 async def principal():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste, essai_casse):
+    for essai in (essai_kinito, essai_buckshot, essai_beerbattle, essai_menteur, essai_parole, essai_undercover, essai_mime, essai_encheres, essai_poste, essai_casse, essai_curseur):
         await essai()
     essai_cumul()
     await essai_force()

@@ -1,0 +1,53 @@
+{
+  "_note": "Le Faussaire : toutes les valeurs chiffrées du jeu (valeurs de départ, à régler en test). Durées en secondes.",
+  "joueurs": {
+    "min": 4,
+    "max": 12
+  },
+  "manches": {
+    "defaut": 4,
+    "choix": [3, 4, 6, 10],
+    "_note": "10 : assez pour remplir le quart d heure de la Grande Soiree. La page propose 3, 4 et 6."
+  },
+  "tours": {
+    "4": 3,
+    "6": 2,
+    "_note": "Traits par joueur et par tableau, selon le nombre de joueurs (la plus grande taille qui ne depasse pas)."
+  },
+  "dessin": {
+    "largeur": 400,
+    "hauteur": 300,
+    "encre": 900,
+    "points_max": 160,
+    "trait_min": 15,
+    "_note": "encre : longueur la plus grande d un trait, en unites du tableau. trait_min : un appui par erreur n est pas un trait."
+  },
+  "propositions": 8,
+  "delais": {
+    "annonce": 20,
+    "trait": 25,
+    "trait_absent": 4,
+    "vote": 75,
+    "devine": 30,
+    "revelation": 40,
+    "absent": 3,
+    "retour": 12,
+    "apres_distribution": 8
+  },
+  "points": {
+    "_note": "juste : avoir vote pour le Faussaire. pris : a chaque artiste quand le Faussaire est pris et se trompe de mot. vole : au Faussaire pris qui trouve le mot. echappe : au Faussaire que la table n a pas trouve.",
+    "juste": 1,
+    "pris": 1,
+    "vole": 2,
+    "echappe": 3
+  },
+  "gorgees": {
+    "pris": 3,
+    "vole": 1,
+    "berne": 1,
+    "distribue": 2,
+    "sans_trait": 1,
+    "sans_vote": 1,
+    "fin_dernier": 2
+  }
+}

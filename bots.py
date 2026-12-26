@@ -31,6 +31,7 @@ import blackout
 import patrons
 import comptoirs
 import comptoirs_robot
+import faussaire
 
 VITESSE = 1.0       # multiplie les temps de reflexion (les essais accelerent)
 CERVEAUX = {}       # jeu -> cerveau(etat, i, mem)
@@ -1699,4 +1700,102 @@ def cerveau_comptoirs(etat, i, mem):
                 and not etat["partis"][d["joueurs"][1 - c]]):
             return lent({"type": "gc_doubler", "tour": d["tour"]}, 3.0, 8.0)
         return lent({"type": "gc_jouer", "tour": d["tour"], "poses": poses, "pret": True}, d["film"] + 4.0, d["film"] + 14.0)
+    return None
+
+
+# =============================================================
+# LE FAUSSAIRE (un tableau a plusieurs)
+# Le bot ne sait pas dessiner : il fait une courbe quelconque, artiste ou Faussaire.
+# Au vote, il soupconne un peu plus souvent le vrai Faussaire que les autres, et pris,
+# il trouve le mot un peu moins d une fois sur deux : ce qu on attend d une vraie table.
+# =============================================================
+def _fa_courbe():
+    """Un rond, un arc, une vague ou un trait, quelque part sur le tableau."""
+    x, y, r, tour = random.uniform(110, 290), random.uniform(90, 210), random.uniform(25, 70), random.uniform(0, 2 * math.pi)
+    genre, n = random.choice(["rond", "arc", "vague", "trait"]), 24
+    points = []
+    for k in range(n + 1):
+        t = k / n
+        if genre in ("rond", "arc"):
+            a = tour + t * math.pi * (2 if genre == "rond" else 0.9)
+            px, py = x + r * math.cos(a), y + r * 0.8 * math.sin(a)
+        else:
+            d, h = (t - 0.5) * 2 * r * 1.3, 12 * math.sin(t * 4 * math.pi) if genre == "vague" else 0
+            px, py = x + d * math.cos(tour) - h * math.sin(tour), y + d * math.sin(tour) + h * math.cos(tour)
+        points.append((round(min(398, max(2, px))), round(min(298, max(2, py)))))
+    return points
+
+
+@jeu("faussaire")
+def cerveau_faussaire(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    phase, f = etat["phase"], etat["faussaire"]
+    if phase == "revelation":
+        d = etat["resultat"]["distribution"]
+        autres = _presents(etat, sauf=i)
+        if d and d["joueur"] == i and d["pour"] is None and autres:
+            return lent({"type": "fa_distribuer", "pour": [random.choice(autres) for _ in range(d["nb"])]}, 5.0, 8.0)
+        return None if etat["suivants"][i] else lent({"type": "fa_suivant", "phase": phase}, 7.0, 11.0)
+    if i not in etat["ordre"]:
+        return None
+    if phase == "annonce" and not etat["suivants"][i]:
+        return lent({"type": "fa_suivant", "phase": phase}, 3.0, 7.0)
+    if phase == "dessin" and faussaire._main(etat) == i:
+        cle = faussaire.cle_du_trait(etat)
+        if mem.get("fa_trait", [None])[0] != cle:
+            mem["fa_trait"] = [cle, _fa_courbe()]
+        points = mem["fa_trait"][1]
+        message = lent({"type": "fa_trait", "cle": cle, "p": faussaire.encoder(points)}, 4.0, 9.0)
+        # La seconde moitie du temps, il trace : les autres voient le trait avancer.
+        message["_pendant"] = lambda part: None if part < 0.5 else {
+            "type": "fa_direct", "cle": cle, "p": faussaire.encoder(points[:max(1, round((part - 0.5) * 2 * len(points)))])}
+        return message
+    if phase == "vote" and str(i) not in etat["votes"]:
+        autres = [j for j in etat["ordre"] if j != i]
+        if autres:
+            poids = [2.5 if j == f and i != f else 1.0 for j in autres]
+            return lent({"type": "fa_voter", "manche": etat["manche"] + 1, "cible": random.choices(autres, poids)[0]}, 8.0, 18.0)
+    if phase == "devine" and i == f:
+        mot = faussaire._mot(etat)[1]
+        choix = mot if random.random() < 0.4 else random.choice([m for m in etat["propositions"] if m != mot])
+        return lent({"type": "fa_deviner", "choix": etat["propositions"].index(choix)}, 6.0, 14.0)
+# LE CURSEUR (deux equipes, un indice a voix haute)
+# Un bot n entend pas l indice. Exception assumee, comme au Juste Pinte : pour
+# regler l aiguille, il connait la zone a un bruit pres, comme s il avait plus ou
+# moins bien compris. En face, il parie du cote ou il y a le plus de place.
+# =============================================================
+CU_BRUIT = 14       # ecart-type : environ deux tours sur trois finissent dans la zone
+
+
+@jeu("curseur")
+def cerveau_curseur(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    phase = etat["phase"]
+    if phase == "equipes" and min(etat["equipes"].count(0), etat["equipes"].count(1)) >= 2:
+        return lent({"type": "cu_lancer"}, 25.0, 40.0)
+    if phase == "indice" and i == etat["joueur"]:
+        if etat["paire"] is None:
+            return lent({"type": "cu_choisir", "carte": random.randrange(len(etat["cartes"]))}, 3.0, 6.0)
+        return lent({"type": "cu_donner"}, 6.0, 14.0)
+    if phase == "reglage" and i != etat["joueur"] and etat["equipes"][i] == etat["equipe"]:
+        # Une seule idee par equipe et par tour : le premier bot regle, les autres suivent.
+        if etat["aiguille"] == 50 and not etat["accords"]:
+            pos = min(100, max(0, round(etat["cible"] + random.gauss(0, CU_BRUIT))))
+            if pos != 50:
+                return lent({"type": "cu_bouger", "tour": etat["tour"], "pos": pos}, 5.0, 12.0)
+        if i not in etat["accords"]:
+            return lent({"type": "cu_valider", "coup": etat["coup"]}, 4.0, 9.0)
+    if phase == "contre" and etat["equipes"][i] != etat["equipe"]:
+        favori = "gauche" if etat["aiguille"] > 50 else "droite"
+        if str(i) not in etat["paris"]:
+            cote = favori if random.random() < 0.7 else random.choice(("gauche", "centre", "droite"))
+            return lent({"type": "cu_parier", "cote": cote}, 3.0, 8.0)
+        # Egalite des voix : il finit par se ranger.
+        voix = list(etat["paris"].values())
+        if voix.count(favori) * 2 <= len(voix) and etat["paris"][str(i)] != favori:
+            return lent({"type": "cu_parier", "cote": favori}, 4.0, 9.0)
+    if phase == "revelation" and not etat["suivants"][i]:
+        return lent({"type": "cu_suivant"}, 6.0, 11.0)
     return None

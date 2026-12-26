@@ -156,7 +156,8 @@ def pouvoirs():
     d = plateau(main=["videur"], lui=(["catcheur", "relou"], [], []))
     poser(d, 0, 0); D.resoudre(d)
     assert noms(d, 1, 0) == ["catcheur"]
-    assert [x["b"] for x in d["cotes"][1]["main"] if x["id"] == "relou"] == [X["relou"]], "le Relou revient, plus fort"
+    # Numeros de plateau() : sous 1000. Au-dela, c est l autre Relou, que la pioche peut donner au tour suivant.
+    assert [x["b"] for x in d["cotes"][1]["main"] if x["id"] == "relou" and x["u"] < 1000] == [X["relou"]], "le Relou revient, plus fort"
 
     d = plateau(moi=(["catcheur"], [], []), main=["taxi"])
     poser(d, 0, 0); D.resoudre(d)
@@ -276,6 +277,7 @@ def bars():
     poser(d, 0, 0); poser(d, 1, 0)
     film = D.resoudre(d)
     assert "catcheur" not in json.dumps(film) and total(d, 0) == 0 and all(x["genre"] in ("pose", "cachee") for x in film)
+    d["mene"] = 0       # 0 partout : le jeu a tire au sort qui se revele en premier, et le Pickpocket peut passer trop tot
     film = D.resoudre(d)
     assert d["fini"] and total(d, 0) == F["catcheur"] - 1 and "catcheur" in json.dumps(film)
     random.seed(3)

@@ -979,7 +979,9 @@ def crediter_pe(etat, nom, n, jeu, raison, config=None):
              "casse": "Le Casse",
              "blackout": "Black-out",
              "patrons": "Les Patrons de bar",
-             "comptoirs": "La Guerre des comptoirs"}.get(jeu, jeu)
+             "comptoirs": "La Guerre des comptoirs",
+             "faussaire": "Le Faussaire",
+             "curseur": "Le Curseur"}.get(jeu, jeu)
     p["derniere_source"] = f"Victoire ({titre})"
     etat["version"] += 1
     return [_a(nom, {"type": "enq_pe", "gain": n, "total": p["pe"], "raison": raison})]
