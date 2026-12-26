@@ -242,6 +242,10 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   `lancer_jeu` y ajoute les doses (`doses_du_niveau`, `doses.py`), prises dans `niveaux_config.json` si le jeu y est, sinon ici.
   `salon_jeu` porte ce niveau, que chaque page garde pour le jeu suivant. Sans `niveau`, gorgées d'origine. Kinito, Picopoly,
   Casino, Guerre des comptoirs et Enquête ont leurs propres réglages.
+  La Tournée : le niveau remplace les gorgées du plateau, qui ne règle plus que la difficulté du jeu (petits niveaux :
+  le dernier du mini-jeu ne boit qu'un tour sur `minijeu_tous`). Royaumes : avec un niveau, la vitesse ne multiplie plus les
+  gorgées (petits niveaux : une région perdue sur `regions`). Mesuré par bots (10 / 15 / 25 / 50 et plus), de 2 à 8 joueurs :
+  La Tournée 7 à 15 / 9 à 22 / 16 à 44 / 50 à 135 ; Royaumes 7 à 14 / 15 à 23 / 20 à 36 / 40 à 100.
 - Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.

@@ -73,6 +73,7 @@ async def principal():
     print("ok : les huit jeux publient les doses de chaque niveau")
 
     # Hors Grande Soiree : la page dit seulement le niveau, et la table l apprend.
+    DEMARRAGE.update({j: serveur.JEUX[j].demarrage for j in ("tournee", "conquete")})    # hors Grande Soiree
     for jeu in DEMARRAGE:
         if jeu in ("kinito", "comptoirs"):
             continue                                    # ils ont leurs propres niveaux

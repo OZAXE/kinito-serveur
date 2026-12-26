@@ -110,7 +110,7 @@
       "id": "tournee",
       "nom": "Tournée offerte",
       "icone": "🍻",
-      "texte": "Le joueur de ton choix boit 2 gorgées.",
+      "texte": "Le joueur de ton choix boit {objet}.",
       "prix": 4,
       "cible": true,
       "gorgees": 2
@@ -145,7 +145,7 @@
     },
     {
       "id": "tournee_generale",
-      "texte": "Tournée générale : tout le monde boit 1 gorgée.",
+      "texte": "Tournée générale : tout le monde boit {tous}.",
       "tous_boivent": 1
     },
     {
@@ -165,7 +165,7 @@
     },
     {
       "id": "courage",
-      "texte": "Gorgée de courage : bois 2 gorgées, gagne 4 pièces.",
+      "texte": "Gorgée de courage : bois {carte}, gagne 4 pièces.",
       "pieces": 4,
       "boit": 2
     },
@@ -176,7 +176,7 @@
     },
     {
       "id": "double_peine",
-      "texte": "Double peine : -4 pièces et bois 2 gorgées.",
+      "texte": "Double peine : -4 pièces et bois {carte}.",
       "pieces": -4,
       "boit": 2
     },
@@ -221,7 +221,7 @@
     },
     {
       "id": "apero",
-      "texte": "L'apéro est servi : tout le monde boit 1 gorgée.",
+      "texte": "L'apéro est servi : tout le monde boit {tous}.",
       "tous_boivent": 1
     },
     {
@@ -236,7 +236,7 @@
     },
     {
       "id": "tournee_patron",
-      "texte": "Le patron offre sa tournée : tout le monde boit 1 gorgée.",
+      "texte": "Le patron offre sa tournée : tout le monde boit {tous}.",
       "tous_boivent": 1
     },
     {

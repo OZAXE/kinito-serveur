@@ -1,5 +1,5 @@
 {
-  "_note": "Gorgées de chaque niveau hors Grande Soirée : jeux.<jeu>.<niveau>.<taille de table>. Un jeu ou un niveau absent d'ici prend les doses de grande_soiree_config.json. Hardcore ne fait jamais boire moins que les règles d'origine : BeerBattle, Cal 12, Qui de nous à petite table et Le Pacte les gardent.",
+  "_note": "Gorgées de chaque niveau hors Grande Soirée : jeux.<jeu>.<niveau>.<taille de table>. Un jeu ou un niveau absent d'ici prend les doses de grande_soiree_config.json. Hardcore ne fait jamais boire moins que les règles d'origine : BeerBattle, Cal 12, Qui de nous à petite table et Le Pacte les gardent. La Tournée : le niveau remplace les gorgées du plateau, qui ne règle plus que la difficulté du jeu. Royaumes : avec un niveau, la vitesse ne multiplie plus les gorgées.",
   "jeux": {
     "beerbattle": {"hardcore": {"3": {"coups": 1, "gorgees": 1}}},
     "menteur": {"hardcore": {"2": {"clic": 1, "balle": 0}}},
@@ -7,6 +7,53 @@
     "quidenous": {"hardcore": {
       "3": {"designe": 2, "mauvais_pari": 1, "sans_vote": 1, "fin_dernier": 2, "jamais_distribue": 2},
       "6": {"designe": 3, "mauvais_pari": 0, "sans_vote": 3, "jamais_distribue": 3, "fin_dernier": 5},
-      "7": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}}}
+      "7": {"designe": 2, "mauvais_pari": 1, "sans_vote": 2, "jamais_distribue": 2, "fin_dernier": 5}}},
+    "tournee": {
+    "tranquille": {
+      "2": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 1, "videur": 0, "tous": 0, "carte": 0, "objet": 1, "rate": 0, "minijeu_tous": 4},
+      "4": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 1, "videur": 0, "tous": 0, "carte": 0, "objet": 1, "rate": 0, "minijeu_tous": 3},
+      "6": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 1, "videur": 1, "tous": 0, "carte": 0, "objet": 1, "rate": 0, "minijeu_tous": 2},
+      "8": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 1, "videur": 1, "tous": 0, "carte": 0, "objet": 1, "rate": 0, "minijeu_tous": 2}},
+    "facile": {
+      "2": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 1, "videur": 1, "tous": 0, "carte": 0, "objet": 1, "rate": 0, "minijeu_tous": 3},
+      "4": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 0, "carte": 1, "objet": 1, "rate": 0, "minijeu_tous": 2},
+      "6": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 1, "carte": 1, "objet": 1, "rate": 1, "minijeu_tous": 2},
+      "8": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 1, "carte": 1, "objet": 1, "rate": 0, "minijeu_tous": 2}},
+    "moyenne": {
+      "2": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 0, "carte": 1, "objet": 1, "rate": 1, "minijeu_tous": 2},
+      "3": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 0, "carte": 1, "objet": 1, "rate": 1, "minijeu_tous": 1},
+      "4": {"piege": 0, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 1, "carte": 1, "objet": 1, "rate": 1, "minijeu_tous": 1},
+      "6": {"piege": 1, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 1, "carte": 2, "objet": 2, "rate": 1, "minijeu_tous": 1},
+      "8": {"piege": 1, "tournee": 1, "duel": 1, "minijeu_dernier": 1, "fin_dernier": 2, "videur": 1, "tous": 1, "carte": 1, "objet": 1, "rate": 1, "minijeu_tous": 1}},
+    "hardcore": {
+      "2": {"piege": 2, "tournee": 3, "duel": 3, "minijeu_dernier": 3, "fin_dernier": 5, "videur": 2, "tous": 1, "carte": 2, "objet": 2, "rate": 9, "minijeu_tous": 1},
+      "4": {"piege": 2, "tournee": 3, "duel": 3, "minijeu_dernier": 3, "fin_dernier": 5, "videur": 2, "tous": 1, "carte": 2, "objet": 2, "rate": 9, "minijeu_tous": 1},
+      "6": {"piege": 2, "tournee": 3, "duel": 3, "minijeu_dernier": 3, "fin_dernier": 5, "videur": 2, "tous": 1, "carte": 2, "objet": 2, "rate": 9, "minijeu_tous": 1},
+      "8": {"piege": 2, "tournee": 3, "duel": 3, "minijeu_dernier": 3, "fin_dernier": 5, "videur": 2, "tous": 1, "carte": 2, "objet": 2, "rate": 9, "minijeu_tous": 1}}},
+    "conquete": {
+    "tranquille": {
+      "2": {"region_perdue": 1, "regions": 8, "declin_distribue": 0, "dernier_boit": 1, "vainqueur_distribue": 2, "plafond_par_attaque": 1, "vengeance_distribue": 0},
+      "3": {"region_perdue": 1, "regions": 5, "declin_distribue": 1, "dernier_boit": 1, "vainqueur_distribue": 2, "plafond_par_attaque": 1, "vengeance_distribue": 0},
+      "4": {"region_perdue": 1, "regions": 4, "declin_distribue": 1, "dernier_boit": 1, "vainqueur_distribue": 2, "plafond_par_attaque": 1, "vengeance_distribue": 0},
+      "6": {"region_perdue": 1, "regions": 2, "declin_distribue": 1, "dernier_boit": 1, "vainqueur_distribue": 3, "plafond_par_attaque": 2, "vengeance_distribue": 1},
+      "8": {"region_perdue": 1, "regions": 2, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 3, "plafond_par_attaque": 2, "vengeance_distribue": 1}},
+    "facile": {
+      "2": {"region_perdue": 1, "regions": 5, "declin_distribue": 1, "dernier_boit": 1, "vainqueur_distribue": 2, "plafond_par_attaque": 1, "vengeance_distribue": 1},
+      "3": {"region_perdue": 1, "regions": 3, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 3, "plafond_par_attaque": 1, "vengeance_distribue": 1},
+      "4": {"region_perdue": 1, "regions": 2, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 3, "plafond_par_attaque": 2, "vengeance_distribue": 1},
+      "6": {"region_perdue": 1, "regions": 1, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 3, "plafond_par_attaque": 2, "vengeance_distribue": 1},
+      "8": {"region_perdue": 1, "regions": 1, "declin_distribue": 2, "dernier_boit": 3, "vainqueur_distribue": 4, "plafond_par_attaque": 3, "vengeance_distribue": 1}},
+    "moyenne": {
+      "2": {"region_perdue": 1, "regions": 4, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 3, "plafond_par_attaque": 2, "vengeance_distribue": 1},
+      "3": {"region_perdue": 1, "regions": 3, "declin_distribue": 1, "dernier_boit": 2, "vainqueur_distribue": 4, "plafond_par_attaque": 2, "vengeance_distribue": 1},
+      "4": {"region_perdue": 1, "regions": 2, "declin_distribue": 2, "dernier_boit": 3, "vainqueur_distribue": 5, "plafond_par_attaque": 3, "vengeance_distribue": 1},
+      "6": {"region_perdue": 1, "regions": 1, "declin_distribue": 2, "dernier_boit": 3, "vainqueur_distribue": 5, "plafond_par_attaque": 3, "vengeance_distribue": 1},
+      "8": {"region_perdue": 1, "regions": 1, "declin_distribue": 3, "dernier_boit": 4, "vainqueur_distribue": 7, "plafond_par_attaque": 3, "vengeance_distribue": 1}},
+    "hardcore": {
+      "2": {"region_perdue": 1, "regions": 1, "declin_distribue": 2, "dernier_boit": 3, "vainqueur_distribue": 5, "plafond_par_attaque": 3, "vengeance_distribue": 1},
+      "3": {"region_perdue": 1, "regions": 1, "declin_distribue": 2, "dernier_boit": 4, "vainqueur_distribue": 6, "plafond_par_attaque": 3, "vengeance_distribue": 1},
+      "4": {"region_perdue": 2, "regions": 1, "declin_distribue": 3, "dernier_boit": 5, "vainqueur_distribue": 8, "plafond_par_attaque": 5, "vengeance_distribue": 1},
+      "6": {"region_perdue": 2, "regions": 1, "declin_distribue": 4, "dernier_boit": 6, "vainqueur_distribue": 9, "plafond_par_attaque": 6, "vengeance_distribue": 1},
+      "8": {"region_perdue": 3, "regions": 1, "declin_distribue": 5, "dernier_boit": 7, "vainqueur_distribue": 10, "plafond_par_attaque": 9, "vengeance_distribue": 1}}}
   }
 }
