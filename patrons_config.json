@@ -90,7 +90,7 @@
     {"id": "police", "titre": "Police dans la rue", "texte": "Même sans videur, un saboteur se fait prendre une fois sur deux.", "police": 0.5},
     {"id": "guide", "titre": "Un guide note la rue", "texte": "Une étoile perdue ou gagnée compte double cette semaine.", "etoiles": 2}
   ],
-  "exploit": 350,
+  "exploit": 450,
   "gorgees": {
     "tournee": 2,
     "refus": 1,

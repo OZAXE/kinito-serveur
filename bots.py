@@ -1570,17 +1570,18 @@ def cerveau_patrons(etat, i, mem):
         return None
     # Un message prevu peut etre annule : on le renvoie tant qu il n est pas passe, sans insister s il est refuse.
     if mem.get("lp_soir") != etat["soir"]:
-        mem.update(lp_soir=etat["soir"], lp_ordres=lp_decider(etat, i, mem.get("lp_concerts")), lp_essais=0)
+        mem.update(lp_soir=etat["soir"], lp_ordres=lp_decider(etat, i, mem.get("lp_concerts"), ecart=0.6, flou=0.2), lp_essais=0)
     if etat["ordres"][i] != mem["lp_ordres"] and mem["lp_essais"] < 6:
         mem["lp_essais"] += 1
         return lent({"type": "lp_ordres", **mem["lp_ordres"]}, 6.0, 16.0)
     return lent({"type": "lp_valider"}, 2.0, 5.0)
 
 
-def lp_decider(etat, i, concerts=None, coups=0.45, ecart=0.25, prix_force=None):
+def lp_decider(etat, i, concerts=None, coups=0.45, ecart=0.25, prix_force=None, flou=0.0):
     """
     Les ordres d un patron qui compte : pour chaque projet (embauche, renvoi, travaux), le
-    benefice de ce soir et des soirs a venir, si les autres refont hier.
+    benefice de ce soir et des soirs a venir, si les autres refont hier. flou : part d erreur dans
+    ses calculs, sinon tous les bots, devant la meme rue, font exactement la meme chose.
     """
     conf, n, s = patrons.LP_CONFIG, etat["nb_joueurs"], etat["soir"]
     ouverts, reste, argent = patrons._ouverts(etat), etat["nb_soirs"] - s, patrons._budget(etat, i)
@@ -1591,6 +1592,8 @@ def lp_decider(etat, i, concerts=None, coups=0.45, ecart=0.25, prix_force=None):
             for k, a in enumerate(patrons._attraits(etat["etoiles"][j], etat["travaux"][j], concerts[j])):
                 poids[k] += a * patrons._P[k]["prix"] ** (etat["prix"][j] - conf["prix"]["min"])
     prix_concerts = patrons._prix_concerts(etat) if "concert" in ouverts else [0]
+
+    flair = [[random.uniform(1 - flou, 1 + flou) for _ in range(conf["prix"]["max"] + 1)] for _ in prix_concerts]
 
     def soiree(foule, equipe, travaux, etoiles, fut):
         places = conf["places"] + conf["barman"] * equipe["barman"] + conf["terrasse"]["places"] * ("terrasse" in travaux)
@@ -1605,6 +1608,7 @@ def lp_decider(etat, i, concerts=None, coups=0.45, ecart=0.25, prix_force=None):
                     venus += foule[k] * w / (w + poids[k] + p["maison"] * n)
                 servis = min(places, venus)
                 net = servis * (prix + conf["cuistot"] * equipe["cuistot"] - fut / 10) - cout - salaires - 0.6 * max(0, venus - places)
+                net *= flair[c][prix]
                 if net > mieux[0]:
                     mieux = (net, prix, c, venus)
         return mieux
