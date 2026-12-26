@@ -400,6 +400,20 @@ def tournoi():
     assert e["phase"] == "attente"
     G.gc_joueur_revenu(e, 1, 20)
     assert e["phase"] == "compo"
+    # Le bilan attend la fin du film de tous les duels, meme si le dernier finit par un abandon.
+    e = lancer(4)
+    vu, autre = e["duels"]
+    vu["fini"], vu["film_fin"] = {"gagnant": 0, "comment": "bars", "bars": None}, 60
+    G.gc_action(e, autre["joueurs"][0], {"type": "gc_abandonner", "tour": 1}, 50)
+    assert e["echeance"] == 60 + G._D["verdict"]
+    # Un parieur parti ne boit pas.
+    e = lancer(3)
+    d = e["duels"][0]
+    libre = next(i for i in range(3) if i not in d["joueurs"])
+    G.gc_action(e, libre, {"type": "gc_parier", "duel": 0, "cote": 0}, 2)
+    G.gc_joueur_parti(e, libre, 3)
+    G.gc_action(e, d["joueurs"][0], {"type": "gc_abandonner", "tour": 1}, 4)
+    assert e["paris"][str(libre)]["bon"] is False and e["gorgees"][libre] == 0
     # Temps ecoule, a chaque phase.
     for phase in ("compo", "duels", "bilan"):
         for force in (False, True):

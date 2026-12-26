@@ -838,6 +838,9 @@ def ca_joueur_revenu(etat, index, maintenant):
         return
     if etat["phase"] == "salle":
         etat["dedans"][index] = True
+        # Absent quand la salle s est ouverte, il n avait rien repere : il doit avoir quelque chose a dire.
+        if not etat["indices"][index]:
+            etat["indices"][index] = [random.randrange(len(etat["obstacles"]))]
     if etat["phase"] in ("salle", "fouille", "partage") and index in _attendus(etat):
         # Le temps de choisir, deux fois par etape ; sinon il retrouve le chrono normal.
         if rallonge(etat, index, [etat["phase"], etat["coup"], etat["salle"], etat["tour"]]):

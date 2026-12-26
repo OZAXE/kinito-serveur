@@ -320,6 +320,24 @@ async def ca_echeance(code: str, secondes: float):
     return {"ok": True}
 
 
+@serveur.app.get("/test/ca_partage/{code}/{lots}")
+async def ca_partage(code: str, lots: int):
+    """Le Casse : tout le monde dans la salle, au partage, avec tant de lots sur la table."""
+    import time
+    salon = serveur.salons.get(code)
+    e = (salon or {}).get("etat")
+    if not e or salon.get("jeu") != "casse":
+        return {"ok": False}
+    async with serveur.verrou(salon):
+        genres = [x["id"] for x in serveur.casse.CA_CONFIG["lots"]]
+        maintenant = time.time()
+        e.update(phase="partage", obstacles=[], jauge=0, mains=None, echeance=maintenant + 600, fin_phase=maintenant + 600,
+                 dedans=[True] * e["nb_joueurs"], montres=[None] * e["nb_joueurs"], version=e["version"] + 1,
+                 table=[{"id": i, "genre": genres[i % len(genres)], "valeur": 3 + i % 5} for i in range(lots)])
+        await serveur.casse.ca_publier(code, [])
+    return {"ok": True}
+
+
 @serveur.app.get("/test/bo_meche/{code}/{secondes}")
 async def bo_meche(code: str, secondes: float):
     """La Bombe : explose dans tant de secondes (ou passe a la suite, entre deux bombes)."""

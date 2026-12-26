@@ -298,6 +298,25 @@ def essai_choix():
     verifier("buckshot" not in e["programme"] and len(e["j"]["al"]["objets"]) == 1 and e["j"]["al"]["objets"][0] in gs.CONFIG["objets"]["types"],
              "l'objet d'un jeu écarté devient un objet qui sert partout")
 
+    # La page renvoie les jeux « a_venir » qu elle a recus : pendant la pause, le suivant en fait partie.
+    e = ouvrir("vote", [objet])
+    gs.expirer(e, e["echeance"], rng)
+    e["programme"][1:] = ["buckshot", "mime", "menteur"]
+    e["j"]["al"]["objets"] = [objet]
+    reste = [j["jeu"] for j in gs.vue_publique(e, 0)["programme"] if j["etat"] == "a_venir"]
+    refus = gs.action(e, "Al", {"type": "gs_programme", "jeux": ["justepinte"] + reste[1:]}, 100, rng)
+    verifier(e["programme"] == ["kinito", "justepinte", "mime", "menteur"] and all(x["msg"]["type"] != "gs_refus" for x in refus),
+             "pendant la pause, l'hôte change le jeu suivant")
+    verifier(e["j"]["al"]["objets"][0] in gs.CONFIG["objets"]["types"], "l'objet du jeu retiré du programme est échangé aussi")
+    e = ouvrir("vote")
+    gs.expirer(e, e["echeance"], rng)
+    e["programme"][1:] = ["buckshot", "mime", "menteur"]
+    e["pauses_choix"] = {}
+    e["j"]["al"]["objets"] = [objet]
+    jouer(e, resultat({"Al": 1, "Bea": 2, "Cyr": 3, "Dan": 4}, "buckshot"))
+    gs.expirer(e, e["echeance"], rng)
+    verifier(objet not in e["j"]["al"]["objets"], "un objet pas joué à son jeu ne reste pas coincé en poche")
+
     e = ouvrir("vote")
     gs.expirer(e, e["echeance"], rng)
     verifier(e["phase"] == "pause" and "hasard" in e["journal"][-1]["texte"], "personne ne vote : le hasard choisit")

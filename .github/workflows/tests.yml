@@ -41,6 +41,7 @@ jobs:
           - beerbattle_kinito_essai.py
           - chaos_essai.py --g 5
           - soiree_chaos_essai.py --g 4
+          - grande_soiree_chaos_essai.py --g 5
           - telephone_essai.py 300
           - conquete_essai.py 300
           - justepinte_essai.py 300
