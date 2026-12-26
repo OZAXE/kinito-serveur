@@ -1560,16 +1560,20 @@ def cerveau_patrons(etat, i, mem):
         if c["roi"] == i and c["tournee"] is None:
             return lent({"type": "lp_tournee", "cible": random.choice(autres)}, 3.0, 7.0)
         if any(x["cible"] == i and not x["pris"] and x["auteur"] is None for x in c["coups"]) \
-                and not any(a["par"] == i for a in c["accusations"]) and mem.get("lp_enquete") != etat["soir"]:
-            mem["lp_enquete"] = etat["soir"]
-            if random.random() < 0.6:
-                return lent({"type": "lp_accuser", "cible": random.choice(autres)}, 3.0, 8.0)
+                and not any(a["par"] == i for a in c["accusations"]):
+            if mem.get("lp_enquete", (None,))[0] != etat["soir"]:
+                mem["lp_enquete"] = (etat["soir"], random.choice(autres) if random.random() < 0.6 else None)
+            if mem["lp_enquete"][1] is not None:
+                return lent({"type": "lp_accuser", "cible": mem["lp_enquete"][1]}, 3.0, 8.0)
         return lent({"type": "lp_suivant"}, 5.0, 9.0)
     if etat["phase"] != "journee" or etat["valides"][i]:
         return None
+    # Un message prevu peut etre annule : on le renvoie tant qu il n est pas passe, sans insister s il est refuse.
     if mem.get("lp_soir") != etat["soir"]:
-        mem["lp_soir"] = etat["soir"]
-        return lent({"type": "lp_ordres", **lp_decider(etat, i, mem.get("lp_concerts"))}, 6.0, 16.0)
+        mem.update(lp_soir=etat["soir"], lp_ordres=lp_decider(etat, i, mem.get("lp_concerts")), lp_essais=0)
+    if etat["ordres"][i] != mem["lp_ordres"] and mem["lp_essais"] < 6:
+        mem["lp_essais"] += 1
+        return lent({"type": "lp_ordres", **mem["lp_ordres"]}, 6.0, 16.0)
     return lent({"type": "lp_valider"}, 2.0, 5.0)
 
 

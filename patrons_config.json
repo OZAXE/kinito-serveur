@@ -94,7 +94,7 @@
   "gorgees": {
     "tournee": 2,
     "refus": 1,
-    "victime": 1,
+    "victime": 0,
     "pris": 2,
     "accuse_faux": 1,
     "fin_dernier": 3

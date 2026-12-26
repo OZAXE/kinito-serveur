@@ -195,7 +195,7 @@ def lp_initialiser(noms, maintenant, semaines=None, doses=None):
         "equipes": [{e: 0 for e in _EMPLOYES} for _ in range(n)],
         "travaux": [[] for _ in range(n)],
         "etoiles": [_X["depart"]] * n,
-        "rangs": [0] * n,            # la place de chacun dans la rue, 0 = premier
+        "rangs": list(range(n)),      # la place de chacun dans la rue, 0 = premier
         "fortunes": None,            # publiees le dimanche soir et a la fin
         "valides": [False] * n,
         "suivants": [False] * n,

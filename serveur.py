@@ -124,6 +124,10 @@ from jeux.blackout import (
     BL_JOUEURS_MAX, BL_JOUEURS_MIN, bl_arrivee, bl_demarrer, bl_etat_public, bl_instantane, bl_parti, bl_programmer,
     bl_revenu, bl_traiter,
 )
+from jeux.patrons import (
+    LP_JOUEURS_MAX, LP_JOUEURS_MIN, lp_arrivee, lp_demarrer, lp_etat_public, lp_instantane, lp_parti, lp_programmer,
+    lp_revenu, lp_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -1749,6 +1753,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bl_minuteur",),
         programmer=bl_programmer, etat_public=bl_etat_public,
         min_joueurs=BL_JOUEURS_MIN, max_joueurs=BL_JOUEURS_MAX),
+    "patrons": Jeu(
+        "patrons", "Les Patrons de bar", "patrons-3d-jeu.html", "lp_demarrer", _prefixe("lp_"),
+        lp_demarrer, lp_traiter, lp_instantane,
+        joueur_parti=lp_parti, joueur_revenu=lp_revenu, arrivee=lp_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("lp_minuteur",),
+        programmer=lp_programmer, etat_public=lp_etat_public,
+        min_joueurs=LP_JOUEURS_MIN, max_joueurs=LP_JOUEURS_MAX),
 }
 
 

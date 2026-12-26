@@ -106,6 +106,7 @@ DEM = {
     "poste": [{"type": "po_demarrer", "mode": m} for m in ("court", "tous")],
     "casse": [{"type": "ca_demarrer", "coups": 3}],
     "blackout": [{"type": "bl_demarrer", "annees": 3}],
+    "patrons": [{"type": "lp_demarrer", "semaines": 1}],
 }
 PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur": "mt_", "casino": "cs_", "undercover": "uc_", "telephone": "td_",
            "conquete": "sw_", "justepinte": "jp_", "quidenous": "qn_", "tournee": "tr_", "loupgarou": "lg_", "pichenette": "pf_", "mime": "mm_",
@@ -118,7 +119,8 @@ PREFIXE = {"beerbattle": "bb_", "buckshot": "bt_", "picolopoly": "pp_", "menteur
            "bourse": "br_",
            "poste": "po_",
            "casse": "ca_",
-           "blackout": "bl_"}
+           "blackout": "bl_",
+           "patrons": "lp_"}
 EXTRA = {"tournee": ["tr_objet", "tr_acheter", "tr_distribuer", "tr_duel"], "pichenette": ["pf_objet"]}
 
 

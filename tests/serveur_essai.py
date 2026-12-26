@@ -150,6 +150,10 @@ async def etat(code: str):
         "bl": {k: e.get(k) for k in ("saison", "nb_saisons", "annonce", "meteo", "gaz", "loi", "ordres", "prix", "argent", "parcs",
                                      "chantiers", "fortunes", "valides", "suivants", "gorgees", "cloture", "final")}
               if salon.get("jeu") == "blackout" else None,
+        # Les Patrons de bar : les ordres, les caisses, la surprise et les saboteurs, pour verifier que rien ne fuit.
+        "lp": {k: e.get(k) for k in ("soir", "nb_soirs", "surprise", "foule", "nouvelle", "ordres", "prix", "argent", "caves", "equipes",
+                                     "travaux", "etoiles", "rangs", "fortunes", "valides", "suivants", "gorgees", "auteurs", "cloture", "final")}
+              if salon.get("jeu") == "patrons" else None,
         # La Tournee : le tour, le plateau, les scores du mini-jeu en cours.
         "tr": {"tour": e.get("tour"), "nb_tours": e.get("nb_tours"), "positions": e.get("positions"),
                "pieces": e.get("pieces"), "capsules": e.get("capsules"), "gorgees": e.get("gorgees"),
