@@ -146,7 +146,7 @@ def _lancer_duels(etat, maintenant):
     etat["duels"] = []
     for a, b in paires:
         d = duel.creer([a, b], [etat["paquets"][a], etat["paquets"][b]])
-        d.update(limite=maintenant + _D["tour"] + _D["film"], echeance=None, reponse=None, film=0, gains=None, boit=None)
+        d.update(limite=maintenant + _D["tour"] + _D["film"], echeance=None, reponse=None, film=0, film_fin=0, gains=None, boit=None)
         d["echeance"] = d["limite"]
         etat["duels"].append(d)
         etat["rencontres"][_cle(a, b)] = etat["rencontres"].get(_cle(a, b), 0) + 1
@@ -243,6 +243,7 @@ def _resoudre(etat, k, ev, maintenant):
         elif any(hors):
             duel.abandonner(d, hors.index(True), "forfait")
     d["film"] = _D["film"] + _D["pas"] * len(pas)
+    d["film_fin"] = maintenant + d["film"]
     ev.append(_tous({"type": "gc_film", "duel": k, "manche": etat["manche"] + 1, "tour": tour, "pas": pas, "duree": d["film"]}))
     if d["fini"]:
         _verdict(etat, k, maintenant)
@@ -292,7 +293,7 @@ def _presser(etat, d, maintenant):
     if all(prets):
         d["echeance"] = min(d["limite"], maintenant + _D["scelle"])
     elif all(p or q for p, q in zip(prets, partis)):
-        d["echeance"] = min(d["limite"], maintenant + d["film"] + _D["absent"])
+        d["echeance"] = min(d["limite"], max(maintenant, d["film_fin"]) + _D["absent"])
     else:
         d["echeance"] = d["limite"]
 
@@ -418,7 +419,7 @@ def _doubler(etat, ev, i, message, maintenant):
         return _erreur(i, refus)
     duel.proposer(d, c)
     # Le temps que l annonce s affiche si la revelation tourne encore, puis celui de repondre.
-    d["reponse"] = maintenant + _D["reponse"]
+    d["reponse"] = max(maintenant, d["film_fin"]) + _D["reponse"]
     d["limite"] = max(d["limite"], d["reponse"] + _D["reponse"])
     ev.append(_tous({"type": "gc_double", "duel": _ma_place(etat, i)[0], "de": i, "a": d["joueurs"][1 - c]}))
     return ev
