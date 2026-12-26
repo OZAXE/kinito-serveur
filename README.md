@@ -318,6 +318,11 @@ de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) e
 `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
 (`Couche.gorgees_heure`).
 
+**Gorgées du Bingo** : l'hôte choisit un niveau (`bng_config niveau`, ou `bng_creer niveau`), valeurs dans
+`bingo_config.json` (`gorgees.niveaux`, avant le multiplicateur de la vitesse). Moyenne, le défaut : une ligne distribue
+2, la grille 5, le vainqueur 5, un BINGO refusé boit 2. Le Bingo s'ajoute aux autres jeux : il vise environ un
+cinquième de leur rythme (estimation, les événements d'une soirée ne se simulent pas).
+
 **Alertes dans les jeux** : `soiree_alerte {couche, texte, bouton, urgent, duree, fin?}` part à la place à table des joueurs
 concernés (`alerter_tables`, jamais aux bots). Bingo : lancement, jury, résultat, fin. Enquête : ouverture, nouveau pli, gorgées,
 événements, fin. `urgent` = on attend ce joueur pendant `duree` secondes. `fin` = identifiant du résultat final (affiché une fois).
@@ -565,7 +570,10 @@ Le métier du badge est purement visuel, sans effet en jeu.
   ne partent qu'au vote final.
 - Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : celle qui fait le plus réagir d'un album distribue 2, celle de la
   partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
-  (`td_gorgees` à chaque fois).
+  (`td_gorgees` à chaque fois). Ce sont les valeurs sans niveau choisi. Avec un niveau (`niveau` dans `td_demarrer`,
+  valeurs dans `niveaux_config.json`), ces doses changent selon la taille de la table, et en Moyenne et Hardcore chaque dessin que le suivant n'a pas compris (descriptions qui ne se
+  ressemblent pas, `RESSEMBLANCE_COMPRIS`) fait boire son auteur à la fin de l'album (`incompris`, jamais en
+  Knock-Off). `td_etat.doses` : ce qu'on boit vraiment.
 
 ## Royaumes (conquête, préfixe `sw_`)
 

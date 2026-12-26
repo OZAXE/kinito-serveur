@@ -29,6 +29,8 @@ class Bingo(Couche):
             return None
         etat = moteur.nouvelle_partie(code, nom, time.time())
         moteur.action(etat, nom, {"type": "bng_rejoindre"}, time.time())
+        if message.get("niveau") in list(moteur.CONFIG["gorgees"]["niveaux"]):
+            etat["niveau"] = message["niveau"]
         return cls(code, etat)
 
     def terminee(self):

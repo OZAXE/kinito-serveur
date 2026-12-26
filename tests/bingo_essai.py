@@ -251,6 +251,25 @@ def essai_plafond_commun():
     verifier(p["refus_jusqua"] == 2001 + 300 + 60, "  la gorgée au-delà du plafond devient 1 min de délai en plus")
 
 
+def essai_niveaux():
+    print("Niveaux de gorgées")
+    e, _ = partie(3)
+    habituelles = b.doses_de(e, b.CONFIG)
+    verifier(b.vue_publique(e, 2000)["niveau"] == "moyenne" and b.vue_publique(e, 2000)["doses"] == habituelles,
+             "moyenne par défaut, les gorgées sont publiées")
+    del e["niveau"]                     # une partie sauvegardée avant les niveaux
+    verifier(b.doses_de(e, b.CONFIG) == habituelles, "ancienne sauvegarde : gorgées habituelles")
+    totaux = []
+    for n in b.CONFIG["gorgees"]["niveaux"]:
+        e["niveau"] = n
+        totaux.append(sum(b.doses_de(e, b.CONFIG).values()))
+    verifier(totaux == sorted(set(totaux)), "chaque niveau boit plus que le précédent")
+    e["phase"] = "lobby"
+    b.action(e, e["hote"], {"type": "bng_config", "niveau": "facile"}, 2000)
+    b.action(e, e["hote"], {"type": "bng_config", "niveau": "enfer"}, 2000)
+    verifier(e["niveau"] == "facile", "seul un niveau connu est pris")
+
+
 def essai_fin_et_non_fuite():
     print("Fin, classement et non-fuite")
     e, rng = partie(3)
@@ -386,6 +405,7 @@ essai_jury_file()
 essai_quitter_pendant_l_audit()
 essai_grille_pleine()
 essai_plafond_commun()
+essai_niveaux()
 essai_fin_et_non_fuite()
 asyncio.run(essai_couche())
 

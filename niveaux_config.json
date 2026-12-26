@@ -1,6 +1,12 @@
 {
   "_note": "Gorgées de chaque niveau hors Grande Soirée : jeux.<jeu>.<niveau>.<taille de table>. Un jeu ou un niveau absent d'ici prend les doses de grande_soiree_config.json. Hardcore ne fait jamais boire moins que les règles d'origine : BeerBattle, Cal 12, Qui de nous à petite table et Le Pacte les gardent.",
   "jeux": {
+    "telephone": {
+      "tranquille": {"3": {"meilleur_album": 1, "meilleur_soiree": 1, "mal_compris": 1, "retard": 1, "incompris": 0}, "5": {"meilleur_album": 2, "meilleur_soiree": 2, "mal_compris": 1, "retard": 1, "incompris": 0}, "7": {"meilleur_album": 1, "meilleur_soiree": 3, "mal_compris": 2, "retard": 1, "incompris": 0}},
+      "facile": {"3": {"meilleur_album": 2, "meilleur_soiree": 3, "mal_compris": 1, "retard": 1, "incompris": 0}, "5": {"meilleur_album": 3, "meilleur_soiree": 3, "mal_compris": 2, "retard": 1, "incompris": 0}, "7": {"meilleur_album": 3, "meilleur_soiree": 3, "mal_compris": 2, "retard": 1, "incompris": 0}},
+      "moyenne": {"3": {"meilleur_album": 3, "meilleur_soiree": 4, "mal_compris": 2, "retard": 1, "incompris": 1}, "5": {"meilleur_album": 2, "meilleur_soiree": 3, "mal_compris": 2, "retard": 1, "incompris": 1}, "7": {"meilleur_album": 3, "meilleur_soiree": 4, "mal_compris": 3, "retard": 1, "incompris": 1}},
+      "hardcore": {"3": {"meilleur_album": 3, "meilleur_soiree": 4, "mal_compris": 3, "retard": 2, "incompris": 2}, "5": {"meilleur_album": 4, "meilleur_soiree": 5, "mal_compris": 3, "retard": 2, "incompris": 3}, "7": {"meilleur_album": 5, "meilleur_soiree": 8, "mal_compris": 5, "retard": 2, "incompris": 2}}
+    },
     "beerbattle": {"hardcore": {"3": {"coups": 1, "gorgees": 1}}},
     "menteur": {"hardcore": {"2": {"clic": 1, "balle": 0}}},
     "pacte": {"hardcore": {"3": {"trahi": 2, "double": 3, "sans_signature": 2, "indic_rate": 1, "fin_dernier": 3}}},

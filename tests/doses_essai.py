@@ -73,6 +73,7 @@ async def principal():
     print("ok : les huit jeux publient les doses de chaque niveau")
 
     # Hors Grande Soiree : la page dit seulement le niveau, et la table l apprend.
+    DEMARRAGE["telephone"] = "td_demarrer"          # pas en Grande Soiree, mais il a des niveaux
     for jeu in DEMARRAGE:
         if jeu in ("kinito", "comptoirs"):
             continue                                    # ils ont leurs propres niveaux
