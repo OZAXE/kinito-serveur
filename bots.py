@@ -28,6 +28,7 @@ import math
 import random
 
 import blackout
+import patrons
 
 VITESSE = 1.0       # multiplie les temps de reflexion (les essais accelerent)
 CERVEAUX = {}       # jeu -> cerveau(etat, i, mem)
@@ -1450,3 +1451,113 @@ def bl_construire(etat, i):
         if net > 0:
             mieux = max(mieux, (net / achats[k] + random.uniform(0, 0.3), k), key=lambda x: x[0])
     return mieux[1]
+
+
+# =============================================================
+# LES PATRONS DE BAR (prix, futs, equipe, concerts, coups bas)
+# Le bot lit ce qu il verrait a l ecran : le monde annonce, les bars d en face et leurs
+# prix d hier. Jamais la surprise du soir, ni les caisses, ni les ordres des autres.
+# =============================================================
+@jeu("patrons")
+def cerveau_patrons(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    if etat["phase"] == "bilan":
+        c, autres = etat["cloture"], [j for j in range(etat["nb_joueurs"]) if j != i and not etat["partis"][j]]
+        mem["lp_concerts"] = c["concerts"]
+        if etat["suivants"][i] or not autres:
+            return None
+        if c["roi"] == i and c["tournee"] is None:
+            return lent({"type": "lp_tournee", "cible": random.choice(autres)}, 3.0, 7.0)
+        if any(x["cible"] == i and not x["pris"] and x["auteur"] is None for x in c["coups"]) \
+                and not any(a["par"] == i for a in c["accusations"]) and mem.get("lp_enquete") != etat["soir"]:
+            mem["lp_enquete"] = etat["soir"]
+            if random.random() < 0.6:
+                return lent({"type": "lp_accuser", "cible": random.choice(autres)}, 3.0, 8.0)
+        return lent({"type": "lp_suivant"}, 5.0, 9.0)
+    if etat["phase"] != "journee" or etat["valides"][i]:
+        return None
+    if mem.get("lp_soir") != etat["soir"]:
+        mem["lp_soir"] = etat["soir"]
+        return lent({"type": "lp_ordres", **lp_decider(etat, i, mem.get("lp_concerts"))}, 6.0, 16.0)
+    return lent({"type": "lp_valider"}, 2.0, 5.0)
+
+
+def lp_decider(etat, i, concerts=None, coups=0.45, ecart=0.25, prix_force=None):
+    """
+    Les ordres d un patron qui compte : pour chaque projet (embauche, renvoi, travaux), le
+    benefice de ce soir et des soirs a venir, si les autres refont hier.
+    """
+    conf, n, s = patrons.LP_CONFIG, etat["nb_joueurs"], etat["soir"]
+    ouverts, reste, argent = patrons._ouverts(etat), etat["nb_soirs"] - s, patrons._budget(etat, i)
+    concerts = (concerts or []) + [0] * n
+    poids = [0.0] * len(patrons._P)
+    for j in range(n):
+        if j != i:
+            for k, a in enumerate(patrons._attraits(etat["etoiles"][j], etat["travaux"][j], concerts[j])):
+                poids[k] += a * patrons._P[k]["prix"] ** (etat["prix"][j] - conf["prix"]["min"])
+    prix_concerts = patrons._prix_concerts(etat) if "concert" in ouverts else [0]
+
+    def soiree(foule, equipe, travaux, etoiles, fut):
+        places = conf["places"] + conf["barman"] * equipe["barman"] + conf["terrasse"]["places"] * ("terrasse" in travaux)
+        salaires = sum(q * patrons._EMPLOYES[e]["salaire"] for e, q in equipe.items())
+        mieux = (-1e9, conf["prix"]["defaut"], 0, 0)
+        for c, cout in enumerate(prix_concerts):
+            attraits = patrons._attraits(etoiles, travaux, c)
+            for prix in [prix_force] if prix_force else range(conf["prix"]["min"], conf["prix"]["max"] + 1):
+                venus = 0
+                for k, p in enumerate(patrons._P):
+                    w = attraits[k] * p["prix"] ** (prix - conf["prix"]["min"])
+                    venus += foule[k] * w / (w + poids[k] + p["maison"] * n)
+                servis = min(places, venus)
+                net = servis * (prix + conf["cuistot"] * equipe["cuistot"] - fut / 10) - cout - salaires - 0.6 * max(0, venus - places)
+                if net > mieux[0]:
+                    mieux = (net, prix, c, venus)
+        return mieux
+
+    projets = [(None, None)]
+    if "equipe" in ouverts:
+        projets += [("embauche", e) for e, d in patrons._EMPLOYES.items() if etat["equipes"][i][e] < d["max"] and argent >= conf["embauche"]]
+        projets += [("renvoi", e) for e, q in etat["equipes"][i].items() if q]
+    if "travaux" in ouverts and len(etat["travaux"][i]) < conf["travaux_max"]:
+        projets += [("travaux", t) for t, d in patrons._TRAVAUX.items() if t not in etat["travaux"][i] and d["prix"] <= argent]
+    apres = [patrons._public(etat, x) for x in range(s + 1, min(etat["nb_soirs"], s + 8))]
+    choix = None
+    for quoi, x in projets:
+        equipe, travaux, cout = dict(etat["equipes"][i]), list(etat["travaux"][i]), 0
+        if quoi == "embauche":
+            equipe[x] += 1
+            cout = conf["embauche"]
+        elif quoi == "renvoi":
+            equipe[x] -= 1
+        elif quoi == "travaux":
+            travaux.append(x)
+            cout = patrons._TRAVAUX[x]["prix"] * (1 - conf["revente"])
+        fut = patrons._prix_fut(etat, i, "brasserie" in travaux)
+        etoiles = min(etat["etoiles"][i] + 1, 10) if equipe["serveur"] else min(etat["etoiles"][i], 6)
+        soir = soiree(patrons._public(etat, s), equipe, travaux, etat["etoiles"][i], patrons._prix_fut(etat, i))
+        futur = sum(soiree(f, equipe, travaux, min(10, etoiles + 2 * equipe["serveur"]), fut)[0] for f in apres)
+        total = soir[0] + futur * max(1, (reste - 1) / 7) - cout + random.uniform(0, 60) * ecart
+        if equipe["videur"]:            # il ne rapporte rien, il evite les ennuis : surtout quand on est devant
+            total += (22 if etat["rangs"][i] < n / 2 else 8) * reste * (reste > 3)
+        if choix is None or total > choix[0]:
+            choix = (total, quoi, x, soir)
+    _, quoi, x, (_net, prix, concert, venus) = choix
+    o = {"prix": prix, "futs": 0, "embauche": None, "renvoi": None, "concert": concert, "travaux": None, "coup": None}
+    if quoi:
+        o[quoi] = x
+    places = patrons._places(etat, i) + conf["barman"] * ((o["embauche"] == "barman") - (o["renvoi"] == "barman"))
+    voulu = min(places + conf["terrasse"]["places"] * (o["travaux"] == "terrasse"), venus * 1.15)
+    o["futs"] = max(0, min(conf["fut"]["max"], math.ceil((voulu - etat["caves"][i]) / conf["fut"]["pintes"])))
+    if "coup" in ouverts and random.random() < coups:
+        autres = [j for j in range(n) if j != i and not etat["partis"][j]]
+        if autres:
+            cible = min(autres, key=lambda j: etat["rangs"][j] + random.uniform(0, n * 0.7))
+            o["coup"] = {"id": random.choice(["puantes", "puantes", "vol", "vol", "vol", "avis"] + ["debauche"] * (sum(etat["equipes"][cible].values()) > 1)), "cible": cible}
+    # On coupe dans le superflu tant que la caisse ne suit pas.
+    for cle, rien in (("coup", None), ("travaux", None), ("concert", 0), ("embauche", None)):
+        if patrons._cout(etat, i, o) > argent:
+            o[cle] = rien
+    while patrons._cout(etat, i, o) > argent:
+        o["futs"] -= 1
+    return o

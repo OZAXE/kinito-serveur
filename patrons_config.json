@@ -1,0 +1,102 @@
+{
+  "_note": "Les Patrons de bar : toutes les valeurs chiffrées du jeu, choisies par simulation (tests/patrons_essai.py, « equilibre »). Durées en secondes, argent en €, étoiles en demi-étoiles.",
+  "joueurs": {"min": 3, "max": 12},
+  "semaines": {"defaut": 3, "choix": [1, 2, 3]},
+  "delais": {
+    "journee": 80,
+    "premier": 25,
+    "scelle": 3,
+    "soiree": 12,
+    "bilan": 30,
+    "absent": 3,
+    "retour": 12,
+    "attente": 60
+  },
+  "argent": 120,
+  "ardoise": 40,
+  "cave": 0,
+  "cave_max": 120,
+  "fut": {"pintes": 10, "prix": 15, "max": 10},
+  "prix": {"min": 3, "max": 9, "defaut": 5},
+  "places": 20,
+  "etoiles": {"depart": 6, "max": 10, "sans_serveur": 6, "valeur": 10},
+  "refus_seuil": 5,
+  "embauche": 25,
+  "employes": [
+    {"id": "barman", "titre": "Barman", "icone": "🍺", "texte": "Sert 15 clients de plus.", "salaire": 15, "max": 3},
+    {"id": "serveur", "titre": "Serveur", "icone": "🤵", "texte": "Ta réputation peut dépasser 3 étoiles.", "salaire": 20, "max": 1},
+    {"id": "cuistot", "titre": "Cuistot", "icone": "🧀", "texte": "Chaque client laisse 1 € de plus.", "salaire": 25, "max": 1},
+    {"id": "videur", "titre": "Videur", "icone": "💪", "texte": "Attrape un saboteur 2 fois sur 3.", "salaire": 15, "max": 1}
+  ],
+  "barman": 15,
+  "cuistot": 1,
+  "videur": 0.67,
+  "concerts": [
+    {"id": "rien", "titre": "Pas de concert", "icone": "🔇", "prix": 0, "attrait": 0},
+    {"id": "groupe", "titre": "Groupe du coin", "icone": "🎸", "prix": 30, "attrait": 1},
+    {"id": "vedette", "titre": "Tête d'affiche", "icone": "🎤", "prix": 70, "attrait": 2.8}
+  ],
+  "travaux": [
+    {"id": "terrasse", "titre": "Terrasse", "icone": "⛱️", "texte": "15 places de plus, et les habitués adorent.", "prix": 160},
+    {"id": "scene", "titre": "Scène", "icone": "🎛️", "texte": "Tes concerts attirent deux fois plus.", "prix": 110},
+    {"id": "brasserie", "titre": "Micro-brasserie", "icone": "🛢️", "texte": "Tes fûts coûtent moitié prix.", "prix": 120},
+    {"id": "enseigne", "titre": "Enseigne géante", "icone": "🚨", "texte": "Deux fois plus d'étudiants poussent ta porte.", "prix": 150}
+  ],
+  "travaux_max": 2,
+  "terrasse": {"places": 15, "attrait": 1.25},
+  "scene": 2,
+  "enseigne": 2,
+  "brasserie": 0.5,
+  "revente": 0.5,
+  "coups": [
+    {"id": "puantes", "titre": "Boules puantes", "icone": "🦨", "texte": "Un tiers de ses clients file chez toi, s'il te reste de la place.", "prix": 15},
+    {"id": "vol", "titre": "Vol de fûts", "icone": "🛢️", "texte": "Tu lui piques jusqu'à 3 fûts dans la nuit.", "prix": 10},
+    {"id": "avis", "titre": "Faux avis", "icone": "🤬", "texte": "Il perd une étoile.", "prix": 10},
+    {"id": "debauche", "titre": "Débauchage", "icone": "💼", "texte": "Un de ses employés passe chez toi. Tout le monde le voit.", "prix": 30}
+  ],
+  "puantes": 0.334,
+  "vol": 30,
+  "avis": 2,
+  "coups_max": 2,
+  "amende": 40,
+  "publics": [
+    {"id": "etudiants", "titre": "Étudiants", "icone": "🎓", "texte": "vont au moins cher", "tete": 14, "prix": 0.6, "maison": 0.06},
+    {"id": "habitues", "titre": "Habitués", "icone": "🧢", "texte": "vont au mieux noté", "tete": 14, "prix": 0.8, "maison": 0.1},
+    {"id": "melomanes", "titre": "Mélomanes", "icone": "🎧", "texte": "ne vont qu'aux concerts", "tete": 9, "prix": 0.85, "maison": 0.12}
+  ],
+  "jours": [
+    {"id": "lundi", "titre": "Lundi", "publics": [0.8, 0.8, 0.3], "ouvre": null},
+    {"id": "mardi", "titre": "Mardi", "publics": [0.9, 0.9, 0.5], "ouvre": "equipe"},
+    {"id": "mercredi", "titre": "Mercredi", "publics": [0.9, 0.9, 1.0], "ouvre": "concert"},
+    {"id": "jeudi", "titre": "Jeudi", "publics": [1.8, 0.9, 1.0], "ouvre": "coup"},
+    {"id": "vendredi", "titre": "Vendredi", "publics": [1.4, 1.3, 1.4], "ouvre": "travaux"},
+    {"id": "samedi", "titre": "Samedi", "publics": [1.3, 1.6, 1.8], "ouvre": null},
+    {"id": "dimanche", "titre": "Dimanche", "publics": [0.6, 1.2, 0.5], "ouvre": null}
+  ],
+  "surprise": 0.3,
+  "surprises": [
+    {"id": "touristes", "titre": "Un car de touristes !", "texte": "Ils veulent le bar le mieux noté.", "publics": [1, 1.6, 1]},
+    {"id": "partiels", "titre": "Fin des partiels !", "texte": "Les étudiants débarquent en masse.", "publics": [1.7, 1, 1]},
+    {"id": "festival", "titre": "Festival annulé !", "texte": "Les mélomanes cherchent un concert.", "publics": [1, 1, 1.9]},
+    {"id": "pluie", "titre": "Pluie battante", "texte": "Un tiers des gens reste chez soi.", "publics": [0.65, 0.65, 0.65]},
+    {"id": "bus", "titre": "Bus de nuit en panne", "texte": "Les étudiants restent sur le campus.", "publics": [0.4, 1, 1]},
+    {"id": "victoire", "titre": "On a gagné le match !", "texte": "Toute la ville veut trinquer.", "publics": [1.3, 1.3, 1.3]}
+  ],
+  "nouvelles": [
+    {"id": "greve", "titre": "Grève des brasseurs", "texte": "Le fût coûte 10 € de plus cette semaine.", "fut": 10},
+    {"id": "bruit", "titre": "Arrêté anti-bruit", "texte": "Les concerts coûtent le double cette semaine.", "concert": 2},
+    {"id": "rentree", "titre": "Rentrée des étudiants", "texte": "Moitié plus d'étudiants cette semaine.", "publics": [1.5, 1, 1]},
+    {"id": "foire", "titre": "Foire à la bière", "texte": "Un quart de clients en plus cette semaine.", "publics": [1.25, 1.25, 1.25]},
+    {"id": "police", "titre": "Police dans la rue", "texte": "Même sans videur, un saboteur se fait prendre une fois sur deux.", "police": 0.5},
+    {"id": "guide", "titre": "Un guide note la rue", "texte": "Une étoile perdue ou gagnée compte double cette semaine.", "etoiles": 2}
+  ],
+  "exploit": 350,
+  "gorgees": {
+    "tournee": 2,
+    "refus": 1,
+    "victime": 1,
+    "pris": 2,
+    "accuse_faux": 1,
+    "fin_dernier": 3
+  }
+}
