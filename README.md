@@ -238,6 +238,10 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 - Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
   sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Classement final : aux étoiles,
   les pièces départagent ; le premier du dernier jeu gagne une étoile (`etoile_dernier_jeu`).
+- Hors Grande Soirée, chaque jeu se lance avec un niveau (Tranquille, Facile, Moyenne, Hardcore) : la page joint `"niveau"` et
+  `lancer_jeu` y ajoute les doses (`doses_du_niveau`, `doses.py`), prises dans `niveaux_config.json` si le jeu y est, sinon ici.
+  `salon_jeu` porte ce niveau, que chaque page garde pour le jeu suivant. Sans `niveau`, gorgées d'origine. Kinito, Picopoly,
+  Casino, Guerre des comptoirs et Enquête ont leurs propres réglages.
 - Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
