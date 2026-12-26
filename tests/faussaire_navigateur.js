@@ -118,7 +118,7 @@ async function attendreQue(test, delai, quoi) {
       if (e.phase !== 'dessin' || e.fa.manche + 1 !== manche) return;
       const k = e.fa.passage, p = tous[e.fa.ordre[k % e.fa.ordre.length]], d = Math.floor(k / FORMES.length) * 0.05;
       await tirer(p, FORMES[k % FORMES.length].map(([x, y]) => [x + d, y - d]));
-      await appuyer(p, 'Valider mon trait');
+      await appuyer(p, '^Valider$');
       await attendreQue(async () => { const f = await etat(code); return f.phase !== 'dessin' || f.fa.passage > k; }, 20000, 'trait ' + k);
     }
   };
@@ -161,9 +161,9 @@ async function attendreQue(test, delai, quoi) {
   await attendreQue(async () => await encre(autre) === 0, 8000, 'le trait effacé');
   verifier(await encre(un) === 0, 'Recommencer efface partout');
   await tirer(un, [[0.35, 0.3], [0.38, 0.8], [0.62, 0.8], [0.65, 0.3]]);
-  await lire(un, 'Valider mon trait');
+  await lire(un, 'Valider');
   await capture(un, '3-mon-trait');
-  await appuyer(un, 'Valider mon trait');
+  await appuyer(un, '^Valider$');
   await attendreQue(async () => (await fa()).passage === 1, 10000, 'le trait posé');
   verifier((await fa()).traits.length === 1 && await un.evaluate(() => !document.querySelector('.toile-fa.active')), 'un seul trait, puis la main passe');
   await toutDessiner(pages, 1);
@@ -223,10 +223,10 @@ async function attendreQue(test, delai, quoi) {
   e = await phase('dessin', 3);
   const R = tous[e.ordre[0]];
   await tirer(R, [[0.3, 0.3], [0.7, 0.7]]);
-  await lire(R, 'Valider mon trait');
+  await lire(R, 'Valider');
   await attendre(600);
   await R.goto(PAGE + '?salon=' + code);
-  await lire(R, 'Valider mon trait', 'le trait après rechargement');
+  await lire(R, 'Valider', 'le trait après rechargement');
   verifier(await encre(R) > 150, 'page rechargée : son trait est toujours là');
   await toutDessiner(tous, 3);
   e = await phase('vote', 3);

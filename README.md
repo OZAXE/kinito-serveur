@@ -25,7 +25,7 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   comptoir : chiffres dans `petitbac_config.json`, catégories et lettres dans `petitbac_categories.py`, réponses
   identiques dans `petitbac_mots.py`), `pacte.py` (Le Pacte : chiffres et clauses dans
   `pacte_config.json`), `bourse.py` (La Bourse du comptoir : chiffres dans `bourse_config.json`),
-  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `eclair.py` (Les Épreuves éclair : chiffres dans
+  `casse.py` (Le Casse : cibles, objectifs et chiffres dans `casse_config.json`), `blackout.py` (Black-out : chiffres dans `blackout_config.json`), `patrons.py` (Les Patrons de bar : chiffres dans `patrons_config.json`), `comptoirs.py` (La Guerre des comptoirs, le tournoi), `comptoirs_duel.py` (un duel) et `comptoirs_robot.py` (le cerveau des bots) : cartes, bars et chiffres dans `comptoirs_config.json`, `faussaire.py` (Le Faussaire : chiffres dans `faussaire_config.json`, mots par thème dans `faussaire_mots.py`), `eclair.py` (Les Épreuves éclair : chiffres dans
   `eclair_config.json`, mini-jeux de `tournee_minijeux.json`).
 - `couches.py` : contrat des **couches parallèles** d'une soirée (l'Enquête), qui tournent à côté des jeux.
 - `stockage.py` : sauvegarde durable (Postgres Neon si `DATABASE_URL` est défini, sinon mémoire). Le serveur ne doit
@@ -109,6 +109,7 @@ s'est libérée, ou tout de suite si tous les joueurs assis sont partis.
 | Black-out | tout de suite | une copie de l'entreprise du dernier : argent et centrales |
 | Les Patrons de bar | tout de suite | une copie du bar du dernier : caisse, cave, équipe, travaux et étoiles |
 | La Guerre des comptoirs | au duel suivant | les points du dernier |
+| Le Faussaire | au tableau suivant (il regarde celui en cours) | les points du dernier |
 | Pichenette FC | au tir suivant | à la place d'un absent, sinon à deux (un par équipe) : les équipes restent égales |
 | Le Petit Bac du comptoir | tout de suite | points du dernier ; au moins 20 s pour écrire ; on ne l'attend pas pendant le contrôle et le vote |
 | Gribouillophone | tant que chacun écrit sa phrase | son album ; ensuite il regarde, et vote à la révélation sans qu'on l'attende |
@@ -180,6 +181,7 @@ Mesuré avec les bots à 8 joueurs : BeerBattle passe d'environ 33 à 18 min, Ca
 | Black-out | de la saison | la fortune (centrales à moitié prix), puis les MW vendus, puis le moins de gorgées |
 | Les Patrons de bar | de la soirée | la valeur du bar (voir sa section) |
 | La Guerre des comptoirs | du duel | les points (mises gagnées et bons paris), puis les duels gagnés |
+| Le Faussaire | du tableau | les points, puis les fois où il s'est échappé en Faussaire, puis les bons votes |
 | Épreuves éclair | de l'épreuve | les points, puis les épreuves gagnées |
 
 - **Égalité** : même place, et la suivante est sautée (1, 1, 3).
@@ -205,6 +207,7 @@ Un objet refusé (mauvais moment) reste en poche. Un objet secret n'est jamais a
 | Black-out | La grenouille météo | La vraie météo de la saison, pour soi seul | Pendant le marché | oui |
 | Les Patrons de bar | La voyante du coin | Le vrai nombre de clients et la surprise du soir, pour soi seul | Pendant la journée | oui |
 | La Guerre des comptoirs | L'antisèche | Toute la main de l'adversaire, pour soi seul | Pendant son duel | oui |
+| Le Faussaire | La loupe | Artiste : le nom d'un innocent. Faussaire : la première lettre du mot | Pendant le dessin ou le vote, si on joue ce tableau | oui |
 | Épreuves éclair | Coup double | Ses points de la prochaine épreuve comptent double | Entre deux épreuves, sauf avant la finale | non |
 
 Exploits qui font gagner un objet au podium (champ `exploit` de `X_rangs`) : 3 menteurs démasqués au Kinito, se viser 4 fois à blanc
@@ -285,6 +288,7 @@ assis à une table peut y ajouter des bots qui jouent contre lui. Le site le fai
   - Black-out : le bot regarde ce qui manque à la ville, la météo annoncée et sa caisse, puis choisit son chantier et son prix.
   - Les Patrons de bar : le bot estime la foule qui viendra chez lui, règle son prix, ses fûts et son équipe, et sabote parfois le premier.
   - La Guerre des comptoirs : le bot essaie ses coups contre des réponses imaginées, sans lire la main d'en face, et double quand il se croit devant.
+  - Le Faussaire : le bot dessine une courbe au hasard (visible en direct) et vote un peu plus souvent juste qu'au hasard. Il ne dessine pas vraiment le mot : une partie avec des bots sert à essayer l'écran, pas à deviner.
   - Kinito, BeerBattle, Buckshot : certaines étapes reviennent à un humain (« Nouvelle manche » du Kinito).
   Un jeu sans cerveau laisserait ses bots assis sans jouer (le panneau du site le signale).
 - Les bots ne retiennent pas un salon : sans humain présent (`personne_a_table`), ils arrêtent de jouer, les
@@ -864,6 +868,23 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 - Équilibre : `comptoirs_essai.py` vérifie qu'aucune carte et aucun paquet conseillé ne gagne trop, à relancer si un chiffre change.
 - Grande Soirée : objet `comptoirs_antiseche` (la main d'en face), exploit : un duel gagné à la mise maximale. Étoile bonus « La grosse mise ».
 
+## Le Faussaire (un tableau commun, un trait chacun, préfixe `fa_`)
+
+- 4 à 12 joueurs, page `faussaire-3d-jeu.html`, identifiant `faussaire`. Chiffres dans `faussaire_config.json`, mots (9 thèmes) dans `faussaire_mots.py`.
+- `fa_demarrer` : `manches` (3, 4 ou 6 tableaux ; défaut 4 ; 10 en Grande Soirée), `themes` (vide : tous).
+- Phases (`fa_etat.phase`) : `annonce` (chacun lit son rôle, 20 s), `dessin` (25 s par trait), `vote` (75 s, `fa_prolonger` ajoute une minute),
+  `devine` (30 s, seulement si le Faussaire est pris), `revelation` (40 s), `fin` (`final`).
+- Tout le monde connaît le thème. Les artistes connaissent le mot, le Faussaire sait qu'il l'est. À 4 ou 5, trois traits chacun ; dès 6, deux.
+- Pris s'il est seul en tête des voix. Il cherche alors le mot parmi huit du même thème. Points : bon vote 1 ; Faussaire pris, 1 à chaque
+  artiste ; mot volé, 2 au Faussaire ; pas trouvé, 3 au Faussaire. Il vote aussi.
+- Gorgées : pris 3 ; mot volé 1 par artiste ; pas trouvé 1 à qui a accusé un autre, et 2 à distribuer ; rien dessiné ou pas voté 1 ; dernier de la partie 2.
+- Un trait : `fa_trait` (`cle`, `p`), même codage que le Gribouillophone, 900 unités d'encre. `fa_direct` relaie le trait pendant qu'il se fait
+  (`jeux/direct.py`, sans attendre un téléphone lent) ; le serveur garde le dernier reçu et le pose si le temps s'écoule.
+- Secret : le rôle et le mot ne partent que dans `fa_moi`, à leur joueur. Un vote reçu ne dit rien aux autres avant la révélation.
+- Le rôle tourne sans être déductible : avoir été Faussaire rend moins probable de le redevenir, jamais impossible.
+- Absent deux tableaux de suite : il n'est plus dans l'ordre de passage, jusqu'à son retour.
+- Grande Soirée : objet `faussaire_loupe`, exploit : Faussaire sans une seule voix contre lui. Étoile bonus « La main sûre ».
+
 ## Les Épreuves éclair (mini-jeux de La Tournée enchaînés, préfixe `ec_`)
 
 - 2 à 8 joueurs, page `eclair-3d-jeu.html`, identifiant `eclair`. Chiffres dans `eclair_config.json`. Les mini-jeux, la lecture
@@ -1220,6 +1241,7 @@ python tests/casse_essai.py 300          # Le Casse : salles, fouille, partage, 
 python tests/blackout_essai.py 100       # Black-out : ordre d'appel, paiement, météo, lois, non-fuite des prix, et l'équilibre (aucune énergie ni façon de jouer ne gagne toujours)
 python tests/patrons_essai.py 200        # Les Patrons de bar : foule, cave, équipe, coups bas, accusations, non-fuite, et l'équilibre (aucune façon de jouer ne gagne toujours)
 python tests/comptoirs_essai.py 300      # La Guerre des comptoirs : cartes, bars, mise, tournoi, paris, non-fuite, et l'équilibre des cartes et des paquets (par duels entre bots)
+python tests/faussaire_essai.py 300      # Le Faussaire : mots, traits, vote, dernier mot, points, gorgées, non-fuite du rôle et du mot, retardataires, objet
 python tests/loupgarou_essai.py 300      # Loup-Garou : composition, règles dirigées, non-fuite des rôles et de la nuit
 python tests/pichenette_essai.py 300     # Pichenette FC : formations, physique, objets, non-fuite des visées et des objets, buts, gorgées
 python tests/direct_essai.py             # La Tournée : les autres en direct pendant les mini-jeux (téléphone bloqué, messages tordus)
@@ -1277,6 +1299,7 @@ node tests/casse_navigateur.js [captures] # Le Casse : 4 puis 5 téléphones, ob
 node tests/blackout_navigateur.js [captures] # Black-out : 4 puis 5 téléphones, prix et chantiers secrets, appel des centrales, retardataire, Rejouer
 node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 téléphones, ordres secrets, coup bas anonyme, accusation, tournée, retardataire, Rejouer
 node tests/comptoirs_navigateur.js [captures] # La Guerre des comptoirs : 3 puis 4 téléphones, paquet, poses secrètes, double, abandon, pari, retardataire, Rejouer
+node tests/faussaire_navigateur.js [captures] # Le Faussaire : 4 puis 5 téléphones, rôle caché, trait en direct, vote, dernier mot, distribution, page rechargée, Rejouer, La loupe
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
 node tests/pichenette_objets_navigateur.js [captures] # Pichenette FC, mode objets : tireuse, Glaçon, Sous-bock, Cul sec, secret jusqu au tir
