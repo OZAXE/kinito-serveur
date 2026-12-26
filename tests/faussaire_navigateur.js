@@ -44,6 +44,12 @@ async function attendreQue(test, delai, quoi) {
   const nouvelle = async () => {
     const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: CAPTURES ? 2 : 1 });
     await equiper(ctx);
+    // Les connexions de la page, pour simuler un wifi qui saute.
+    await ctx.addInitScript(() => {
+      const Vrai = window.WebSocket;
+      window.__liens = [];
+      window.WebSocket = class extends Vrai { constructor(...a) { super(...a); window.__liens.push(this); } };
+    });
     const p = await ctx.newPage();
     p.recus = [];              // tout ce que le serveur envoie à ce téléphone
     p.on('websocket', ws => ws.on('framereceived', f => p.recus.push(String(f.payload))));
@@ -60,6 +66,14 @@ async function attendreQue(test, delai, quoi) {
     await p.screenshot({ path: path.join(CAPTURES, nom + '.png') });
     await p.evaluate(() => { window.__dessiner = false; });
   };
+  // Le wifi saute : la page se reconnecte toute seule.
+  const couper = async (p) => {
+    const n = await p.evaluate(() => { const l = window.__liens; l.forEach(w => w.close()); return l.length; });
+    await p.waitForFunction(k => window.__liens.length > k && window.__liens[window.__liens.length - 1].readyState === 1, n);
+    await attendre(1000);
+  };
+  // Le temps que les deux dépôts soient en ligne : l'ancien site perd le trait.
+  const reprend = /let repris/.test(await (await fetch(PAGE)).text());
   const texte = p => p.evaluate(() => document.getElementById('panneau').innerText);
   const lire = (p, motif, quoi) => attendreQue(async () => new RegExp(motif).test(await texte(p)), 30000, quoi || motif);
   // Les clics passent par la page : un clic Playwright attend que la scène soit immobile.
@@ -162,6 +176,11 @@ async function attendreQue(test, delai, quoi) {
   verifier(await encre(un) === 0, 'Recommencer efface partout');
   await tirer(un, [[0.35, 0.3], [0.38, 0.8], [0.62, 0.8], [0.65, 0.3]]);
   await lire(un, 'Valider');
+  if (reprend) {
+    const avant = await encre(un);
+    await couper(un);
+    verifier(Math.abs(await encre(un) - avant) < avant * 0.1 && /Valider/.test(await texte(un)), 'son wifi saute : le trait pas encore validé revient');
+  }
   await capture(un, '3-mon-trait');
   await appuyer(un, '^Valider$');
   await attendreQue(async () => (await fa()).passage === 1, 10000, 'le trait posé');

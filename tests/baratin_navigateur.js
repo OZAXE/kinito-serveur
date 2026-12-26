@@ -44,6 +44,12 @@ async function attendreQue(test, delai, quoi) {
   const nouvelle = async () => {
     const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: CAPTURES ? 2 : 1 });
     await equiper(ctx);
+    // Les connexions de la page, pour simuler un wifi qui saute.
+    await ctx.addInitScript(() => {
+      const Vrai = window.WebSocket;
+      window.__liens = [];
+      window.WebSocket = class extends Vrai { constructor(...a) { super(...a); window.__liens.push(this); } };
+    });
     const p = await ctx.newPage();
     p.setDefaultTimeout(60000);
     p.on('pageerror', e => erreurs.push(e.message));
@@ -58,6 +64,14 @@ async function attendreQue(test, delai, quoi) {
     await p.screenshot({ path: path.join(CAPTURES, nom + '.png') });
     await p.evaluate(() => { window.__dessiner = false; });
   };
+  // Le wifi saute : la page se reconnecte toute seule.
+  const couper = async (p) => {
+    const n = await p.evaluate(() => { const l = window.__liens; l.forEach(w => w.close()); return l.length; });
+    await p.waitForFunction(k => window.__liens.length > k && window.__liens[window.__liens.length - 1].readyState === 1, n);
+    await attendre(1000);
+  };
+  // Le temps que les deux dépôts soient en ligne : l'ancien site perd la frappe.
+  const reprend = /ce que je tape reste/.test(await (await fetch(PAGE)).text());
   const texte = p => p.evaluate(() => document.getElementById('panneau').innerText);
   const lire = (p, motif, quoi) => attendreQue(async () => new RegExp(motif).test(await texte(p)), 30000, quoi || motif);
   // Les clics passent par la page : un clic Playwright attend que la scène soit immobile.
@@ -124,6 +138,10 @@ async function attendreQue(test, delai, quoi) {
   await ecrire(B, '<b>gras</b>');
   await lire(C, '2 / 3', 'le compte avance chez Chloe');
   verifier(await C.inputValue('#mensonge') === 'une tortue en' && await C.evaluate(() => document.activeElement.id === 'mensonge'), 'ce que Chloe tape reste, clavier ouvert');
+  if (reprend) {
+    await couper(C);
+    verifier(await C.inputValue('#mensonge') === 'une tortue en' && await C.evaluate(() => document.activeElement.id === 'mensonge'), 'et même si son wifi saute');
+  }
   await capture(C, '2-ecriture');
 
   // Page rechargée : on retrouve son mensonge.
