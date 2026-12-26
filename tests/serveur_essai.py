@@ -80,6 +80,32 @@ async def saison_passee(cle: str):
     return {"ok": True}
 
 
+@serveur.app.get("/test/album/{code}")
+async def remplir_album(code: str, noms: str):
+    """Joue avec des bots les jeux qui remplissent l album de la soiree, sous ces prenoms (tests/album_navigateur.js)."""
+    import casse
+    import faussaire
+    import pacte
+    import telephone
+    from album_essai import jouer
+    liste = noms.split(",")
+    parties = {
+        "telephone": (telephone.td_initialiser(liste, 1000.0, source="banque"), telephone.td_action, telephone.td_expirer),
+        "pacte": (pacte.pa_initialiser(liste, 1000.0), pacte.pa_action, pacte.pa_expirer),
+        "casse": (casse.ca_initialiser(liste, 1000.0), casse.ca_action, casse.ca_expirer),
+        "faussaire": (faussaire.fa_initialiser(liste, 1000.0), faussaire.fa_action, faussaire.fa_expirer),
+    }
+    import time
+    for k, (jeu, (etat, action, expirer)) in enumerate(parties.items()):
+        etat = jouer(jeu, etat, action, expirer)
+        if jeu == "telephone":      # les bots ne reagissent pas aux dessins
+            etat["resultats"] = [{"album": 0, "votes": {"1": 3}, "gagnants": [1]}, {"album": 1, "votes": {"1": 2}, "gagnants": [2]}]
+        salon = {"joueurs": [{"nom": n, "index": i} for i, n in enumerate(liste)], "etat": etat,
+                 "debut_jeu": time.time() - 3600 + 900 * k}
+        serveur.albums.evenement(code, salon, jeu, "victoire", [liste[k % len(liste)]])
+    return {"id": serveur.albums.lien(code)}
+
+
 @serveur.app.get("/test/etat/{code}")
 async def etat(code: str):
     salon = serveur.salons.get(code)

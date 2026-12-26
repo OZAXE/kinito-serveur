@@ -40,6 +40,8 @@ NORMAUX="$NORMAUX comptoirs_navigateur"
 NORMAUX="$NORMAUX faussaire_navigateur"
 NORMAUX="$NORMAUX curseur_navigateur"
 NORMAUX="$NORMAUX tables_pleines_navigateur"
+NORMAUX="$NORMAUX album_navigateur"
+NORMAUX="$NORMAUX signaler_navigateur"
 GS_LENT="grande_soiree_navigateur"
 if [ $# -gt 0 ]; then CHOIX=" $* "; else CHOIX=""; fi
 # Un nom inconnu ne doit pas passer pour un test réussi.

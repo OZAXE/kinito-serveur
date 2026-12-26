@@ -157,7 +157,7 @@ class Soiree:
             if salon.get("vote"):
                 salon["vote"]["minuteur"].cancel()
         serveur.salons.clear()
-        for d in (serveur.couches, serveur.abonnes_soirees, serveur._minuteurs_couches, serveur.presences_accueil, serveur._verrous_soirees):
+        for d in (serveur.albums.courants, serveur.albums.relus, serveur.couches, serveur.abonnes_soirees, serveur._minuteurs_couches, serveur.presences_accueil, serveur._verrous_soirees):
             d.clear()
         for t in self.tel:
             await t.fermer()

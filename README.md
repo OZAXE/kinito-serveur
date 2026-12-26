@@ -32,8 +32,10 @@ Serveur multijoueur des jeux de soirée (FastAPI + WebSocket), publié sur Rende
   jamais planter à cause de la base.
 - `bots.py` : cerveaux des bots du mode test, un par jeu, purs. La place à table et la boucle de jeu des bots sont dans
   `serveur.py` (section BOTS). Un nouveau jeu devrait avoir son cerveau.
+- `album.py` : l'album de la soirée (podium, plus gros buveur, pire trahison, dessins), une page à partager. Voir « Album de la soirée ».
 - `profils.py` : profils des joueurs (identifiant unique, points, classements, amis), moteur pur ; chiffres dans
   `profils_config.json`, routes HTTP dans `profils_routes.py`.
+- `signalements.py` : les boutons « Ça bugue » et « Trop long » (réception, sauvegarde, liste).
 - `protection.py` : garde-fous (débit, taille, connexions par IP).
 
 ## Une soirée, ses tables
@@ -347,6 +349,36 @@ Facultatif : sans profil, on joue comme avant (et on figure au classement de la 
 - Routes : `POST /profil/creer`, `GET /profil`, `POST /profil/signe`, `POST /profil/amis`, `POST /profil/quitter`,
   `GET /classement?soiree=ABCD`. Le téléphone s'identifie par l'en-tête `X-Profil: identifiant:jeton`.
 - Base : clés `compte:<identifiant>` et `scores:<soirée>`. Base injoignable : profils fermés, rien n'est écrasé.
+
+## Album de la soirée (`album.py`)
+Une page à partager le lendemain (`album.html` du site). Rien n'est demandé aux jeux pendant la partie : `signaler` note chaque
+partie finie, la Grande Soirée ses vols, ses paris et son classement. Une partie en cours n'y est jamais, donc aucun secret.
+- `GET /soiree/{code}` donne `album` : l'identifiant de l'album de ce soir, `null` tant qu'aucune partie n'est finie.
+  `GET /album/{id}` : `existe`, `debut`, `fin`, `joueurs`, `podium`, `buveurs`, `trahisons`, `dessins`, `parties`.
+  `existe: false` avec `attente: true` : la base ne répond pas encore, la page réessaie.
+- L'identifiant (24 caractères au hasard) ne donne ni le code de la soirée, ni l'identifiant d'un profil (il ouvrirait le compte).
+  Toute personne qui a le lien voit l'album : que des prénoms.
+- Podium : le classement de la Grande Soirée si elle est allée au bout, sinon les points de la soirée, sinon les victoires.
+- Gorgées : celles que les jeux comptent, paris compris. Une gorgée distribuée à la voix n'est à personne.
+- Trahisons, de la pire à la moins grave : étoile volée, plus grosse rafle du Pacte (`etat["pire"]`), au moins 3 larcins sans se
+  faire prendre au Casse, pièces volées.
+- Dessins : au Gribouillophone, les deux qui ont eu le plus de réactions et le plus mal compris ; au Faussaire, `etat["chef_d_oeuvre"]`.
+  Six au plus sur la page, douze gardés.
+- Même code sans partie depuis 12 h : nouvel album. Les parties avec des bots ne comptent que s'il n'y a rien d'autre.
+- Base : `album:<id>` (gardé sans limite), `albumcourant:<CODE>` (le temps de la soirée). Sans base, pas de lien.
+- Un nouveau jeu : ses gorgées sont lues dans `etat["gorgees"]` ; s'il les compte autrement, l'ajouter dans `gorgees_de`. Un beau coup
+  bas ou un dessin : `trahison_de`, `dessins_de`.
+
+## Signalements « Ça bugue » et « Trop long » (`signalements.py`)
+
+- `POST /signaler` : `{id, genre: "bug"|"long", jeu, table, nom, age, ecran, appareil, erreurs}`. En HTTP et non par la
+  connexion du jeu, qui est peut-être justement en panne. `id` (16 chiffres hexadécimaux) évite les doublons quand le téléphone
+  renvoie ; `age` = secondes depuis l'appui. Le serveur ajoute la durée de la partie, son étape et le nombre de présents.
+  Réponse 400 : à ne pas renvoyer. Tout autre échec : le téléphone garde le signalement et réessaie.
+- `GET /signalements?soirees=ABCD,EFGH` (8 au plus) : la liste, ouverte à qui a le code de la soirée, même des jours après.
+  Tant que la partie signalée tourne, son étape et ce qui était à l'écran sont masqués (`en_cours`) : ce peut être un secret.
+- Base : une clé `signal:<soirée>:<id>` par signalement, jamais réécrite ni effacée. Base muette : gardés en mémoire, puis
+  écrits dès qu'elle répond.
 
 ## Tirage des récipients (Nouvel An, préfixe `rcp_`)
 
@@ -856,17 +888,21 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
 ## La Guerre des comptoirs (duels de cartes, préfixe `gc_`)
 
 - 2 à 12 joueurs, page `comptoirs-3d-jeu.html`, identifiant `comptoirs`. Cartes, bars, paquets et chiffres dans `comptoirs_config.json`.
-- `gc_demarrer` : `duels` (1, 2, 3 ou 5 par joueur ; défaut 3 ; 2 en Grande Soirée). Tous les duels d'une manche se jouent en même temps.
+- `gc_demarrer` : `duels` (1, 2, 3 ou 5 par joueur ; défaut 3 ; 2 en Grande Soirée), `niveau`
+  (`tranquille`, `facile`, `moyenne` par défaut, `hardcore`). Tous les duels d'une manche se jouent en même temps.
 - Phases (`gc_etat.phase`) : `compo` (choisir 12 cartes sur 26 : 120 s, puis 45 s), `duels` (chaque duel a son chrono : 50 s par tour,
   65 au dernier), `bilan` (25 s), `fin` (`final`) ; `attente` (60 s) à moins de deux présents.
 - Un duel : trois bars tirés parmi douze, un dévoilé à chacun des trois premiers tours. Six tours, N pièces au tour N. Quatre places par
   bar et par joueur. Les poses sont secrètes et simultanées ; celles de qui mène se révèlent en premier. Deux bars sur trois gagnent ; à
   égalité, la force totale départage.
-- La mise : 2 points et 2 gorgées, doublée deux fois au plus. L'autre a 15 s pour suivre (`gc_repondre`), le silence vaut oui ; s'il
+- Les gorgées : une table par niveau (`niveaux` de `comptoirs_config.json`), publiée dans `gc_etat.doses` ; la Grande Soirée envoie ses propres doses.
+- Un bar pris (`prise`) : à la fin des tours 1 à 5, passer devant dans un bar fait boire l'autre, et ceux qui ont parié sur lui. À égalité, le bar
+  reste à son dernier meneur. `gc_etat.duels[].prise` donne le tour, les bars pris par côté et ce que chacun boit. Dose 0 en Grande Soirée.
+- La mise : 2 points et les gorgées du niveau, doublée deux fois au plus. L'autre a 15 s pour suivre (`gc_repondre`), le silence vaut oui ; s'il
   abandonne, il perd la mise d'avant. Qui a doublé ne peut plus le refaire avant que l'autre l'ait fait.
 - Actions : `gc_paquet` (`cartes`, `pret`), `gc_jouer` (`tour`, `poses` [{`u`, `bar`}] qui remplace tout, `pret`), `gc_doubler`,
   `gc_repondre` (`suivre`), `gc_abandonner`, `gc_parier` (`duel`, `cote`), `gc_suivant`.
-- Nombre impair : le joueur sans duel, chacun son tour, parie sur un gagnant jusqu'au tour 3 (bon : 3 points, raté : 1 gorgée).
+- Nombre impair : le joueur sans duel, chacun son tour, parie sur un gagnant jusqu'au tour 3 (bon : 3 points, raté : `pari_rate`).
 - Révélation : `gc_film` donne les étapes, avec les places et les totaux après chacune ; `gc_etat` suit. La page montre la suite à la fin du film.
 - Secret : main, poses, pioche et paquet ne partent qu'à leur joueur (`gc_prive`). Une carte cachée au Clandestin part sans son nom.
 - Absent deux tours, ou présent mais muet trois tours : forfait.
@@ -1245,7 +1281,9 @@ soirées sauvegardées, sans rien écraser ; d'ici là, `rcp_creer` est refusé 
 
 ```
 python tests/demarrage_essai.py          # le serveur démarre avec la commande de render.yaml, répond et crée un salon
+python tests/signalements_essai.py        # « Ça bugue », « Trop long » : redémarrage, base muette, doublons, secrets, limites
 python tests/menteur_essai.py
+python tests/album_essai.py                 # album de la soirée : gorgées, trahisons, dessins, redémarrage, base endormie, rien de secret
 python tests/telephone_essai.py 300         # rotation, non-fuite des albums, votes, gorgées, absents
 python tests/undercover_essai.py             # règles, mot de Mr White (tolérance), égalités, non-fuite des mots
 python tests/conquete_essai.py 300          # Royaumes : cartes, règles dirigées, parties au hasard (invariants)
@@ -1328,6 +1366,7 @@ node tests/patrons_navigateur.js [captures] # Les Patrons de bar : 4 puis 5 tél
 node tests/comptoirs_navigateur.js [captures] # La Guerre des comptoirs : 3 puis 4 téléphones, paquet, poses secrètes, double, abandon, pari, retardataire, Rejouer
 node tests/faussaire_navigateur.js [captures] # Le Faussaire : 4 puis 5 téléphones, rôle caché, trait en direct, vote, dernier mot, distribution, page rechargée, Rejouer, La loupe
 node tests/curseur_navigateur.js [captures] # Le Curseur : 4 puis 5 téléphones, zone secrète, aiguille glissée, pari, chrono, retardataire, Rejouer
+node tests/signaler_navigateur.js        # le drapeau dans un jeu, l'Enquête et le Bingo, l'envoi gardé sans réseau, la liste
 node tests/tables_pleines_navigateur.js [captures] # Bourse, Black-out, Patrons, Casse à douze sur un petit téléphone : liste et panneau, choix visible au partage
 node tests/loupgarou_navigateur.js [captures]  # Loup-Garou : partie complète à 6 navigateurs, chaque rôle, vote changé, Rejouer
 node tests/pichenette_navigateur.js [captures] # Pichenette FC : partie 2 contre 2 à 4 navigateurs, formations, visée au doigt, buts, Rejouer
@@ -1345,6 +1384,7 @@ node tests/navigateur.js                    # les six jeux ; serveur_essai.py + 
 #   DELAI_SILENCE=30 ENQ_RAPIDE=1 python tests/serveur_essai.py
 node tests/soiree_navigateur.js             # parcours d une soirée (accueil, changement de jeu)
 node tests/suivre_navigateur.js             # un téléphone coupé pendant un changement de jeu suit sa table au retour ; bouton retour
+node tests/album_navigateur.js [captures]   # album de la soirée : accueil, lien chez un absent, dessins, partage, lendemain, base endormie
 node tests/grande_soiree_navigateur.js      # une Grande Soirée entière sur trois téléphones, de l'accueil au vainqueur (serveur avec GS_ARRET_MAX=3 GS_FIN_JEU=2 GS_PODIUM=60 GS_VOLS=60)
 node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # pas un test : refait les images des jeux de l accueil (à relancer si un décor change)
 node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu ...]  # ensuite : en tire les affiches en gros points de l accueil

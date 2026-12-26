@@ -171,6 +171,9 @@ const toucher = (p, motif, delai) => attendreQue(() => p.evaluate(m => {
     await photo(enzo, '5-bonus');
   }
   verifier((await Promise.all(tous.map(p => voit(p, 'gagne(s|nt)? la Grande Soirée', 40000)))).every(Boolean), 'le vainqueur s\'affiche chez les trois');
+  if (/chercherAlbum/.test(await (await fetch(SITE + 'commun/grande-soiree.js')).text())) {
+    verifier(!!await voit(enzo, 'Voir l.album de la soirée', 10000), 'le lien vers l\'album est sur l\'écran final');
+  }
   await photo(enzo, '5-final');
   await toucher(lea, 'Retour à l.accueil');
   verifier(!!await attendreQue(() => /index\.html/.test(lea.url())), 'retour à l\'accueil');

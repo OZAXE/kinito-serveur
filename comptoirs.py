@@ -29,7 +29,7 @@ from scrutin import rallonge
 GC_JOUEURS_MIN = GC_CONFIG["joueurs"]["min"]
 GC_JOUEURS_MAX = GC_CONFIG["joueurs"]["max"]
 _D = GC_CONFIG["delais"]
-_G = GC_CONFIG["gorgees"]
+_NIVEAUX = GC_CONFIG["niveaux"]
 _P = GC_CONFIG["points"]
 
 
@@ -68,8 +68,10 @@ def _paquet_modele():
 # =============================================================
 # CREATION
 # =============================================================
-def gc_initialiser(noms, maintenant, duels=None, doses=None):
+def gc_initialiser(noms, maintenant, duels=None, doses=None, niveau=None):
     n = len(noms)
+    if not isinstance(niveau, str) or niveau not in _NIVEAUX:
+        niveau = GC_CONFIG["niveau_defaut"]
     if not _entier(duels, 100) or duels not in GC_CONFIG["duels"]["choix"]:
         duels = GC_CONFIG["duels"]["defaut"]
     etat = {
@@ -93,7 +95,8 @@ def gc_initialiser(noms, maintenant, duels=None, doses=None):
         "plus_gros": [0] * n,        # la plus grosse mise gagnee
         "fois_libre": [0] * n,
         "rencontres": {},            # "a-b" -> nombre de duels
-        "doses": lire_doses(_G, {"doses": doses}),
+        "niveau": niveau,
+        "doses": lire_doses(_NIVEAUX[niveau], {"doses": doses}),
         "final": None,
         "fin_compo": None,
         "echeance": None,            # celle de la phase ; chaque duel a la sienne
@@ -146,7 +149,8 @@ def _lancer_duels(etat, maintenant):
     etat["duels"] = []
     for a, b in paires:
         d = duel.creer([a, b], [etat["paquets"][a], etat["paquets"][b]])
-        d.update(limite=maintenant + _D["tour"] + _D["film"], echeance=None, reponse=None, film=0, film_fin=0, gains=None, boit=None)
+        d.update(limite=maintenant + _D["tour"] + _D["film"], echeance=None, reponse=None, film=0, film_fin=0, gains=None, boit=None,
+                 tenus=[None] * 3, prise=None)
         d["echeance"] = d["limite"]
         etat["duels"].append(d)
         etat["rencontres"][_cle(a, b)] = etat["rencontres"].get(_cle(a, b), 0) + 1
@@ -176,6 +180,8 @@ def _duel_public(etat, d, maintenant):
         "fini": d["fini"],
         "gains": d["gains"],
         "boit": d["boit"],
+        # Les bars pris au tour d avant, et ce que ca a fait boire : la page l annonce.
+        "prise": d["prise"],
         "delai": None if echeance is None or d["fini"] else max(0, round(echeance - maintenant)),
     }
 
@@ -199,6 +205,7 @@ def gc_etat_public(etat, maintenant):
         "points": etat["points"],
         "victoires": etat["victoires"],
         "gorgees": etat["gorgees"],
+        "niveau": etat["niveau"],
         "doses": etat["doses"],
         "final": etat["final"],
         "delai": None if etat["echeance"] is None else max(0, round(etat["echeance"] - maintenant)),
@@ -248,8 +255,31 @@ def _resoudre(etat, k, ev, maintenant):
     if d["fini"]:
         _verdict(etat, k, maintenant)
         return
+    _bars_pris(etat, k, tour)
     d["limite"] = d["echeance"] = maintenant + d["film"] + _D["tour_fin" if d["tour"] == duel.TOURS else "tour"]
     _presser(etat, d, maintenant)
+
+
+def _bars_pris(etat, k, tour):
+    """
+    Passer devant dans un bar fait boire l autre (et ceux qui ont parie sur lui). Un bar a
+    egalite reste a son dernier meneur. Pas au dernier tour : la on boit la mise.
+    """
+    d = etat["duels"][k]
+    pris = [[], []]              # par cote : les bars qu il vient de prendre
+    for b, (x, y) in enumerate(duel.forces(d)[1]):
+        meneur = None if x == y else int(y > x)
+        if meneur is not None and meneur != d["tenus"][b]:
+            d["tenus"][b] = meneur
+            pris[meneur].append(b)
+    dose = etat["doses"]["prise"]
+    boit = [0 if etat["partis"][i] else dose * len(pris[1 - c]) for c, i in enumerate(d["joueurs"])]
+    for c, i in enumerate(d["joueurs"]):
+        etat["gorgees"][i] += boit[c]
+    for i, p in etat["paris"].items():
+        if p["duel"] == k and not etat["partis"][int(i)]:
+            etat["gorgees"][int(i)] += dose * len(pris[1 - p["cote"]])
+    d["prise"] = {"tour": tour, "pris": pris, "boit": boit}
 
 
 def _verdict(etat, k, maintenant):
