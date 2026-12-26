@@ -15,7 +15,7 @@ const API = 'http://127.0.0.1:8000';
 const GEL = +(process.env.GEL || 25) * 1000;     // 55 s pour les jeux à chrono long (nuit du Loup-Garou : 50 s)
 // Ces cinq-là jouent 25 s au lieu de 40, pour que l'ensemble tienne dans le temps de la CI.
 const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepinte: 35, bombe: 60,
-  petitbac: 70, pacte: 60,
+  petitbac: 70, pacte: 60, eclair: 50,      // une épreuve dure jusqu'à 39 s
   casse: 105,
   bourse: 105, blackout: 110 };
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
