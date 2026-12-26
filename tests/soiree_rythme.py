@@ -39,6 +39,8 @@ LENTEUR = {"kinito": 3.5, "buckshot": 4.0, "beerbattle": 5.0, "menteur": 2.8,
            "pacte": 2.2,
            "eclair": 1.0,
            "bourse": 2.4,
+           "poste": 1.5,
+           "casse": 2.0,
            "blackout": 2.4}
 PAUSE = 150           # entre deux jeux : podium, mises, et le temps de se resservir
 ECART_JEU = 2.0       # un jeu seul peut s ecarter de ce facteur, la soiree entiere de 25 %
@@ -57,6 +59,8 @@ PREFIXE = {"kinito": "demarrer", "buckshot": "bt_demarrer", "beerbattle": "bb_de
            "pacte": "pa_demarrer",
            "eclair": "ec_demarrer",
            "bourse": "br_demarrer",
+           "poste": "po_demarrer",
+           "casse": "ca_demarrer",
            "blackout": "bl_demarrer"}
 
 
@@ -73,6 +77,8 @@ def fin_de_manche(jeu, e):
             "pacte": e["phase"] == "bilan",
             "eclair": e["phase"] == "resultats",
             "bourse": e["phase"] == "bilan",
+            "poste": e["phase"] == "bilan",
+            "casse": e["phase"] == "bilan",
             "blackout": e["phase"] == "bilan"}[jeu]
 
 
@@ -175,7 +181,7 @@ async def une_partie(jeu, n, niveau, graine, reste):
         await asyncio.sleep(0.2)
     if jeu == "beerbattle":
         c.bu = [a + b for a, b in zip(c.bu, e["bues"])]
-    if jeu in ("menteur", "justepinte", "quidenous", "undercover", "mime", "baratin", "bombe", "encheres", "petitbac", "pacte", "eclair", "bourse", "blackout"):
+    if jeu in ("menteur", "justepinte", "quidenous", "undercover", "mime", "baratin", "bombe", "encheres", "petitbac", "pacte", "eclair", "bourse", "poste", "casse", "blackout"):
         c.bu = [a + b for a, b in zip(c.bu, e["gorgees"])]
     if jeu == "menteur" and not e["doses"]["balle"]:
         c.bu = [b + (0 if v else CUL_SEC) for b, v in zip(c.bu, e["vivants"])]

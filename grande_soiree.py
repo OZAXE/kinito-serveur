@@ -82,6 +82,9 @@ def classes(etat):
     return sorted(etat["ordre"], key=lambda k: _force(etat["j"][k]), reverse=True)
 
 
+PREMIERS_JEUX = ("kinito", "buckshot", "beerbattle", "menteur", "justepinte", "quidenous", "undercover", "mime")
+
+
 def _rang(etat, k):
     return 1 + sum(1 for a in etat["ordre"] if _force(etat["j"][a]) > _force(etat["j"][k]))
 
@@ -106,9 +109,20 @@ def _equipes(jeu):
     return bool(CONFIG["jeux"].get(jeu, {}).get("equipes"))
 
 
-def jouables(n):
-    """Les jeux de la soiree qui vont a n joueurs."""
-    return [j for j in CONFIG["jeux"] if j in CATALOGUE and CATALOGUE[j]["min"] <= n <= CATALOGUE[j]["max"]]
+def jouables(n, connus=None):
+    """Les jeux de la soiree qui vont a n joueurs. connus : ceux que la page de l hote sait ouvrir (None : tous)."""
+    return [j for j in CONFIG["jeux"] if j in CATALOGUE and CATALOGUE[j]["min"] <= n <= CATALOGUE[j]["max"]
+            and (connus is None or j in connus)]
+
+
+def jeux_connus(jeux):
+    """
+    Les jeux annonces par la page dans gs_creer. Une page d avant les six jeux de fin decembre n annonce rien :
+    elle ne recoit que les huit premiers. Sinon la soiree resterait bloquee sur un jeu dont elle n a pas la page.
+    """
+    if not isinstance(jeux, list):
+        return list(PREMIERS_JEUX)
+    return [j for j in CONFIG["jeux"] if j in jeux] or list(PREMIERS_JEUX)
 
 
 def _connu(objet):
@@ -205,13 +219,13 @@ def _peut_payer(etat, p, prix):
 # =============================================================
 # PROGRAMME
 # =============================================================
-def programme_conseille(n, nb, rng=random, avant=()):
+def programme_conseille(n, nb, rng=random, avant=(), connus=None):
     """
     nb jeux qui vont a n joueurs : sans se repeter tant que c est possible, les gros
     jeux et les calmes en alternance, un jeu fait pour la finale en dernier.
     avant : les jeux deja joues, proposes seulement s il en manque.
     """
-    possibles = jouables(n)
+    possibles = jouables(n, connus)
     if not possibles or nb <= 0:
         return []
     cfg = CONFIG["jeux"]
@@ -235,16 +249,17 @@ def programme_conseille(n, nb, rng=random, avant=()):
     return suite + [fin]
 
 
-def _programme_valide(jeux, nb):
+def _programme_valide(jeux, nb, connus=None):
     return isinstance(jeux, list) and len(jeux) == nb and all(
-        isinstance(j, str) and j in CONFIG["jeux"] and j in CATALOGUE for j in jeux)
+        isinstance(j, str) and j in CONFIG["jeux"] and j in CATALOGUE and (connus is None or j in connus) for j in jeux)
 
 
 # =============================================================
 # VIE DE LA SOIREE
 # =============================================================
-def nouvelle(code, table, hote, t):
+def nouvelle(code, table, hote, t, connus=None):
     return {
+        "connus": connus,
         "code": code, "table": table, "hote": hote, "cree": t, "version": 1, "phase": "attente",
         "niveau": CONFIG["niveau_defaut"], "nb_jeux": CONFIG["nb_jeux_defaut"], "nb_choisi": False, "programme": [], "auto": True,
         "numero": 0, "echeance": t + OUBLI, "attente": False, "j": {}, "ordre": [], "bots_ont_joue": False,
@@ -289,7 +304,7 @@ def recevoir_presents(etat, noms, t, rng=random):
     if change:
         etat["version"] += 1
         if etat["phase"] == "attente" and etat["auto"]:
-            etat["programme"] = programme_conseille(len(presents(etat)), etat["nb_jeux"], rng)
+            etat["programme"] = programme_conseille(len(presents(etat)), etat["nb_jeux"], rng, connus=etat["connus"])
         if etat["phase"] == "pause":
             _revoir_paris(etat)
             if etat["bots_ont_joue"]:
@@ -395,7 +410,7 @@ def _jeux_au_choix(etat, rng):
     """Le jeu prevu et d autres pas encore joues. Pour finir, ceux faits pour la finale, quitte a en reprendre un."""
     prevu = _jeu(etat)
     joues = etat["programme"][:etat["numero"]]
-    autres = [j for j in jouables(len(presents(etat))) if j != prevu]
+    autres = [j for j in jouables(len(presents(etat)), etat["connus"]) if j != prevu]
     rng.shuffle(autres)
     neufs = [j for j in autres if j not in joues]
     if dernier_jeu(etat):
@@ -419,7 +434,7 @@ def _conclure_choix(etat, t, rng):
     c = etat["choix"]
     ici = presents(etat)
     votes = [j for k, j in c["votes"].items() if k in ici]
-    possibles = [j for j in c["jeux"] if j in jouables(len(ici))] or c["jeux"]
+    possibles = [j for j in c["jeux"] if j in jouables(len(ici), etat["connus"])] or c["jeux"]
     haut = max(votes.count(j) for j in possibles)
     tetes = [j for j in possibles if votes.count(j) == haut]
     choisi = rng.choice(tetes)
@@ -504,13 +519,13 @@ def _verifier_jeu(etat, t, rng):
     """Le jeu prevu ne va plus au nombre de presents : un autre prend sa place."""
     n = len(presents(etat))
     jeu = _jeu(etat)
-    possibles = jouables(n)
+    possibles = jouables(n, etat["connus"])
     if jeu in possibles or not possibles:
         return []
     joues = etat["programme"][:etat["numero"]]
     reste = etat["programme"][etat["numero"] + 1:]
-    neuf = programme_conseille(n, 1, rng, joues) if dernier_jeu(etat) else [
-        j for j in programme_conseille(n, len(possibles) + 1, rng, joues) if j not in joues + reste]
+    neuf = programme_conseille(n, 1, rng, joues, etat["connus"]) if dernier_jeu(etat) else [
+        j for j in programme_conseille(n, len(possibles) + 1, rng, joues, etat["connus"]) if j not in joues + reste]
     etat["programme"][etat["numero"]] = (neuf or [j for j in possibles if not joues or j != joues[-1]] or possibles)[0]
     etat["version"] += 1
     _revoir_paris(etat)
@@ -553,7 +568,7 @@ def _tous_prets(etat, t, rng):
 def _vers_lancement(etat, t, rng):
     evenements = _verifier_jeu(etat, t, rng)
     n = len(presents(etat))
-    if _jeu(etat) not in jouables(n):
+    if _jeu(etat) not in jouables(n, etat["connus"]):
         etat.update(attente=True, echeance=t + OUBLI)
         etat["version"] += 1
         return evenements + [_tous({"type": "gs_refus", "message": f"Vous êtes {n} : aucun jeu de la soirée ne se joue à ce nombre."})]
@@ -934,16 +949,16 @@ def _action_hote(etat, nom, genre, m, t, rng):
             if m["nb_jeux"] != etat["nb_jeux"]:
                 etat.update(nb_jeux=m["nb_jeux"], auto=True)
         if m.get("programme") is not None:
-            if not _programme_valide(m["programme"], etat["nb_jeux"]):
+            if not _programme_valide(m["programme"], etat["nb_jeux"], etat["connus"]):
                 return _refus(nom, f"Il faut {etat['nb_jeux']} jeux dans le programme.")
             etat.update(programme=list(m["programme"]), auto=False)
         if etat["auto"]:
-            etat["programme"] = programme_conseille(len(presents(etat)), etat["nb_jeux"], rng)
+            etat["programme"] = programme_conseille(len(presents(etat)), etat["nb_jeux"], rng, connus=etat["connus"])
         etat["version"] += 1
         return []
     if genre == "gs_programme" and phase == "pause":
         n = len(etat["programme"]) - etat["numero"]
-        if not _programme_valide(m.get("jeux"), n):
+        if not _programme_valide(m.get("jeux"), n, etat["connus"]):
             return _refus(nom, f"Il faut {n} jeux pour finir la soirée.")
         etat["programme"][etat["numero"]:] = m["jeux"]
         etat["version"] += 1
@@ -958,10 +973,10 @@ def _action_hote(etat, nom, genre, m, t, rng):
         return []
     if genre == "gs_lancer" and phase == "attente":
         n = len(presents(etat))
-        if n < CONFIG["joueurs"]["min"] or not jouables(n):
+        if n < CONFIG["joueurs"]["min"] or not jouables(n, etat["connus"]):
             return _refus(nom, "Il manque du monde à la table pour commencer." if n < 8 else "Vous êtes trop nombreux à cette table.")
         if len(etat["programme"]) != etat["nb_jeux"]:
-            etat["programme"] = programme_conseille(n, etat["nb_jeux"], rng)
+            etat["programme"] = programme_conseille(n, etat["nb_jeux"], rng, connus=etat["connus"])
         return _demarrer(etat, t, rng) + _tous_prets(etat, t, rng)
     if genre == "gs_lancer" and phase == "pause":
         return _vers_lancement(etat, t, rng)
@@ -1196,7 +1211,8 @@ def vue_publique(etat, t):
         "bonus_possibles": [{"titre": b["titre"], "texte": b["texte"]} for b in CONFIG["bonus_fin"]["types"].values()],
         "reglages": {"nb_jeux": CONFIG["nb_jeux"], "niveaux": NIVEAUX,
                      "gorgees_heure": {n: x["gorgees_heure"] for n, x in CONFIG["niveaux"].items()},
-                     "jeux": [{"jeu": j, **CATALOGUE[j]} for j in CONFIG["jeux"] if j in CATALOGUE]},
+                     "jeux": [{"jeu": j, **CATALOGUE[j]} for j in CONFIG["jeux"]
+                              if j in CATALOGUE and (etat["connus"] is None or j in etat["connus"])]},
     }
 
 
