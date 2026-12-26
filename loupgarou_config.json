@@ -57,13 +57,9 @@
     "retour": 15
   },
   "gorgees": {
-    "devore": 2,
-    "empoisonne": 2,
-    "abattu": 2,
+    "_note": "mort : dévoré, empoisonné, abattu, mort de chagrin, brûlé, assassiné. elimine : sorti par le vote (loup_demasque si c'est un loup). Les niveaux au lancement sont dans niveaux_config.json.",
+    "mort": 2,
     "elimine": 2,
-    "chagrin": 2,
-    "brule": 2,
-    "assassine": 2,
     "loup_demasque": 3,
     "accusateur_innocent": 1,
     "perdant": 2,

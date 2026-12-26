@@ -14,6 +14,7 @@
 //   6. une autre partie avec des coupures : le retour d'un joueur ne ferme pas le clavier des autres,
 //      un dessin survit à une coupure, un envoi perdu dans la coupure rend la main.
 const { chromium } = require('playwright');
+const { equiper } = require('./outils_navigateur');   // gorgées d'origine : le niveau ne part pas
 const fs = require('fs');
 const path = require('path');
 
@@ -38,6 +39,7 @@ async function partieAvecCoupures(navigateur, erreurs) {
   const pages = [];
   for (const nom of ['Lea', 'Max', 'Zoe']) {
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await equiper(ctx);
     await ctx.addInitScript(n => {
       localStorage.setItem('shield.nom', JSON.stringify(n));
       // window.perdreEnvois : les contributions partent dans le vide, comme sur un réseau qui lâche.
@@ -120,6 +122,7 @@ async function partieAvecCoupures(navigateur, erreurs) {
   const pages = [];
   for (const nom of NOMS) {
     const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await equiper(ctx);
     await ctx.addInitScript(n => { localStorage.setItem('shield.nom', JSON.stringify(n)); }, nom);
     const p = await ctx.newPage();
     p.on('pageerror', e => erreurs.push(nom + ' : ' + e.message));

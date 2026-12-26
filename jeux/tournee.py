@@ -46,7 +46,8 @@ async def tr_demarrer(code_salon, message):
         [j["nom"] for j in salon["joueurs"]], time.time(),
         tours=message.get("tours"),
         deja=precedent,
-        plateau=message.get("plateau"))
+        plateau=message.get("plateau"),
+        doses=message.get("doses"))
     salon["jeu"] = "tournee"
     salon["tr_memoire"] = {"dernier_minijeu": salon["etat"]["dernier_minijeu"], "plateau": salon["etat"]["plateau"],
                            "minijeux_recents": salon["etat"].get("minijeux_recents", [])}

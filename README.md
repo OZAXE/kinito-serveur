@@ -241,6 +241,14 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
 - Le jeu ne finit pas 4 min après l'heure : il est classé d'office. Redémarrage : retour à la pause du jeu interrompu, mises gardées,
   sans chrono, l'hôte relance. Retardataire : au niveau du dernier. Classement final : aux étoiles,
   les pièces départagent ; le premier du dernier jeu gagne une étoile (`etoile_dernier_jeu`).
+- Hors Grande Soirée, chaque jeu se lance avec un niveau (Tranquille, Facile, Moyenne, Hardcore) : la page joint `"niveau"` et
+  `lancer_jeu` y ajoute les doses (`doses_du_niveau`, `doses.py`), prises dans `niveaux_config.json` si le jeu y est, sinon ici.
+  `salon_jeu` porte ce niveau, que chaque page garde pour le jeu suivant. Sans `niveau`, gorgées d'origine. Kinito, Picopoly,
+  Casino, Guerre des comptoirs et Enquête ont leurs propres réglages.
+  La Tournée : le niveau remplace les gorgées du plateau, qui ne règle plus que la difficulté du jeu (petits niveaux :
+  le dernier du mini-jeu ne boit qu'un tour sur `minijeu_tous`). Royaumes : avec un niveau, la vitesse ne multiplie plus les
+  gorgées (petits niveaux : une région perdue sur `regions`). Mesuré par bots (10 / 15 / 25 / 50 et plus), de 2 à 8 joueurs :
+  La Tournée 7 à 15 / 9 à 22 / 16 à 44 / 50 à 135 ; Royaumes 7 à 14 / 15 à 23 / 20 à 36 / 40 à 100.
 - Gorgées : le niveau joint `"doses"` au message de lancement de chaque jeu (`niveaux.<niveau>.jeux.<jeu>`, lu par `doses.py`) ;
   sans lui, un jeu garde ses gorgées habituelles. L'état public du jeu porte `doses`, et les pages affichent ces chiffres.
   À BeerBattle et Buckshot, le verre et le classement ne changent pas : on boit `gorgees` tous les `coups` encaissés.
@@ -321,6 +329,11 @@ de soirée (`bng`, `bingo_couche.py`, `bingo_cases.json`, `bingo_config.json`) e
 `recipients_couche.py`, moteur `recipients.py`), sans onglet dans les jeux. Leurs pages ouvrent
 `/ws-soiree/{code}/{nom}?page=...` : une connexion par prénom et par page. Le plafond de gorgées est commun aux couches
 (`Couche.gorgees_heure`).
+
+**Gorgées du Bingo** : l'hôte choisit un niveau (`bng_config niveau`, ou `bng_creer niveau`), valeurs dans
+`bingo_config.json` (`gorgees.niveaux`, avant le multiplicateur de la vitesse). Moyenne, le défaut : une ligne distribue
+2, la grille 5, le vainqueur 5, un BINGO refusé boit 2. Le Bingo s'ajoute aux autres jeux : il vise environ un
+cinquième de leur rythme (estimation, les événements d'une soirée ne se simulent pas).
 
 **Alertes dans les jeux** : `soiree_alerte {couche, texte, bouton, urgent, duree, fin?}` part à la place à table des joueurs
 concernés (`alerter_tables`, jamais aux bots). Bingo : lancement, jury, résultat, fin. Enquête : ouverture, nouveau pli, gorgées,
@@ -570,7 +583,10 @@ Le métier du badge est purement visuel, sans effet en jeu.
   ne partent qu'au vote final.
 - Gorgées (x1,25 / x1 / x0,75 selon la vitesse) : celle qui fait le plus réagir d'un album distribue 2, celle de la
   partie distribue 3, le dessin le plus mal compris boit 1, une page vide à la fin du temps boit 1
-  (`td_gorgees` à chaque fois).
+  (`td_gorgees` à chaque fois). Ce sont les valeurs sans niveau choisi. Avec un niveau (`niveau` dans `td_demarrer`,
+  valeurs dans `niveaux_config.json`), ces doses changent selon la taille de la table, et en Moyenne et Hardcore chaque dessin que le suivant n'a pas compris (descriptions qui ne se
+  ressemblent pas, `RESSEMBLANCE_COMPRIS`) fait boire son auteur à la fin de l'album (`incompris`, jamais en
+  Knock-Off). `td_etat.doses` : ce qu'on boit vraiment.
 
 ## Royaumes (conquête, préfixe `sw_`)
 
@@ -1217,14 +1233,19 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   aussi nombreux que les autres vivants, s'il ne reste qu'eux et le village (sinon il faut un seul camp en vie) ;
   le Loup Blanc, le Pyromane, l'Assassin ou le couple mixte seul ; l'Ange s'il meurt au premier tour. Gorgées :
   mort la nuit 2 (dévoré, brûlé, assassiné), abattu 2, éliminé au vote 2 (loup démasqué 3), mort de chagrin 2, chaque accusateur d'un innocent éliminé 1, en fin de
-  partie 2 pour chaque joueur du camp perdant (seules celles-ci partent dans `signaler`).
+  partie 2 pour chaque joueur du camp perdant (seules celles-ci partent dans `signaler`). Ces chiffres sont les
+  habituels ; le niveau choisi au lancement les change (`niveaux_config.json`, publiés dans `lg_etat.doses`, pari
+  compris), sans qu'aucune dose ne dépende d'un rôle caché. Environ 12, 18, 28 et 60 gorgées par personne et par
+  heure (bots, temps de réflexion multipliés par 5 ; à 4 ou 6 les parties très courtes font boire un peu plus).
 
 ## Pichenette FC (foot de comptoir à pichenettes, préfixe `pf_`)
 
 - 2 à 8 joueurs, page `pichenette-3d-jeu.html`. Foot de table au tour par tour avec des capsules de bière
   (5 par équipe) et un bouchon en guise de balle, sur une table de bistrot. Pas d'écran principal : chacun
   joue sur son téléphone, son but en bas. Toutes les valeurs (délais, terrain, physique, gorgées,
-  formations) sont dans `pichenette_config.json`.
+  formations) sont dans `pichenette_config.json`. Le niveau de gorgées choisi au lancement change celles du but,
+  du contre son camp, de la défaite et de l'objet Cul sec (`niveaux_config.json`, publiées dans `pf_etat.doses`) ;
+  « moyenne » garde les gorgées habituelles (1, 2, 5 et 2), sauf à 3 joueurs où l'on boit plus, un des trois regardant.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
   table regarde (`spectateurs`) et entre dès qu'un autre joueur arrive ; puis chacun son tour : qui vient de
