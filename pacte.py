@@ -106,6 +106,7 @@ def pa_initialiser(noms, maintenant, manches=None, doses=None):
         "trahisons": [0] * n,
         "rafles": [0] * n,           # trahisons reussies
         "plus_gros": [0] * n,        # la plus grosse cagnotte raflee seul
+        "pire": None,                # la pire trahison, pour l album de la soiree : {"traitre", "victime", "pot"}
         "fois_indic": [0] * n,
         "rencontres": {},            # "a-b" -> nombre de pactes ensemble
         "dernieres_paires": [],
@@ -259,6 +260,8 @@ def _decouvrir(etat, ev, maintenant):
         i = joueurs[t]
         etat["rafles"][i] += 1
         etat["plus_gros"][i] = max(etat["plus_gros"][i], pot)
+        if etat["pire"] is None or pot >= etat["pire"]["pot"]:
+            etat["pire"] = {"traitre": i, "victime": joueurs[1 - t], "pot": pot}
         etat["message"] = f"{noms[i]} trahit {noms[joueurs[1 - t]]} et rafle {pot} !"
     p.update(issue=issue, choix=choix, gains=gains, boit=boit, avocat=[i in etat["avocats"] for i in joueurs])
     coeurs = [etat["confiance"][i] for i in joueurs]
