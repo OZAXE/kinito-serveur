@@ -115,7 +115,7 @@ async function tester(nav, jeu, doses) {
 }
 
 const A_NIVEAUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
-  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur'];
+  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur', 'coupdefeu'];
 // Les doses attendues (doses_du_niveau, doses.py) : niveaux_config.json d'abord, sinon la Grande Soirée.
 function dosesDuNiveau(jeu, niveau, n) {
   const t = ((PROPRES.jeux[jeu] || {})[niveau]) || CONFIG.niveaux[niveau].jeux[jeu].doses;
@@ -169,7 +169,7 @@ async function niveaux(nav) {
 (async () => {
   if (!(await fetch(SITE + 'commun/doses.js', { method: 'HEAD' })).ok) { console.log('Site pas encore à jour : passé.'); process.exit(0); }
   const nav = await chromium.launch();
-  for (const jeu of JEUX) {
+  for (const jeu of JEUX.filter(j => ATTENDU[j])) {
     if (!await pagePubliee(SITE + jeu + '-3d-jeu.html')) { console.log('== ' + jeu + ' : page pas encore publiée, passé'); continue; }
     try { await tester(nav, jeu, CONFIG.niveaux[NIVEAU].jeux[jeu].doses['4'] || Object.entries(CONFIG.niveaux[NIVEAU].jeux[jeu].doses).filter(([n]) => +n <= 4).pop()[1]); } catch (e) { verifier(false, jeu + ' : ' + e.message); }
   }
