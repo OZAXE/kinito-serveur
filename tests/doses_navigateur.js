@@ -124,7 +124,7 @@ function dosesDuNiveau(jeu, niveau, n) {
 }
 async function niveaux(nav) {
   const ctx = await nav.newContext({ viewport: { width: 360, height: 640 } });
-  await equiper(ctx);
+  await equiper(ctx, { niveaux: true });
   let garde = 'moyenne', k = 0;
   for (const jeu of process.argv.slice(2).length ? A_NIVEAUX.filter(j => JEUX.includes(j)) : A_NIVEAUX) {
     const voulu = ['hardcore', 'tranquille', 'facile', 'moyenne'][k++ % 4];
