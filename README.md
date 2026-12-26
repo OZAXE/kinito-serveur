@@ -1191,14 +1191,19 @@ Toutes les valeurs sont dans `conquete_config.json` (valeurs de départ, à rég
   aussi nombreux que les autres vivants, s'il ne reste qu'eux et le village (sinon il faut un seul camp en vie) ;
   le Loup Blanc, le Pyromane, l'Assassin ou le couple mixte seul ; l'Ange s'il meurt au premier tour. Gorgées :
   mort la nuit 2 (dévoré, brûlé, assassiné), abattu 2, éliminé au vote 2 (loup démasqué 3), mort de chagrin 2, chaque accusateur d'un innocent éliminé 1, en fin de
-  partie 2 pour chaque joueur du camp perdant (seules celles-ci partent dans `signaler`).
+  partie 2 pour chaque joueur du camp perdant (seules celles-ci partent dans `signaler`). Ces chiffres sont les
+  habituels ; le niveau choisi au lancement les change (`niveaux_config.json`, publiés dans `lg_etat.doses`, pari
+  compris), sans qu'aucune dose ne dépende d'un rôle caché. Environ 12, 18, 28 et 60 gorgées par personne et par
+  heure (bots, temps de réflexion multipliés par 5 ; à 4 ou 6 les parties très courtes font boire un peu plus).
 
 ## Pichenette FC (foot de comptoir à pichenettes, préfixe `pf_`)
 
 - 2 à 8 joueurs, page `pichenette-3d-jeu.html`. Foot de table au tour par tour avec des capsules de bière
   (5 par équipe) et un bouchon en guise de balle, sur une table de bistrot. Pas d'écran principal : chacun
   joue sur son téléphone, son but en bas. Toutes les valeurs (délais, terrain, physique, gorgées,
-  formations) sont dans `pichenette_config.json`.
+  formations) sont dans `pichenette_config.json`. Le niveau de gorgées choisi au lancement change celles du but,
+  du contre son camp, de la défaite et de l'objet Cul sec (`niveaux_config.json`, publiées dans `pf_etat.doses`) ;
+  « moyenne » garde les gorgées habituelles (1, 2, 5 et 2), sauf à 3 joueurs où l'on boit plus, un des trois regardant.
 - Équipes tirées au sort à chaque partie : **Les Blondes** (équipe 0, en bas, capsules 0 à 4, attaquent vers
   les y positifs) et **Les Brunes** (équipe 1, en haut, capsules 5 à 9). Nombre impair : le dernier arrivé à la
   table regarde (`spectateurs`) et entre dès qu'un autre joueur arrive ; puis chacun son tour : qui vient de

@@ -115,7 +115,8 @@ async function tester(nav, jeu, doses) {
 }
 
 const A_NIVEAUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
-  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur'];
+  'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur',
+  'loupgarou', 'pichenette'];
 // Les doses attendues (doses_du_niveau, doses.py) : niveaux_config.json d'abord, sinon la Grande Soirée.
 function dosesDuNiveau(jeu, niveau, n) {
   const t = ((PROPRES.jeux[jeu] || {})[niveau]) || CONFIG.niveaux[niveau].jeux[jeu].doses;
@@ -149,7 +150,7 @@ async function niveaux(nav) {
       const lance = await attendreQue(async () => {
         if ((await etat(code)).en_partie) return true;
         await p.evaluate(v => { const b = document.querySelector(`.bloc-niveau [data-niveau="${v}"]`); if (b) b.click(); }, voulu);
-        await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie|Allumer la m.che/);
+        await cliquerTexte(p, /D.marrer la partie|D.marrer le quiz|Lancer la partie|Allumer la m.che|Coup d.envoi/);
         await attendre(1200);
         return false;
       }, 40000);

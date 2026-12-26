@@ -107,6 +107,7 @@ import random
 
 import paris
 import scrutin
+from doses import lire_doses
 
 _ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(_ICI, "loupgarou_config.json"), encoding="utf-8") as _f:
@@ -152,7 +153,7 @@ LG_SOLITAIRES = ("vampire", "pyromane", "assassin")
 _POUVOIRS_VILLAGE = ("cartomancienne", "videur", "herboriste", "braconnier", "petite_fille", "idiot",
                      "corbeau", "renard", "montreur", "chevalier")
 _D = LG_CONFIG["delais"]
-_G = LG_CONFIG["gorgees"]
+_G = {k: v for k, v in LG_CONFIG["gorgees"].items() if not k.startswith("_")}
 _RISQUE_PF = LG_CONFIG.get("petite_fille_risque", 0.2)
 DESERTE_MAX = 300          # secondes sans aucun vivant connecte avant d arreter la partie
 _VOIX_CORBEAU = LG_CONFIG.get("corbeau_voix", 2)
@@ -304,7 +305,8 @@ def _compte_roles(roles):
 # =============================================================
 # CREATION
 # =============================================================
-def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capitaine=None, nuit_calme=None):
+def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capitaine=None, nuit_calme=None,
+                   doses=None):
     alea = alea or random
     n = len(noms)
     roles = lg_composition(n, loups, speciaux)
@@ -376,6 +378,7 @@ def lg_initialiser(noms, maintenant, loups=None, speciaux=None, alea=None, capit
         "retour": None,                      # phase a reprendre apres un tir ou une succession
         "suite": None,                       # "debat" ou "nuit" apres l annonce
         "gorgees": [0] * n,
+        "doses": lire_doses(_G, {"doses": doses}),
         "morts": [],                         # [{joueur, role, cause, converti, nuit, jour}]
         "final": None,
         "echeance": None,
@@ -429,6 +432,7 @@ def lg_etat_public(etat, maintenant):
         "pouvoirs_perdus": etat["pouvoirs_perdus"],
         "corbeau": etat["corbeau_jour"] if phase in ("aube", "election", "debat", "tir", "succession") else None,
         "gorgees": etat["gorgees"],
+        "doses": etat["doses"],
         "morts": etat["morts"],
         "final": etat["final"],
         "delai": delai,
@@ -645,10 +649,11 @@ def _mourir(etat, j, cause, morts):
     effectif = _effectif(etat, j)
     role = etat["roles"][j]
     etat["vivants"][j] = False
-    gorgees = {"devore": _G["devore"], "rouille": _G["devore"], "empoisonne": _G["empoisonne"],
-               "abattu": _G["abattu"], "chagrin": _G.get("chagrin", 2),
-               "elimine": _G["loup_demasque"] if _est_loup(etat, j) else _G["elimine"],
-               "bouc": _G["elimine"], "brule": _G.get("brule", 2), "assassine": _G.get("assassine", 2)}.get(cause, 0)
+    # La cause d une mort est publique, et la carte du mort devoilee : aucune dose ne trahit un role cache.
+    if cause == "elimine" and _est_loup(etat, j):
+        gorgees = etat["doses"]["loup_demasque"]
+    else:
+        gorgees = etat["doses"]["elimine" if cause in ("elimine", "bouc") else "mort"]
     etat["gorgees"][j] += gorgees
     mort = {"joueur": j, "role": role, "cause": cause, "boit": gorgees, "converti": etat["convertis"][j],
             "nuit": etat["nuit"], "jour": etat["jour"]}
@@ -990,14 +995,14 @@ def _depouiller(etat, ev, maintenant, alea):
             # L Idiot est epargne, devoile, et ne vote plus.
             idiot = elimine
             etat["idiot_revele"] = elimine
-            etat["gorgees"][elimine] += _G["elimine"]
+            etat["gorgees"][elimine] += etat["doses"]["elimine"]
         else:
             _mourir(etat, elimine, "elimine", morts)
         if not _est_loup(etat, elimine):
             for v in votes:
                 if v["cible"] == elimine:
-                    etat["gorgees"][v["joueur"]] += _G["accusateur_innocent"]
-                    accusateurs.append({"joueur": v["joueur"], "boit": _G["accusateur_innocent"]})
+                    etat["gorgees"][v["joueur"]] += etat["doses"]["accusateur_innocent"]
+                    accusateurs.append({"joueur": v["joueur"], "boit": etat["doses"]["accusateur_innocent"]})
     elif egalite and haut >= blancs:
         b = _role_vivant(etat, "bouc")
         if b is not None:
@@ -1008,7 +1013,7 @@ def _depouiller(etat, ev, maintenant, alea):
         or {"gagnants": [], "perdants": []}
     etat["paris"].clear()
     for j in pari["perdants"]:
-        etat["gorgees"][j] += _G["pari"]
+        etat["gorgees"][j] += etat["doses"]["pari"]
     sans_vote = [j for j in _vivants(etat) + [m["joueur"] for m in morts]
                  if str(j) not in etat["votes"] and not etat["partis"][j] and etat["idiot_revele"] != j]
     etat["phase"] = "verdict"
@@ -1048,12 +1053,12 @@ def _terminer(etat, ev, gagnant):
     abandon = gagnant == "personne" and bool(_vivants(etat))
     perdants = [] if abandon else [j for j in range(n) if j not in gagnants]
     for j in perdants:
-        etat["gorgees"][j] += _G["perdant"]
+        etat["gorgees"][j] += etat["doses"]["perdant"]
     haut = max([etat["suspects"][j] for j in range(n)] + [0])
     etat["final"] = {
         "vainqueur": gagnant,
         "gagnants": gagnants,
-        "perdants": [{"joueur": j, "boit": _G["perdant"]} for j in perdants],
+        "perdants": [{"joueur": j, "boit": etat["doses"]["perdant"]} for j in perdants],
         "roles": list(etat["roles"]),
         "convertis": list(etat["convertis"]),
         "vampires": list(etat["vampires"]),
