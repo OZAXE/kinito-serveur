@@ -251,7 +251,7 @@ les réglages par niveau. `grande_soiree_couche.py` : une couche (`gs`) sauvegar
   10 s de plus). La règle est dans `X_objet` de chaque moteur, hors de ses actions : seul `jeux/objets.py` l'appelle.
 - Choix du prochain jeu (phase `choix`, entre les vols et les mises, 15 s, config `choix`) : certaines pauses, la table vote, ou le dernier
   ou le premier choisit entre trois jeux ; jamais à la première, toujours par vote pour le dernier jeu. Sans réponse, le hasard. L'objet
-  d'un jeu qui ne se jouera plus est échangé contre un objet qui sert partout.
+  d'un jeu qui ne se jouera plus est échangé contre un objet qui sert partout, à chaque pause et dès que l'hôte change le programme.
 - Étoiles bonus : 2 critères tirés parmi ceux de `bonus_fin` à la fin (`stats` par joueur ; ceux d'un jeu viennent du champ `comptes` de son `X_rangs`) ; à trois ex aequo ou plus, le critère ne sort pas.
 - Essais : `python tests/grande_soiree_essai.py`. En local : `GS_JEU=60 GS_PAUSE=30 python tests/serveur_essai.py`.
 
@@ -1276,6 +1276,7 @@ python tests/picolopoly_rythme.py          # Picopoly : gorgées par personne et
 python tests/bots_essai.py [jeu ...]        # bots du mode test : parties complètes contre des bots, accès, libération
 python tests/chaos_essai.py [jeux] --g 20   # vrai serveur en temps accéléré, faux téléphones qui font n'importe quoi : ni gel ni erreur
 python tests/soiree_chaos_essai.py --g 4   # des soirées entières au hasard : tables, votes, Enquête, Bingo, tirage, téléphones muets, redémarrages
+python tests/grande_soiree_chaos_essai.py --g 5   # des Grandes Soirées entières au hasard : mises, vols, objets, programme changé, coupures, redémarrages
 python tests/beerbattle_kinito_essai.py    # Kinito, BeerBattle, Buckshot : retours, toute la table coupée, cartes refusées, dernière tournée
 python tests/fondations_essai.py            # + TEST_DATABASE_URL=postgresql://... pour la base
 python tests/enquete_essai.py

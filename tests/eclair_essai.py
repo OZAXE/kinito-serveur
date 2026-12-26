@@ -190,6 +190,16 @@ def scenario_equipes():
     assert not anciens & set(suite["joues"])
 
 
+def scenario_retour_a_neuf():
+    """Un joueur s en va, un autre prend sa place, puis le premier revient : neuf a jouer, huit places payees."""
+    grand = next(m["id"] for m in E._SEULS if m["sens"] == "grand" and m["max"] >= 40)
+    e = prete(8)
+    E.ec_ajouter_joueur(e, "Neuf", 1)
+    imposer(e, grand)
+    jouer(e, list(range(10, 19)))
+    assert e["phase"] == "resultats" and e["points"] == [1, 1, 2, 3, 4, 5, 6, 8, 10], e["points"]
+
+
 def scenario_objet():
     grand = next(m["id"] for m in E._SEULS if m["sens"] == "grand" and m["max"] >= 40)
     e = prete(3)
@@ -262,6 +272,7 @@ def scenario_absences():
 if __name__ == "__main__":
     scenario_points()
     scenario_equipes()
+    scenario_retour_a_neuf()
     scenario_objet()
     scenario_absences()
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 300

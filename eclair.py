@@ -246,7 +246,7 @@ def _noter_places(etat, lots):
         lots = lots[len(egaux):]
         nb = sum(len(x["joueurs"]) for x in egaux)
         if egaux[0]["equipe"] is None:
-            points = _POINTS[place]
+            points = _POINTS[min(place, len(_POINTS) - 1)]      # un parti qui a marque compte en plus des assis
         else:
             points = int(sum(_POINTS[place:place + nb]) / nb + 0.5)
         for x in egaux:

@@ -371,6 +371,7 @@ def _ouvrir_pause(etat, t, rng, garder=False):
             elif not dernier_jeu(etat) and n + 1 not in etat["evenements"]:
                 etat["evenements"].append(n + 1)        # rien a voler, ou personne pour payer : ce sera pour la pause d apres
     evenements += _verifier_jeu(etat, t, rng)
+    evenements += _changer_objets(etat, t, rng)
     if garder:
         return evenements
     etat["phase"] = "vols"
@@ -963,6 +964,7 @@ def _action_hote(etat, nom, genre, m, t, rng):
         etat["programme"][etat["numero"]:] = m["jeux"]
         etat["version"] += 1
         evenements = _verifier_jeu(etat, t, rng)
+        evenements += _changer_objets(etat, t, rng)
         _revoir_paris(etat)
         return evenements
     if genre == "gs_niveau" and phase == "pause":
@@ -1183,7 +1185,8 @@ def vue_publique(etat, t):
     evenement = etat["evenement"] and CONFIG["evenements"]["types"][etat["evenement"]]
 
     def etape(i):
-        if etat["phase"] == "attente" or i > etat["numero"]:
+        # Pendant la pause, le jeu suivant n a pas commence : l hote peut encore le changer.
+        if i > etat["numero"] or i == etat["numero"] and etat["phase"] in ("attente", "vols", "choix", "pause"):
             return "a_venir"
         return "joue" if i < etat["numero"] or etat["phase"] in ("podium", "final") else "en_cours"
 
