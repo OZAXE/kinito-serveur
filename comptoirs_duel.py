@@ -66,7 +66,7 @@ def piocher(d, c, n):
     cote = d["cotes"][c]
     for _ in range(n):
         if cote["pioche"] and len(cote["main"]) < GC_CONFIG["main"]["max"]:
-            cote["main"].append(cote["pioche"].pop())
+            cote["main"].append(dict(cote["pioche"].pop()))
 
 
 def tour_suivant(d):
@@ -432,7 +432,7 @@ def abandonner(d, c, comment="abandon"):
 
 
 def copie(d):
-    """Copie rapide, pour les bots qui essaient des coups."""
+    """Copie rapide, pour les bots qui essaient des coups. Les cartes des pioches sont partagees : ne pas les modifier."""
     n = dict(d)
     n["fermes"], n["peut_doubler"], n["doubles"] = list(d["fermes"]), list(d["peut_doubler"]), list(d["doubles"])
     n["cotes"] = [{**cote, "pioche": list(cote["pioche"]), "main": [dict(x) for x in cote["main"]],

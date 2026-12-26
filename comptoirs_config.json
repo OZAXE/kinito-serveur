@@ -74,8 +74,8 @@
   "paquets": [
     {"id": "costauds", "titre": "Les Costauds", "icone": "💪", "texte": "Tu encaisses au début, tu écrases à la fin.", "cartes": ["pilier", "pickpocket", "commere", "ardoise", "physio", "coupure", "sosie", "barmaid", "videur", "catcheur", "legende", "voisin"]},
     {"id": "foule", "titre": "La Foule", "icone": "👯", "texte": "Plein de petites cartes qui se renforcent.", "cartes": ["pilier", "stagiaire", "relou", "pickpocket", "chanteuse", "fetard", "commere", "dj", "bande", "anniversaire", "patron", "tournee"]},
-    {"id": "saboteurs", "titre": "Les Saboteurs", "icone": "🕶️", "texte": "Tu gâches la soirée d'en face.", "cartes": ["pickpocket", "pilier", "physio", "commere", "inspecteur", "coupure", "sosie", "videur", "bookmaker", "fermeture", "catcheur", "voisin"]},
+    {"id": "saboteurs", "titre": "Les Saboteurs", "icone": "🕶️", "texte": "Tu gâches la soirée d'en face.", "cartes": ["pickpocket", "pilier", "physio", "commere", "inspecteur", "coupure", "sosie", "videur", "fetard", "fermeture", "catcheur", "voisin"]},
     {"id": "tournee", "titre": "La Virée", "icone": "🚕", "texte": "Tes cartes changent de bar : dur à prévoir.", "cartes": ["pilier", "relou", "stagiaire", "taxi", "fetard", "physio", "bande", "commere", "barmaid", "anniversaire", "catcheur", "tournee"]},
-    {"id": "cuisine", "titre": "La Cuisine", "icone": "👨‍🍳", "texte": "Sacrifie tes petites cartes pour un monstre.", "cartes": ["relou", "pilier", "stagiaire", "ardoise", "taxi", "cuistot", "bande", "coupure", "barmaid", "patron", "fermeture", "legende"]}
+    {"id": "cuisine", "titre": "La Cuisine", "icone": "👨‍🍳", "texte": "Sacrifie tes petites cartes pour un monstre.", "cartes": ["relou", "pilier", "stagiaire", "ardoise", "taxi", "cuistot", "bande", "coupure", "barmaid", "patron", "tournee", "legende"]}
   ]
 }

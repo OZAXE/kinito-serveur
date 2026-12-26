@@ -422,7 +422,9 @@ def jouer_duel(p, q, moi=(2, 24), lui=(2, 24)):
     """Un duel entre bots (essais, plafond) ; lui=None : des poses au hasard, mais qui depensent bien."""
     d = D.creer([0, 1], [p, q])
     while not d["fini"]:
+        avant = json.dumps(d)
         poses = [R.jouer(d, 0, *moi)[0], R.jouer(d, 1, *lui)[0] if lui else R._reponse(d, 1)]
+        assert json.dumps(d) == avant, "un bot qui reflechit ne touche pas au vrai duel"
         for c in range(2):
             d["cotes"][c]["poses"] = poses[c]
         D.resoudre(d, muet=True)

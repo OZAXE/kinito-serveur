@@ -39,8 +39,8 @@ def _aveugle(d, c):
     for x in lui["main"]:
         if x["u"] not in vues:
             x["id"], x["b"] = tirer(), 0
-    for x in lui["pioche"]:
-        x["id"] = tirer()
+    # Des cartes neuves : copie() partage celles des pioches avec le vrai duel.
+    lui["pioche"] = [{**x, "id": tirer()} for x in lui["pioche"]]
     # Sa propre pioche : il en connait les cartes, pas l ordre.
     random.shuffle(n["cotes"][c]["pioche"])
     return n
