@@ -138,12 +138,13 @@ async function tester(nav, jeu) {
 }
 
 (async () => {
-  const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   for (const jeu of JEUX) {
-    if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu);
-    else console.log('== ' + jeu + '\n   page pas encore publiée : passé');
+    if (!await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) { console.log('== ' + jeu + '\n   page pas encore publiée : passé'); continue; }
+    // Un navigateur neuf par jeu : le même pour tous, un quart d'heure durant, a fini par fermer une page en CI.
+    const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    await tester(nav, jeu);
+    await nav.close();
   }
-  await nav.close();
   console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est bon.');
   process.exit(echecs ? 1 : 0);
 })();
