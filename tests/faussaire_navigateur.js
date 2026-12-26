@@ -165,7 +165,9 @@ async function attendreQue(test, delai, quoi) {
   await capture(un, '3-mon-trait');
   await appuyer(un, '^Valider$');
   await attendreQue(async () => (await fa()).passage === 1, 10000, 'le trait posé');
-  verifier((await fa()).traits.length === 1 && await un.evaluate(() => !document.querySelector('.toile-fa.active')), 'un seul trait, puis la main passe');
+  // Le serveur a déjà posé le trait ; la page, elle, peut mettre un instant à l'apprendre.
+  await attendreQue(() => un.evaluate(() => !document.querySelector('.toile-fa.active')), 8000, 'la main passe à l’écran');
+  verifier((await fa()).traits.length === 1, 'un seul trait, puis la main passe');
   await toutDessiner(pages, 1);
 
   // 4. Le vote : le Faussaire est pris, et se trompe.

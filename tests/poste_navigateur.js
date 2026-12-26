@@ -180,7 +180,8 @@ async function attendreQue(test, delai, quoi) {
   await appuyer(tous[c1], '^' + noms[ind] + '$');
   e = await phase('bilan');
   await chrono(300);
-  verifier(e.resultat.points[c2] === 3 && e.resultat.points[v2] >= 2 && e.resultat.points[D] === 2 && e.resultat.repere && e.resultat.boit[D] === 2 && e.resultat.boit[c1] >= 2,
+  // La lettre du début est écrite par une personne au hasard : si c2 a dénoncé c1, il gagne un point de plus.
+  verifier(e.resultat.points[c2] === 3 + (auteur === c2 && cible === c1 ? 1 : 0) && e.resultat.points[v2] >= 2 && e.resultat.points[D] === 2 && e.resultat.repere && e.resultat.boit[D] === 2 && e.resultat.boit[c1] >= 2,
     'points et gorgées du service : ' + JSON.stringify([e.resultat.points, e.resultat.boit]));
   await lire(tous[v1], noms[c2] + ', contrebandier');
   await lire(tous[v1], 'démasquer');
