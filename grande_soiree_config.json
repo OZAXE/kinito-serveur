@@ -93,7 +93,8 @@
       "bourse": {"titre": "Le délit d'initié", "texte": "Le plus de joueurs bernés à la Bourse du comptoir"},
       "poste": {"titre": "Le passe-muraille", "texte": "Le plus de passages en contrebande au Poste-frontière"},
       "casse": {"titre": "Les doigts de fée", "texte": "Le plus de fois où l'on s'est servi au Casse sans se faire fouiller"},
-      "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"}
+      "blackout": {"titre": "Le faiseur de prix", "texte": "Le plus de saisons à fixer le prix du courant à Black-out"},
+      "comptoirs": {"titre": "La grosse mise", "texte": "Le plus de duels gagnés avec une mise doublée à la Guerre des comptoirs"}
     }
   },
   "jeux": {
@@ -114,7 +115,8 @@
     "bourse": {"rythme": "calme", "equipes": false, "finale": true},
     "poste": {"rythme": "calme", "equipes": false, "finale": true},
     "casse": {"rythme": "calme", "equipes": false, "finale": true},
-    "blackout": {"rythme": "calme", "equipes": false, "finale": true}
+    "blackout": {"rythme": "calme", "equipes": false, "finale": true},
+    "comptoirs": {"rythme": "calme", "equipes": false, "finale": true}
   },
   "niveaux": {
     "tranquille": {"titre": "Tranquille", "gorgees_heure": 8, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
@@ -189,7 +191,9 @@
         "3": {"obstacle": 0, "pince": 2, "accuse": 1, "bagarre": 0, "prison": 1, "fin_dernier": 1}}},
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 2, "invendu": 0, "salee": 0, "fin_dernier": 2},
-        "6": {"panne": 3, "invendu": 0, "salee": 0, "fin_dernier": 2}}}
+        "6": {"panne": 3, "invendu": 0, "salee": 0, "fin_dernier": 2}}},
+      "comptoirs": {"duels": 2, "doses": {
+        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
     }},
     "facile": {"titre": "Facile", "gorgees_heure": 12, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -285,7 +289,9 @@
         "12": {"obstacle": 0, "pince": 2, "accuse": 1, "bagarre": 0, "prison": 1, "fin_dernier": 2}}},
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 1},
-        "6": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 2}}}
+        "6": {"panne": 1, "invendu": 1, "salee": 1, "fin_dernier": 2}}},
+      "comptoirs": {"duels": 2, "doses": {
+        "2": {"mise": 1, "egalite": 0, "pari_rate": 0, "fin_dernier": 0}}}
     }},
     "moyenne": {"titre": "Moyenne", "gorgees_heure": 20, "defi": 25, "mise_obligatoire": false, "gorgees_pari_rate": 0, "eau": false, "jeux": {
       "kinito": {"doses": {
@@ -391,7 +397,9 @@
         "12": {"obstacle": 0, "pince": 1, "accuse": 1, "bagarre": 1, "prison": 1, "fin_dernier": 1}}},
       "blackout": {"annees": 3, "doses": {
         "3": {"panne": 3, "invendu": 1, "salee": 1, "fin_dernier": 2},
-        "8": {"panne": 4, "invendu": 1, "salee": 1, "fin_dernier": 3}}}
+        "8": {"panne": 4, "invendu": 1, "salee": 1, "fin_dernier": 3}}},
+      "comptoirs": {"duels": 2, "doses": {
+        "2": {"mise": 1, "egalite": 1, "pari_rate": 1, "fin_dernier": 3}}}
     }},
     "hardcore": {"titre": "Hardcore", "gorgees_heure": 50, "defi": 50, "mise_obligatoire": true, "gorgees_pari_rate": 2, "eau": true, "nb_jeux_defaut": 4,
                  "avertissement": "Hardcore sur plus de 4 jeux, ça fait vraiment beaucoup : passez un cran plus bas dès que quelqu'un en a besoin.", "jeux": {
@@ -508,7 +516,9 @@
         "3": {"panne": 5, "invendu": 2, "salee": 2, "fin_dernier": 4},
         "4": {"panne": 6, "invendu": 3, "salee": 2, "fin_dernier": 3},
         "6": {"panne": 6, "invendu": 3, "salee": 3, "fin_dernier": 2},
-        "8": {"panne": 7, "invendu": 3, "salee": 4, "fin_dernier": 5}}}
+        "8": {"panne": 7, "invendu": 3, "salee": 4, "fin_dernier": 5}}},
+      "comptoirs": {"duels": 2, "doses": {
+        "2": {"mise": 3, "egalite": 1, "pari_rate": 1, "fin_dernier": 2}}}
     }}
   }
 }

@@ -138,7 +138,7 @@ from jeux.bombe import (
 )
 from jeux import encheres
 from jeux import poste
-from jeux import casse
+from jeux import casse, comptoirs
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1749,6 +1749,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bl_minuteur",),
         programmer=bl_programmer, etat_public=bl_etat_public,
         min_joueurs=BL_JOUEURS_MIN, max_joueurs=BL_JOUEURS_MAX),
+    "comptoirs": Jeu(
+        "comptoirs", "La Guerre des comptoirs", "comptoirs-3d-jeu.html", "gc_demarrer", _prefixe("gc_"),
+        comptoirs.gc_demarrer, comptoirs.gc_traiter, comptoirs.gc_instantane,
+        joueur_parti=comptoirs.gc_parti, joueur_revenu=comptoirs.gc_revenu, arrivee=comptoirs.gc_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("gc_minuteur",),
+        programmer=comptoirs.gc_programmer, etat_public=comptoirs.gc_etat_public,
+        min_joueurs=comptoirs.GC_JOUEURS_MIN, max_joueurs=comptoirs.GC_JOUEURS_MAX),
 }
 
 

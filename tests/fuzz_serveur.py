@@ -74,6 +74,8 @@ TYPES = [
     "br_demarrer", "br_ordres", "br_valider", "br_rumeur", "br_suivant",
     # Black-out
     "bl_demarrer", "bl_ordres", "bl_valider", "bl_suivant",
+    # La Guerre des comptoirs
+    "gc_demarrer", "gc_paquet", "gc_jouer", "gc_doubler", "gc_repondre", "gc_abandonner", "gc_parier", "gc_suivant",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -167,6 +169,7 @@ DEMARRER = {
     "poste": {"type": "po_demarrer", "mode": "court"},
     "casse": {"type": "ca_demarrer", "coups": 3},
     "blackout": {"type": "bl_demarrer", "annees": 3},
+    "comptoirs": {"type": "gc_demarrer", "duels": 2},
 }
 
 

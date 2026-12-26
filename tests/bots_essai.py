@@ -43,6 +43,7 @@ import casse
 import eclair
 import bourse
 import blackout
+import comptoirs
 
 bots.VITESSE = 0.01
 serveur.BOT_TICK = 0.05
@@ -60,6 +61,7 @@ bombe._M.update(min=0.3, mode=0.6, max=1, grace=[0.05, 0.1], rab=0.2)
 pacte._D.update(scelle=0.05, suspense=0.05, decouverte=0.05)
 bourse._D.update(scelle=0.05, cloture=0.05)
 blackout._D.update(scelle=0.05, cloture=0.05)
+comptoirs._D.update(scelle=0.05, film=0.05, pas=0.02, verdict=0.05)
 scrutin.DELAI_CLOTURE = 0.05
 poste._D.update(guichet_minimum=0)
 casse._D.update(scelle=0.05, obstacles=0.05, verdict=0.05, mains=0.05)
@@ -270,6 +272,9 @@ PARTIES = {
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
     "blackout": lambda: partie(
         "BLAC", "blackout", {"type": "bl_demarrer", "annees": 3}, 6,
+        lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
+    "comptoirs": lambda: partie(
+        "COMP", "comptoirs", {"type": "gc_demarrer", "duels": 2}, 5,
         lambda s, ws: (s.get("etat") or {}).get("phase") == "fin", duree=60),
 }
 

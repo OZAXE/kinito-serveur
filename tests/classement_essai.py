@@ -28,6 +28,7 @@ import bourse
 import poste
 import casse
 import blackout
+import comptoirs
 import justepinte
 import menteur
 import mime
@@ -61,6 +62,7 @@ casse._D.update({c: 0.05 for c in casse._D}, salle=0.4, premier=0.1, fouille=0.2
 eclair._D.update(presentation=0.1, resultats=0.05, manche=0.05, absent=0.02, consignes=0.02)
 bourse._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
 blackout._D.update(marche=0.6, premier=0.2, scelle=0.02, cloture=0.05, bilan=0.1, absent=0.05)
+comptoirs._D.update(compo=0.3, compo_suite=0.3, scelle=0.02, tour=0.3, tour_fin=0.3, reponse=0.1, pas=0.01, film=0.05, verdict=0.05, bilan=0.1, bilan_absent=0.05)
 
 ECHECS = []
 RESULTATS = {}      # code -> [resultats recus]
@@ -84,6 +86,7 @@ DEMARRAGES = {
     "poste": ({"type": "po_demarrer"}, 4, 10),
     "casse": ({"type": "ca_demarrer"}, 3, 12),
     "blackout": ({"type": "bl_demarrer", "annees": 7}, 3, 12),
+    "comptoirs": ({"type": "gc_demarrer", "duels": 2}, 2, 12),
 }
 
 

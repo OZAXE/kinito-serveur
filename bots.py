@@ -28,6 +28,8 @@ import math
 import random
 
 import blackout
+import comptoirs
+import comptoirs_robot
 
 VITESSE = 1.0       # multiplie les temps de reflexion (les essais accelerent)
 CERVEAUX = {}       # jeu -> cerveau(etat, i, mem)
@@ -1540,3 +1542,42 @@ def bl_construire(etat, i):
         if net > 0:
             mieux = max(mieux, (net / achats[k] + random.uniform(0, 0.3), k), key=lambda x: x[0])
     return mieux[1]
+
+
+# =============================================================
+# LA GUERRE DES COMPTOIRS (duels de cartes)
+# Le bot reflechit dans comptoirs_robot.py : son propre jeu, le plateau public, et des
+# cartes imaginees pour l autre. Une seule reflexion par tour, gardee dans mem.
+# =============================================================
+@jeu("comptoirs")
+def cerveau_comptoirs(etat, i, mem):
+    if i >= etat["nb_joueurs"] or etat["partis"][i]:
+        return None
+    phase = etat["phase"]
+    if phase == "compo" and not etat["prets"][i]:
+        return lent({"type": "gc_paquet", "cartes": comptoirs_robot.modele() if etat["manche"] == 0 else None, "pret": True}, 5.0, 12.0)
+    if phase == "bilan" and not etat["suivants"][i]:
+        return lent({"type": "gc_suivant"}, 4.0, 9.0)
+    if phase != "duels":
+        return None
+    k, c = comptoirs._ma_place(etat, i)
+    if k is None:
+        libres = [n for n, d in enumerate(etat["duels"]) if not d["fini"] and d["tour"] <= comptoirs.GC_CONFIG["pari_jusqu_au_tour"]]
+        if str(i) in etat["paris"] or not libres:
+            return None
+        return lent({"type": "gc_parier", "duel": random.choice(libres), "cote": random.randrange(2)}, 6.0, 14.0)
+    d = etat["duels"][k]
+    if d["fini"]:
+        return None
+    if d["double"] == 1 - c or (d["double"] is None and not d["cotes"][c]["pret"]):
+        cle = (etat["manche"], d["tour"], d["multiple"])
+        if mem.get("gc_cle") != cle:
+            mem.update(gc_cle=cle, gc_coup=comptoirs_robot.jouer(d, c, essais=2, plafond=30))
+        poses, chance = mem["gc_coup"]
+        if d["double"] == 1 - c:
+            return lent({"type": "gc_repondre", "suivre": comptoirs_robot.suit(chance, d)}, 2.0, 6.0)
+        if (comptoirs_robot.double(chance, d) and comptoirs.duel.refus_double(d, c) is None and d["tour"] > 1
+                and not etat["partis"][d["joueurs"][1 - c]]):
+            return lent({"type": "gc_doubler", "tour": d["tour"]}, 3.0, 8.0)
+        return lent({"type": "gc_jouer", "tour": d["tour"], "poses": poses, "pret": True}, d["film"] + 4.0, d["film"] + 14.0)
+    return None
