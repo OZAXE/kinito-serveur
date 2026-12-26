@@ -82,6 +82,8 @@ TYPES = [
     "fa_demarrer", "fa_suivant", "fa_trait", "fa_direct", "fa_voter", "fa_prolonger", "fa_deviner", "fa_distribuer",
     # Le Curseur
     "cu_demarrer", "cu_camp", "cu_melanger", "cu_lancer", "cu_choisir", "cu_donner", "cu_bouger", "cu_valider", "cu_parier", "cu_suivant",
+    # Le Coup de feu
+    "cf_demarrer", "cf_role", "cf_voter", "cf_pret", "cf_appuyer", "cf_pouvoir", "cf_pousser", "cf_present",
     # La Tournee
     "tr_demarrer", "tr_lancer", "tr_chemin", "tr_score", "tr_suivant", "tr_distribuer", "tr_duel",
     # Loup-Garou
@@ -117,7 +119,8 @@ CHAMPS = ["argent_donne", "argent_recu", "arme", "cartes", "case", "categorie", 
           "passe", "texte", "bombes",
           "n", "lots", "compte", "reussi",
           "service", "joueur", "champ", "cibles",
-          "prix", "futs", "embauche", "renvoi", "concert", "travaux", "coup", "oui"]
+          "prix", "futs", "embauche", "renvoi", "concert", "travaux", "coup", "oui",
+          "bouton", "role"]
 
 
 def valeur_bizarre(rnd):
@@ -180,6 +183,7 @@ DEMARRER = {
     "comptoirs": {"type": "gc_demarrer", "duels": 2},
     "faussaire": {"type": "fa_demarrer", "manches": 3},
     "curseur": {"type": "cu_demarrer", "manches": 3},
+    "coupdefeu": {"type": "cf_demarrer"},
 }
 
 

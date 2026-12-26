@@ -146,6 +146,7 @@ from jeux import poste
 from jeux import casse, comptoirs
 from jeux import faussaire
 from jeux import curseur
+from jeux import coupdefeu
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1794,6 +1795,13 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("cu_minuteur",),
         programmer=curseur.cu_programmer, etat_public=curseur.cu_etat_public,
         min_joueurs=curseur.CU_JOUEURS_MIN, max_joueurs=curseur.CU_JOUEURS_MAX),
+    "coupdefeu": Jeu(
+        "coupdefeu", "Le Coup de feu", "coupdefeu-3d-jeu.html", "cf_demarrer", _prefixe("cf_"),
+        coupdefeu.cf_demarrer, coupdefeu.cf_traiter, coupdefeu.cf_instantane,
+        joueur_parti=coupdefeu.cf_parti, joueur_revenu=coupdefeu.cf_revenu, arrivee=coupdefeu.cf_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("cf_minuteur",),
+        programmer=coupdefeu.cf_programmer, etat_public=coupdefeu.cf_etat_public,
+        min_joueurs=coupdefeu.CF_JOUEURS_MIN, max_joueurs=coupdefeu.CF_JOUEURS_MAX),
 }
 
 
@@ -1999,10 +2007,16 @@ def _partie_finie(salon):
     return bool(jeu and salon.get("etat") is not None and jeu.peut_relancer(salon["etat"]))
 
 
+def avec_bots(salon):
+    """Vrai si un bot a joue cette partie, meme parti depuis : elle ne rapporte aucun point."""
+    return any(j.get("bot") for j in salon["joueurs"])
+
+
 def _tables(soiree):
     return [{"code": c, "numero": numero_table(c), "jeu": salons[c].get("jeu"),
              "attente": salons[c].get("choix") if salons[c].get("etat") is None else None,
              "fini": _partie_finie(salons[c]),
+             "bots": avec_bots(salons[c]),
              "joueurs": [j["nom"] for j in salons[c]["joueurs"] if not j.get("parti")]}
             for c in tables_de(soiree)]
 
@@ -2305,6 +2319,7 @@ async def _signaler(code_salon, salon, table, jeu, type_evt, gagnants, perdants,
         "joueurs": [j["nom"] for j in salon["joueurs"] if not j.get("parti")] if salon else [],
         "gagnants": list(gagnants), "perdants": list(perdants),
         "details": details or {},
+        "bots": bool(salon) and avec_bots(salon),
     }
     for couche in list(couches.get(code_salon, {}).values()):
         await _appeler_couche(code_salon, couche, couche.evenement_jeu, evenement)

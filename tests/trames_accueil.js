@@ -33,6 +33,7 @@ const CADRAGES = {
   comptoirs: { clarte: 1.2 },
   faussaire: { x: 0.5, y: 0.45, part: 0.9 },
   curseur: {},
+  coupdefeu: { x: 0.45, y: 0.6, part: 0.85, clarte: 1.7 },
 };
 
 const [dossier, ...choix] = process.argv.slice(2);

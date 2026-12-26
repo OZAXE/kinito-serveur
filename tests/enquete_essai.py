@@ -64,6 +64,23 @@ def essai_jeux_au_temps():
         verifier(pe(noms[1]) == 1, "  rester sur l'écran de fin ne rapporte rien")
 
 
+def essai_bots_a_table():
+    """Une partie avec un bot (mode test) ne rapporte aucun PE, quel que soit le jeu ; la meme entre humains, si."""
+    def gagne(jeu, bots):
+        e, t = en_cours(5, 2)
+        e["jeux"] = [jeu]
+        for evt in ("manche", "victoire", "meilleur"):
+            for _ in range(3):
+                m.evenement_jeu(e, {"jeu": jeu, "type": evt, "joueurs": ["Lea", "Max"], "gagnants": ["Lea"], "perdants": ["Max"],
+                                    "details": {"gorgees": {"Lea": 0, "Max": 2}}, "bots": bots}, t)
+        for i in range(17):
+            m.tic_paliers(e, [{"code": "ABCD", "jeu": jeu, "fini": False, "joueurs": ["Lea", "Max"], "bots": bots}], t + 60 * i)
+        return sum(p["pe"] for p in e["perso"].values())
+    jeux = [j for j, regle in m.CONFIG["pe"].items() if isinstance(regle, dict)]
+    verifier(all(gagne(j, False) > 0 for j in jeux), f"entre humains, les {len(jeux)} jeux rapportent des PE")
+    verifier(all(gagne(j, True) == 0 for j in jeux), "  avec un bot à la table, aucun")
+
+
 def essai_salle_attente():
     print("Salle d'attente")
     e = m.nouvelle_partie("ABCD", "Lea", 1000.0)
@@ -200,6 +217,7 @@ def essai_points_et_indices():
     m.evenement_jeu(e, {"jeu": "picolopoly", "type": "victoire", "joueurs": noms, "gagnants": ["Zoe"], "perdants": [], "details": {}}, t)
     verifier(p("Zoe")["pe"] == 3, "Picopoly : bonus de victoire finale")
     essai_jeux_au_temps()
+    essai_bots_a_table()
     e2, t2 = en_cours(5, 2, "flash")
     m.evenement_jeu(e2, {"jeu": "picolopoly", "type": "victoire", "joueurs": noms, "gagnants": ["Zoe"], "perdants": [], "details": {}}, t2)
     verifier(e2["perso"][m.cle_nom("Zoe")]["pe"] == 0, "un jeu non compté par l'hôte ne rapporte rien")
