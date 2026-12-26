@@ -15,9 +15,12 @@ const API = 'http://127.0.0.1:8000';
 const GEL = +(process.env.GEL || 25) * 1000;     // 55 s pour les jeux à chrono long (nuit du Loup-Garou : 50 s)
 // Ces cinq-là jouent 25 s au lieu de 40, pour que l'ensemble tienne dans le temps de la CI.
 const LONGS = { loupgarou: 55, undercover: 55, mime: 45, quidenous: 35, justepinte: 35, bombe: 60,
-  petitbac: 70, pacte: 60, eclair: 50,      // une épreuve dure jusqu'à 39 s
+  petitbac: 70, pacte: 60,
   casse: 105,
-  bourse: 105, blackout: 110 };
+  bourse: 105, blackout: 110,
+  patrons: 120,
+  eclair: 70,            // un mini-jeu seul dure jusqu à 63 s, consigne et marge comprises
+  comptoirs: 125 };
 const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2, pichenette: 2,
   loupgarou: 4, undercover: 3, mime: 4, quidenous: 3, justepinte: 2, casino: 3, telephone: 3,
   baratin: 3,
@@ -29,7 +32,9 @@ const JOUEURS = { kinito: 3, buckshot: 3, beerbattle: 3, menteur: 3, conquete: 2
   bourse: 3,
   poste: 4,
   casse: 3 ,
-  blackout: 3 };
+  blackout: 3,
+  patrons: 3,
+  comptoirs: 2};
 const PAGES = { telephone: 'telephone-jeu.html' };      // les autres : <jeu>-3d-jeu.html
 const JEUX = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOUEURS);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -134,18 +139,18 @@ async function tester(nav, jeu, dire) {
 }
 
 (async () => {
-  const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const file = [...JEUX];
   await Promise.all(Array.from({ length: ENSEMBLE }, async () => {
     for (let jeu = file.shift(); jeu; jeu = file.shift()) {
       const lignes = ['== ' + jeu];      // affichées d'un bloc, pour ne pas mélanger deux jeux
+      // Un navigateur neuf par jeu : le même pour tous, un quart d'heure durant, a fini par fermer une page en CI.
+      const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
       try {
         if (await pagePubliee(SITE + (PAGES[jeu] || jeu + '-3d-jeu.html'))) await tester(nav, jeu, t => lignes.push(t));
         else lignes.push('   page pas encore publiée : passé');
-      } finally { console.log(lignes.join('\n')); }
+      } finally { console.log(lignes.join('\n')); await nav.close(); }
     }
   }));
-  await nav.close();
   console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est bon.');
   process.exit(echecs ? 1 : 0);
 })();

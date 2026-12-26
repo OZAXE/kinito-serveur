@@ -37,6 +37,8 @@ JEUX_CLASSES = {
     "poste": ("poste", "po", False),
     "casse": ("casse", "ca", False),
     "blackout": ("blackout", "bl", False),
+    "patrons": ("patrons", "lp", False),
+    "comptoirs": ("comptoirs", "gc", False),
 }
 
 _fin = None

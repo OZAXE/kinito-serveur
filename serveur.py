@@ -124,6 +124,10 @@ from jeux.blackout import (
     BL_JOUEURS_MAX, BL_JOUEURS_MIN, bl_arrivee, bl_demarrer, bl_etat_public, bl_instantane, bl_parti, bl_programmer,
     bl_revenu, bl_traiter,
 )
+from jeux.patrons import (
+    LP_JOUEURS_MAX, LP_JOUEURS_MIN, lp_arrivee, lp_demarrer, lp_etat_public, lp_instantane, lp_parti, lp_programmer,
+    lp_revenu, lp_traiter,
+)
 from jeux.pichenette import pf_asseoir, pf_demarrer, pf_programmer, pf_publier, pf_traiter
 from jeux.telephone import _td_parti, _td_revenu, td_asseoir, td_demarrer, td_programmer, td_publier, td_traiter
 from jeux.conquete import sw_asseoir, sw_demarrer, sw_programmer, sw_publier, sw_traiter
@@ -138,7 +142,7 @@ from jeux.bombe import (
 )
 from jeux import encheres
 from jeux import poste
-from jeux import casse
+from jeux import casse, comptoirs
 from petitbac import PB_JOUEURS_MAX, PB_JOUEURS_MIN, pb_etat_public
 from jeux.petitbac import (
     pb_arrivee, pb_demarrer, pb_instantane, pb_parti, pb_programmer, pb_revenu, pb_traiter,
@@ -1749,6 +1753,20 @@ JEUX = {
         peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("bl_minuteur",),
         programmer=bl_programmer, etat_public=bl_etat_public,
         min_joueurs=BL_JOUEURS_MIN, max_joueurs=BL_JOUEURS_MAX),
+    "patrons": Jeu(
+        "patrons", "Les Patrons de bar", "patrons-3d-jeu.html", "lp_demarrer", _prefixe("lp_"),
+        lp_demarrer, lp_traiter, lp_instantane,
+        joueur_parti=lp_parti, joueur_revenu=lp_revenu, arrivee=lp_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("lp_minuteur",),
+        programmer=lp_programmer, etat_public=lp_etat_public,
+        min_joueurs=LP_JOUEURS_MIN, max_joueurs=LP_JOUEURS_MAX),
+    "comptoirs": Jeu(
+        "comptoirs", "La Guerre des comptoirs", "comptoirs-3d-jeu.html", "gc_demarrer", _prefixe("gc_"),
+        comptoirs.gc_demarrer, comptoirs.gc_traiter, comptoirs.gc_instantane,
+        joueur_parti=comptoirs.gc_parti, joueur_revenu=comptoirs.gc_revenu, arrivee=comptoirs.gc_arrivee,
+        peut_relancer=lambda etat: etat.get("phase") == "fin", minuteurs=("gc_minuteur",),
+        programmer=comptoirs.gc_programmer, etat_public=comptoirs.gc_etat_public,
+        min_joueurs=comptoirs.GC_JOUEURS_MIN, max_joueurs=comptoirs.GC_JOUEURS_MAX),
 }
 
 

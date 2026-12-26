@@ -200,6 +200,8 @@ async function attendreQue(test, delai, quoi) {
       while (jeu) {
         const x = await etat(code);
         if (x.phase === 'minijeu') scoresRecus = Math.max(scoresRecus, Object.keys(x.tr.scores || {}).length);
+        // Sur une machine lente, les résultats peuvent passer avant que les trois aient fini d'appuyer.
+        else if (x.phase === 'resultats' && !resultatsVus) resultatsVus = await A.locator('#panneau').innerText().then(t => /Classement/.test(t) && /🥇/.test(t)).catch(() => false);
         await attendre(300);
       }
     })();

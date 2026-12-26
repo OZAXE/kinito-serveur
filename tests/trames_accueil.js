@@ -29,6 +29,8 @@ const CADRAGES = {
   bourse: { x: 0.5, y: 0.6, part: 0.95, clarte: 0.6 },
   casse: { x: 0.5, y: 0.55, part: 0.95, clarte: 0.7 },
   blackout: { x: 0.45, y: 0.4, part: 0.72, clarte: 2.2 },
+  patrons: { x: 0.5, y: 0.5, part: 0.95 },
+  comptoirs: { clarte: 1.2 },
 };
 
 const [dossier, ...choix] = process.argv.slice(2);
