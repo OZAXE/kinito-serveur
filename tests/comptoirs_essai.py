@@ -156,7 +156,8 @@ def pouvoirs():
     d = plateau(main=["videur"], lui=(["catcheur", "relou"], [], []))
     poser(d, 0, 0); D.resoudre(d)
     assert noms(d, 1, 0) == ["catcheur"]
-    assert [x["b"] for x in d["cotes"][1]["main"] if x["id"] == "relou"] == [X["relou"]], "le Relou revient, plus fort"
+    # Numeros de plateau() : sous 1000. Au-dela, c est l autre Relou, que la pioche peut donner au tour suivant.
+    assert [x["b"] for x in d["cotes"][1]["main"] if x["id"] == "relou" and x["u"] < 1000] == [X["relou"]], "le Relou revient, plus fort"
 
     d = plateau(moi=(["catcheur"], [], []), main=["taxi"])
     poser(d, 0, 0); D.resoudre(d)
