@@ -17,8 +17,9 @@ Deroule (mode Normal) :
     impaires : il dessine la phrase precedente ; paires : il decrit le
     dessin precedent. Il ne voit QUE la contribution precedente.
   - Le nombre d etapes est toujours pair : un album finit sur une phrase, a
-    comparer a celle du depart. A nombre pair de joueurs et N etapes, chacun
-    dessine donc d abord sa propre phrase, puis l album (i + k - 1) % N.
+    comparer a celle du depart. Personne ne repasse sur un album : quand
+    chacun a ecrit sa phrase, a nombre pair de joueurs, on s arrete donc a
+    N - 2 etapes (N avec la banque, ou l album ne commence par personne).
   - Une etape finit quand tous les presents ont envoye, ou a l echeance
     (+ un delai de grace pour l envoi automatique des pages). Qui n a rien
     envoye : son brouillon, sinon une page vide ou "...".
@@ -181,9 +182,16 @@ def _vide(nature, contenu):
     return contenu in ("", TD_CONFIG["texte_vide"])
 
 
-def etapes_max(mode, n):
-    """Knock-Off : N copies. Sinon un nombre pair, pour finir sur une phrase."""
-    return n if mode == "knockoff" else n - n % 2
+def etapes_max(mode, n, source):
+    """
+    Knock-Off : N copies. Sinon un nombre pair, pour finir sur une phrase, et
+    jamais deux fois la meme personne sur un album : celui qui a ecrit la
+    phrase de depart ne la dessine pas et ne la decrit pas.
+    """
+    if mode == "knockoff":
+        return n
+    maxi = n if source in ("banque", "potes") else n - 1
+    return maxi - maxi % 2
 
 
 def nature_etape(k, mode="normal"):
@@ -203,12 +211,7 @@ def album_de(etat, i, k=None):
     aff = etat.get("affectations") or []
     if k < len(aff) and aff[k] is not None:
         return aff[k][i]              # Speedrun : repartition tiree au hasard
-    return (i + k - _decalage(etat, k)) % etat["nb_joueurs"]
-
-
-def _decalage(etat, k):
-    """1 si chacun commence par dessiner sa propre phrase (autant d etapes que de joueurs)."""
-    return int(etat["mode"] != "knockoff" and k >= 1 and etat["nb_etapes"] == etat["nb_joueurs"])
+    return (i + k) % etat["nb_joueurs"]
 
 
 def _repartir(etat, rng=random):
@@ -219,8 +222,6 @@ def _repartir(etat, rng=random):
     cherche au hasard, avec retour en arriere (8 joueurs au plus).
     """
     n = etat["nb_joueurs"]
-    if etat["etape"] == 1 and _decalage(etat, 1) and etat["albums"][0][0]["auteur"] is not None:
-        return list(etat["affectations"][0])   # chacun dessine d abord sa propre phrase
     deja = [{c["auteur"] for c in album if c["auteur"] is not None} for album in etat["albums"]]
     ordre = list(range(n))
     rng.shuffle(ordre)
@@ -277,7 +278,7 @@ def td_initialiser(noms, maintenant, hote=0, vitesse=None, source=None, etapes=N
     mode = mode if mode in TD_CONFIG["modes"] else TD_CONFIG["modes"][0]
     if mode == "knockoff":
         source = "banque"            # tout le monde part de la MEME phrase de la banque
-    maxi = etapes_max(mode, n)
+    maxi = etapes_max(mode, n, source)
     if mode == "speedrun":
         defaut = min(maxi, TD_CONFIG["speedrun"]["etapes_defaut"])
     else:

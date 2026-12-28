@@ -198,7 +198,9 @@ async function attendreQue(test, delai, quoi) {
   const f = e.duels[0].fini;
   verifier(f && f.comment === 'bars' && placees(e.duels[0], 0) > 0, 'six tours joués, gagnant : ' + (f.gagnant === null ? 'personne' : noms[e.duels[0].joueurs[f.gagnant]]));
   if (f.gagnant !== null) verifier((!niveaux || e.gorgees[[a, b][1 - f.gagnant]] === bus[1 - f.gagnant] + 2 * doses.mise) && e.duels[0].boit[1 - f.gagnant] === 2 * doses.mise && e.points[[a, b][f.gagnant]] === 4, 'mise doublée : deux fois la dose pour le perdant, 4 points pour l’autre');
-  verifier(f.gagnant === 1 ? e.points[libre] === 3 : e.gorgees[libre] >= doses.pari_rate, 'pari de ' + noms[libre] + ' payé');
+  // Égalité : le pari est annulé, ni points ni gorgées.
+  if (f.gagnant === null) verifier(e.paris[libre].bon === null && e.points[libre] === 0, 'égalité : pari de ' + noms[libre] + ' annulé');
+  else verifier(f.gagnant === 1 ? e.points[libre] === 3 : e.gorgees[libre] >= doses.pari_rate, 'pari de ' + noms[libre] + ' payé');
 
   // 7. Le retardataire.
   const D = await nouvelle();

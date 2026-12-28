@@ -555,11 +555,11 @@ Le métier du badge est purement visuel, sans effet en jeu.
   - `speedrun` : comme Normal avec des minuteurs très courts (dessin 8 / 12 / 15 s) et 4 étapes par défaut ;
     à chaque étape, l'album de chacun est tiré au hasard (jamais un album déjà touché, tous jouent).
 - `td_demarrer` : `vitesse` (`flash`, `normal`, `long`), `source` des phrases de départ (`libre`, `banque` :
-  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque, `potes` : comme `banque`, avec les prénoms de la table), `mode`, `etapes` (nombre pair, arrondi au-dessus, jusqu'à N ou N-1 :
-  un album finit toujours sur une phrase ; 1 à N en Knock-Off ; défaut : toutes, chaque album passe par tout le monde ; 4 en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
+  l'étape 0 est sautée, `mixte` : le champ est prérempli par la banque, `potes` : comme `banque`, avec les prénoms de la table), `mode`, `etapes` (nombre pair, arrondi au-dessus :
+  un album finit toujours sur une phrase. Au plus N-1 à nombre impair de joueurs ; à nombre pair, N-2 si chacun écrit sa phrase, N avec `banque` ou `potes` ; 1 à N en Knock-Off ; défaut : le maximum, 4 au plus en Speedrun). Celui qui lance est l'**hôte** (`hote`) ; s'il part, le premier
   présent le remplace.
-- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Avec N
-  étapes (nombre pair de joueurs), chacun dessine d'abord sa propre phrase, puis l'album (i + k - 1) % N. Étape 0 : phrase,
+- Rotation : N albums ; à l'étape k le joueur i travaille sur l'album (i + k) % N (Speedrun : tirage). Personne
+  ne passe deux fois sur un album : on ne dessine ni ne décrit jamais la suite de sa propre phrase. Étape 0 : phrase,
   impaires : dessin, paires : description. L'étape finit quand tous les présents ont envoyé, ou à
   l'échéance (+ `delai_grace`) : ce qui manque est rempli par le brouillon, sinon page vide ou « ... ».
 - Messages : `td_contribuer` (`contenu` : texte de 80 caractères au plus, ou dessin ; `auto: true` quand la

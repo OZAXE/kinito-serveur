@@ -111,14 +111,12 @@ def verifier(etat):
     # Rotation : chacun au plus une fois par album, jamais deux contributions a la meme etape.
     for a, album in enumerate(etat["albums"]):
         auteurs = [c["auteur"] for c in album if c["auteur"] is not None]
-        # A nombre pair, chacun dessine d abord sa propre phrase, puis ne revient plus sur l album.
-        propre = len(auteurs) > 1 and auteurs[0] == auteurs[1] and album[0]["auteur"] is not None
-        assert propre <= T._decalage(etat, 1) and len(auteurs) == len(set(auteurs)) + propre, "un joueur revient sur le meme album"
+        assert len(auteurs) == len(set(auteurs)), "un joueur revient sur le meme album (ou dessine sa propre phrase)"
         for k, c in enumerate(album):
             if c["auteur"] is not None:
                 assert T.album_de(etat, c["auteur"], k) == a, "mauvaise rotation"
                 if etat["mode"] != "speedrun":
-                    assert (c["auteur"] + k - T._decalage(etat, k)) % n == a, "mauvaise rotation"
+                    assert (c["auteur"] + k) % n == a, "mauvaise rotation"
             assert c["type"] == ("dessin" if T.nature_etape(k, etat["mode"]) == "dessin" else "texte")
             if c["type"] == "texte":
                 assert isinstance(c["contenu"], str) and 1 <= len(c["contenu"]) <= TD_CONFIG["texte_max"]
@@ -143,7 +141,12 @@ def partie(n, graine):
     etapes = rng.choice([None, 1, 2, n - 1, n + 3, "x"])
     etat = T.td_initialiser(noms, t, hote=rng.randrange(n), vitesse=vitesse, source=source,
                             etapes=etapes, mode=mode, rng=rng)
-    maxi = n if mode == "knockoff" else n - n % 2
+    if mode == "knockoff":
+        maxi = n
+    elif n % 2:
+        maxi = n - 1
+    else:
+        maxi = n if source in ("banque", "potes") else n - 2
     defaut = min(maxi, TD_CONFIG["speedrun"]["etapes_defaut"]) if mode == "speedrun" else maxi
     attendu = defaut if not isinstance(etapes, int) or not 1 <= etapes <= maxi else etapes
     if mode != "knockoff":
@@ -289,6 +292,28 @@ def scenario_simple():
     print("  scenario a 3 joueurs : ok")
 
 
+def scenario_jamais_sa_phrase():
+    """De 3 a 8 joueurs, avec ou sans retardataire : personne ne recoit sa propre phrase, ni son album."""
+    for mode in ("normal", "speedrun"):
+        for source in ("libre", "mixte"):
+            for n in range(3, 9):
+                for tard in ((0, 1) if n < 8 else (0,)):
+                    e = T.td_initialiser([f"J{i}" for i in range(n)], 0.0, mode=mode, source=source)
+                    if tard:
+                        T.td_ajouter_joueur(e, "Tard", 0.0)
+                    while e["phase"] == "etape":
+                        k = e["etape"]
+                        for i in range(n + tard):
+                            if k == 1:
+                                assert T.td_tache(e, i)["modele"] != f"phrase de {i}", "il dessine sa propre phrase"
+                            contenu = [] if T.nature_etape(k) == "dessin" else f"phrase de {i}" if k == 0 else "suite"
+                            T.td_action(e, i, {"type": "td_contribuer", "contenu": contenu}, 0.0)
+                    for album in e["albums"]:
+                        auteurs = [c["auteur"] for c in album]
+                        assert len(set(auteurs)) == len(auteurs) and album[-1]["type"] == "texte"
+    print("  Jamais sa propre phrase : ok")
+
+
 def scenario_knockoff():
     """Knock-Off : meme phrase partout, copies de memoire, de moins en moins de temps."""
     t = 0.0
@@ -327,7 +352,7 @@ def scenario_speedrun():
         for graine in range(30):
             rng = random.Random(graine)
             e = T.td_initialiser([f"J{i}" for i in range(n)], 0.0, mode="speedrun", vitesse="flash",
-                                 etapes=n - 1, rng=rng)
+                                 etapes=n - 2 + n % 2, rng=rng)
             assert e["fin_etape"] == TD_CONFIG["vitesses"]["flash"]["speedrun_phrase"]
             for k in range(e["nb_etapes"] + 1):
                 for i in range(n):
@@ -336,10 +361,8 @@ def scenario_speedrun():
             assert e["phase"] == "pret"
             for album in e["albums"]:
                 auteurs = [c["auteur"] for c in album]
-                if n % 2 == 0:
-                    assert auteurs[0] == auteurs[1], "a nombre pair, on dessine d abord sa phrase"
-                    auteurs = auteurs[1:]
-                assert sorted(auteurs) == list(range(n)), "chacun une fois par album"
+                assert len(auteurs) == n - (n % 2 == 0), "tout le monde, sauf un a nombre pair"
+                assert len(set(auteurs)) == len(auteurs), "chacun une fois au plus par album"
     e = T.td_initialiser(["A", "B", "C", "D", "E", "F", "G", "H"], 0.0, mode="speedrun")
     assert e["nb_etapes"] == TD_CONFIG["speedrun"]["etapes_defaut"]
     print("  Speedrun : ok")
@@ -457,6 +480,7 @@ def scenario_vote_final():
 def main():
     nb = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     scenario_simple()
+    scenario_jamais_sa_phrase()
     scenario_knockoff()
     scenario_speedrun()
     scenario_envoi_en_retard()
