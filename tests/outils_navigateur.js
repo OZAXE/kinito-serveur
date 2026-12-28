@@ -59,7 +59,8 @@ async function equiper(ctx, { dessiner = false, niveaux = false } = {}) {
 }
 
 // Renvoie le nombre de couleurs différentes de la plus grande toile 3D (0 ou 1 : rien n'est dessiné).
-async function dessinerPourDeVrai(page, delai = 45000) {
+// Le délai dépasse deux épreuves de suite de La Tournée ou des Épreuves éclair (63 s chacune au plus, 12 s entre les deux) : elles couvrent la salle.
+async function dessinerPourDeVrai(page, delai = 150000) {
   return page.evaluate(delai => new Promise((fini) => {
     const petite = document.createElement('canvas');
     petite.width = petite.height = 48;
