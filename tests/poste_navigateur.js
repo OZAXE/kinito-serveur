@@ -103,7 +103,8 @@ async function attendreQue(test, delai, quoi) {
   let fuite = '';
   for (const i of e.file) {
     const t = await texte(tous[i]), p = e.passeports[i], trous = e.trous[i] || [];
-    for (const [cle, valeur] of Object.entries(p.champs)) if (t.includes(valeur) === trous.includes(cle)) fuite += ` ${noms[i]} ${cle}`;
+    // Ligne entière : « un an » se lit aussi dans « chez un ancien collègue ».
+    for (const [cle, valeur] of Object.entries(p.champs)) if (t.split('\n').includes(valeur) === trous.includes(cle)) fuite += ` ${noms[i]} ${cle}`;
     for (const j of e.file) if (j !== i) for (const valeur of Object.values(e.passeports[j].champs)) if (t.split('\n').includes(valeur)) fuite += ` ${noms[i]} lit ${noms[j]}`;
     if ((t.match(/illisible/g) || []).length < trous.length || (!trous.length && t.includes('\nillisible'))) fuite += ' trous de ' + noms[i];
   }
